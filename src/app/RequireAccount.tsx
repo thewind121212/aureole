@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { Notice } from "@/components/feedback/Notice";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { Button } from "@/components/ui/Button";
+import { ActivityProvider } from "./Activity";
 import { useCurrentUser } from "./CurrentUser";
 import { paths } from "./paths";
 
@@ -34,5 +35,9 @@ export function RequireAccount() {
   if (user.must_change_password) {
     return <Navigate to={paths.choosePassword} replace state={{ next: here }} />;
   }
-  return <Outlet />;
+  return (
+    <ActivityProvider>
+      <Outlet />
+    </ActivityProvider>
+  );
 }

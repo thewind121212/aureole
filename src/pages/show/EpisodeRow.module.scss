@@ -139,3 +139,94 @@
     justify-content: flex-end;
   }
 }
+
+// Episodes not on the server yet: not links, so no hover lift or zoom.
+.pendingRow {
+  cursor: default;
+
+  &:hover {
+    transform: none;
+  }
+
+  &:hover .still img {
+    transform: none;
+  }
+}
+
+.upcomingRow {
+  border: 1px dashed rgba(85, 230, 255, 0.24);
+  background: rgba(85, 230, 255, 0.03);
+  opacity: 0.85;
+
+  &:hover {
+    background: rgba(85, 230, 255, 0.04);
+  }
+}
+
+.downloadingRow {
+  border: 1px solid rgba(149, 101, 248, 0.28);
+  background: rgba(149, 101, 248, 0.05);
+
+  &:hover {
+    background: rgba(149, 101, 248, 0.07);
+  }
+}
+
+.pendingStill img {
+  filter: saturate(0.45) brightness(0.55);
+}
+
+.pendingOverlay {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(7, 8, 12, 0.45);
+  color: color("glow");
+
+  svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .downloadingRow & {
+    color: color("accent");
+
+    svg {
+      animation: pending-bob 1.6s ease-in-out infinite;
+    }
+  }
+}
+
+.downloadProgress {
+  height: 4px;
+}
+
+// The bar's fill is the accent while it moves, dimmer while it waits, and
+// amber when the Downloader has stopped.
+.tone-waiting > * {
+  opacity: 0.5;
+}
+
+.tone-stuck > * {
+  background: color("warning");
+  box-shadow: none;
+}
+
+@keyframes pending-bob {
+  0%,
+  100% {
+    transform: translateY(-2px);
+  }
+
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .downloadingRow .pendingOverlay svg {
+    animation: none;
+  }
+}

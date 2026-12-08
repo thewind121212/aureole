@@ -1,12 +1,22 @@
-import { Check, Play } from "lucide-react";
+import { ArrowDownToLine, Check, Clock, Play } from "lucide-react";
 import { Link } from "react-router";
 import type { ProgressResponse } from "@/api";
 import { paths } from "@/app/paths";
 import { PosterArt } from "@/components/media/PosterArt";
 import { Badge } from "@/components/ui/Badge";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { formatDuration } from "@/lib/format";
-import { CONTINUE_MIN_SECS, watchedPercent, type LibraryItem } from "@/lib/library";
+import { cx } from "@/lib/cx";
+import { formatDuration, formatReleaseDate } from "@/lib/format";
+import {
+  CONTINUE_MIN_SECS,
+  downloadLabel,
+  downloadTimeLeft,
+  downloadTone,
+  episodeCode,
+  watchedPercent,
+  type LibraryItem,
+  type PendingEpisode,
+} from "@/lib/library";
 import styles from "./EpisodeRow.module.scss";
 
 const airDateFormat = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
@@ -50,5 +60,75 @@ export function EpisodeRow({ episode, progress }: { episode: LibraryItem; progre
         {episode.quality && <Badge tone={episode.quality === "4K" ? "glow" : "neutral"}>{episode.quality}</Badge>}
       </div>
     </Link>
+  );
+}
+
+/**
+ * An episode that is not on the server yet: downloading now, with how far it
+ * is, or announced, with when it airs. It cannot be played, so it is not a link.
+ */
+export function PendingEpisodeRow({
+  episode,
+  showName,
+  fallbackBackdrop,
+}: {
+  episode: PendingEpisode;
+  showName: string;
+  fallbackBackdrop?: string | null;
+}) {
+  const code = episodeCode(episode.season, episode.episode);
+  const { status } = episode;
+  const download = status.kind === "download" ? status.download : null;
+  const timeLeft = download ? downloadTimeLeft(download) : null;
+  const meta = [
+    episode.airDate ? formatReleaseDate(episode.airDate) : null,
+    episode.runtimeMins ? formatDuration(episode.runtimeMins * 60) : null,
+    timeLeft,
+  ].filter(Boolean);
+  const label = download ? downloadLabel(download) : status.kind === "upcoming" ? status.countdown : "";
+
+  return (
+    <div
+      className={cx(styles.row, styles.pendingRow, download ? styles.downloadingRow : styles.upcomingRow)}
+      aria-disabled="true"
+      aria-label={`${code}: ${episode.name}, ${label}`}
+    >
+      <div className={cx(styles.still, styles.pendingStill)}>
+        <PosterArt ratio="wide" seed={`${showName}-${code}`} caption={code} src={episode.still ?? fallbackBackdrop} />
+        <span aria-hidden className={styles.pendingOverlay}>
+          {download ? <ArrowDownToLine /> : <Clock />}
+        </span>
+        {download && (
+          <ProgressBar
+            className={cx(styles.progress, styles.downloadProgress, styles[`tone-${downloadTone(download)}`])}
+            value={download.progress * 100}
+            label={label}
+          />
+        )}
+      </div>
+      <div className={styles.text}>
+        <p className={styles.heading}>
+          <span className={styles.number}>{episode.episode}.</span>
+          <span className={styles.name}>{episode.name}</span>
+        </p>
+        <p className={styles.meta}>
+          {meta.map((part) => (
+            <span key={part}>{part}</span>
+          ))}
+        </p>
+        {episode.overview && <p className={styles.overview}>{episode.overview}</p>}
+      </div>
+      <div className={styles.badges}>
+        {download ? (
+          <Badge tone={downloadTone(download) === "stuck" ? "warning" : "accent"} icon={ArrowDownToLine}>
+            {label}
+          </Badge>
+        ) : (
+          <Badge tone="glow" icon={Clock}>
+            {label}
+          </Badge>
+        )}
+      </div>
+    </div>
   );
 }

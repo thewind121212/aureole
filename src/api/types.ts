@@ -35,6 +35,16 @@ export interface PersonSummary {
   profile_url: string | null;
 }
 
+export interface UpcomingEpisodeSummary {
+  season: number;
+  episode: number;
+  name: string;
+  overview: string | null;
+  air_date: string;
+  runtime_mins: number | null;
+  still_url: string | null;
+}
+
 /** A HolyArrs movie or show that has files in the library. */
 export interface TitleSummary {
   id: number;
@@ -55,6 +65,7 @@ export interface TitleSummary {
   imdb_id: string | null;
   trailer_key: string | null;
   cast: PersonSummary[];
+  upcoming_episodes?: UpcomingEpisodeSummary[];
 }
 
 export interface TrailerResponse {
@@ -235,6 +246,48 @@ export interface StatsResponse {
   max_global_bytes: number;
   ram_utilization_pct: number;
   best_encoder: string;
+}
+
+/** Where a download is on its way into the library. */
+export type DownloadPhase = "queued" | "downloading" | "stalled" | "paused" | "importing";
+
+export interface DownloadEpisodeSummary {
+  season: number;
+  episode: number;
+  name: string | null;
+  overview: string | null;
+  air_date: string | null;
+  runtime_mins: number | null;
+  still_url: string | null;
+}
+
+/** One download HolyArrs is working on, for a movie or episodes of one show. */
+export interface DownloadSummary {
+  title_id: number;
+  kind: TitleKind;
+  name: string;
+  year: number | null;
+  /** Whether the title already has files to watch. */
+  in_library: boolean;
+  phase: DownloadPhase;
+  /** From 0 to 1. */
+  progress: number;
+  bytes_per_sec: number;
+  eta_secs: number | null;
+  size_bytes: number;
+  poster_url: string | null;
+  backdrop_url: string | null;
+  /** Empty for a movie. */
+  episodes: DownloadEpisodeSummary[];
+}
+
+export interface ActivityResponse {
+  /** Changes whenever files or titles change; load the library again when it does. */
+  revision: number;
+  connected: boolean;
+  checked_at: number | null;
+  error: string | null;
+  downloads: DownloadSummary[];
 }
 
 export interface CatalogStatusResponse {

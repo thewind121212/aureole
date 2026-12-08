@@ -34,3 +34,39 @@ export function formatBytes(bytes: number): string {
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
+
+const shortDateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const fullDateFormat = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
+
+/** Calendar days from today (local time) until an ISO `YYYY-MM-DD` date; negative if already past. */
+export function daysUntil(isoDate: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
+  if (!match) return null;
+  const target = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(target.getTime())) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target.getTime() - today.getTime()) / 86_400_000);
+}
+
+/** Relative release label for upcoming episodes: "Today", "In 1 day", "In 2 days", "In 1 week", ... */
+export function formatReleaseCountdown(isoDate: string): string | null {
+  const days = daysUntil(isoDate);
+  if (days === null || days < 0) return null;
+  if (days === 0) return "Releases today";
+  if (days === 1) return "In 1 day";
+  if (days < 7) return `In ${days} days`;
+  if (days < 14) return "In 1 week";
+  if (days < 28) return `In ${Math.round(days / 7)} weeks`;
+  if (days < 60) return "In 1 month";
+  return `In ${Math.round(days / 30)} months`;
+}
+
+/** Short release date label ("Dec 16" or "Jan 6, 2027" if another year). */
+export function formatReleaseDate(isoDate: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(date.getTime())) return null;
+  return date.getFullYear() === new Date().getFullYear() ? shortDateFormat.format(date) : fullDateFormat.format(date);
+}

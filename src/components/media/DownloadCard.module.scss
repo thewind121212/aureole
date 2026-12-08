@@ -1,0 +1,145 @@
+.card {
+  @include surface("surface", "lg");
+  position: relative;
+  overflow: hidden;
+}
+
+.link {
+  display: block;
+  @include focus-ring(-2px);
+}
+
+.static {
+  display: block;
+  cursor: default;
+}
+
+.card:has(.link) {
+  @include glow-on-hover;
+}
+
+.artWrap {
+  position: relative;
+  overflow: hidden;
+
+  img {
+    filter: saturate(0.7) brightness(0.7);
+    @include transition(transform, filter);
+  }
+}
+
+.card:hover .link .artWrap img {
+  transform: scale(1.04);
+  filter: saturate(0.85) brightness(0.8);
+}
+
+.badge {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color("scrim");
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(6px);
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &.active {
+    border-color: color("accent");
+    color: color("accent");
+
+    svg {
+      animation: download-bob 1.6s ease-in-out infinite;
+    }
+  }
+
+  &.waiting {
+    color: rgba(255, 255, 255, 0.75);
+  }
+
+  &.stuck {
+    border-color: color("warning");
+    color: color("warning");
+  }
+}
+
+.progress {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 0;
+  height: 4px;
+  border-radius: 0;
+
+  > * {
+    transition: width 0.6s ease;
+  }
+}
+
+.bar-waiting > * {
+  opacity: 0.5;
+}
+
+.bar-stuck > * {
+  background: color("warning");
+  box-shadow: none;
+}
+
+.info {
+  padding: space(3);
+}
+
+.title {
+  @include line-clamp(1);
+  font-size: font-size("sm");
+  font-weight: 600;
+}
+
+.detail {
+  @include line-clamp(1);
+  @include muted("xs");
+}
+
+.status {
+  @include eyebrow("glow");
+  @include line-clamp(1);
+  margin-top: space(2);
+  letter-spacing: 0.08em;
+
+  &.active {
+    color: #c9b3ff;
+  }
+
+  &.waiting {
+    color: color("text-muted");
+  }
+
+  &.stuck {
+    color: color("warning");
+  }
+}
+
+@keyframes download-bob {
+  0%,
+  100% {
+    transform: translateY(-2px);
+  }
+
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge.active svg {
+    animation: none;
+  }
+}

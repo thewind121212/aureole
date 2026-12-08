@@ -1,4 +1,5 @@
-import type { MediaId, MovieSummary, ProgressResponse, TitleSummary } from "@/api";
+import type { DownloadSummary, MediaId, MovieSummary, ProgressResponse, TitleSummary } from "@/api";
+import { formatDuration, formatReleaseCountdown } from "@/lib/format";
 
 // Names, seasons, episodes, years and pictures come from HolyArrs when it
 // knows the file. Otherwise they are read from the file name, and quality
@@ -222,6 +223,191 @@ export function groupShows(items: readonly LibraryItem[]): ShowGroup[] {
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// ------------------------------------------------------- on their way
+
+/** An episode that is not on the server yet, and why it will be. */
+export interface PendingEpisode {
+  season: number;
+  episode: number;
+  name: string;
+  overview: string | null;
+  airDate: string | null;
+  runtimeMins: number | null;
+  still: string | null;
+  status: { kind: "download"; download: DownloadSummary } | { kind: "upcoming"; countdown: string };
+}
+
+/**
+ * A show's episodes that are downloading now or announced to air, leaving
+ * out the ones already on the server. A download wins over an air date,
+ * since it will be ready sooner.
+ */
+export function pendingEpisodes(show: ShowGroup, downloads: readonly DownloadSummary[]): PendingEpisode[] {
+  const key = (season: number, episode: number) => `${season}:${episode}`;
+  const owned = new Set(show.episodes.map((ep) => key(ep.season ?? 0, ep.episode ?? 0)));
+  const pending = new Map<string, PendingEpisode>();
+  const titleId = show.title?.id;
+
+  for (const download of downloads) {
+    if (titleId === undefined || download.title_id !== titleId) continue;
+    for (const ep of download.episodes) {
+      const k = key(ep.season, ep.episode);
+      if (owned.has(k) || pending.has(k)) continue;
+      pending.set(k, {
+        season: ep.season,
+        episode: ep.episode,
+        name: ep.name ?? `Episode ${ep.episode}`,
+        overview: ep.overview,
+        airDate: ep.air_date,
+        runtimeMins: ep.runtime_mins,
+        still: ep.still_url,
+        status: { kind: "download", download },
+      });
+    }
+  }
+
+  for (const ep of show.title?.upcoming_episodes ?? []) {
+    const k = key(ep.season, ep.episode);
+    if (owned.has(k) || pending.has(k)) continue;
+    const countdown = formatReleaseCountdown(ep.air_date);
+    if (!countdown) continue;
+    pending.set(k, {
+      season: ep.season,
+      episode: ep.episode,
+      name: ep.name,
+      overview: ep.overview,
+      airDate: ep.air_date,
+      runtimeMins: ep.runtime_mins,
+      still: ep.still_url,
+      status: { kind: "upcoming", countdown },
+    });
+  }
+
+  return [...pending.values()].sort((a, b) => a.season - b.season || a.episode - b.episode);
+}
+
+/** The seasons on the server plus any season that so far only has episodes on their way. */
+export function seasonsWithPending(show: ShowGroup, pending: readonly PendingEpisode[]): number[] {
+  const seasons = new Set(show.seasons);
+  for (const ep of pending) seasons.add(ep.season);
+  return [...seasons].sort((a, b) => a - b);
+}
+
+/** "Downloading 73%", "Queued", "Almost ready"... */
+export function downloadLabel(download: DownloadSummary): string {
+  const percent = Math.floor(download.progress * 100);
+  switch (download.phase) {
+    case "downloading":
+      return `Downloading ${percent}%`;
+    case "stalled":
+      return `Stalled at ${percent}%`;
+    case "paused":
+      return "Paused";
+    case "importing":
+      return "Almost ready";
+    case "queued":
+      return "Queued";
+  }
+}
+
+/** "About 4m left" while it downloads, else nothing. */
+export function downloadTimeLeft(download: DownloadSummary): string | null {
+  if (download.phase !== "downloading" || !download.eta_secs || download.eta_secs <= 0) return null;
+  return `About ${formatDuration(download.eta_secs)} left`;
+}
+
+/** A download's place in the flow: busy, waiting or stuck, for its colour. */
+export function downloadTone(download: DownloadSummary): "active" | "waiting" | "stuck" {
+  if (download.phase === "downloading" || download.phase === "importing") return "active";
+  if (download.phase === "queued") return "waiting";
+  return "stuck";
+}
+
+/** "S01E06", "S02E01–E10" or "S01E02, S03E01" for the episodes a download brings. */
+export function downloadEpisodesLabel(download: DownloadSummary): string | null {
+  const eps = [...download.episodes].sort((a, b) => a.season - b.season || a.episode - b.episode);
+  const first = eps[0];
+  const last = eps[eps.length - 1];
+  if (!first || !last) return null;
+  if (eps.length === 1) return episodeCode(first.season, first.episode);
+  const oneRun =
+    first.season === last.season && eps.every((ep, i) => ep.episode === first.episode + i);
+  if (oneRun) return `${episodeCode(first.season, first.episode)}–E${pad2(last.episode)}`;
+  return `${eps.length} episodes`;
+}
+
+/** Everything on its way for one title, for one card. */
+export interface DownloadGroup {
+  titleId: number;
+  name: string;
+  kind: DownloadSummary["kind"];
+  inLibrary: boolean;
+  poster: string | null;
+  backdrop: string | null;
+  downloads: DownloadSummary[];
+  /** The download furthest along, whose progress the card shows. */
+  lead: DownloadSummary;
+}
+
+const PHASE_ORDER: Record<DownloadSummary["phase"], number> = {
+  importing: 0,
+  downloading: 1,
+  stalled: 2,
+  paused: 3,
+  queued: 4,
+};
+
+/** One group per title, the busiest first. */
+export function groupDownloads(downloads: readonly DownloadSummary[]): DownloadGroup[] {
+  const byTitle = new Map<number, DownloadSummary[]>();
+  for (const download of downloads) {
+    byTitle.set(download.title_id, [...(byTitle.get(download.title_id) ?? []), download]);
+  }
+  const busiest = (a: DownloadSummary, b: DownloadSummary) =>
+    PHASE_ORDER[a.phase] - PHASE_ORDER[b.phase] || b.progress - a.progress;
+  return [...byTitle.values()]
+    .map((list) => {
+      const sorted = [...list].sort(busiest);
+      const lead = sorted[0]!;
+      return {
+        titleId: lead.title_id,
+        name: lead.name,
+        kind: lead.kind,
+        inLibrary: lead.in_library,
+        poster: lead.poster_url,
+        backdrop: lead.backdrop_url,
+        downloads: sorted,
+        lead,
+      };
+    })
+    .sort((a, b) => busiest(a.lead, b.lead) || a.name.localeCompare(b.name));
+}
+
+/** "2 downloading · 2 queued", or the lead's own label when there is one download. */
+export function downloadGroupStatus(group: DownloadGroup): string {
+  if (group.downloads.length === 1) return downloadLabel(group.lead);
+  const counts = new Map<string, number>();
+  for (const download of group.downloads) {
+    const word =
+      download.phase === "importing" ? "almost ready" : download.phase === "stalled" ? "stalled" : download.phase;
+    counts.set(word, (counts.get(word) ?? 0) + 1);
+  }
+  return [...counts.entries()].map(([word, count]) => `${count} ${word}`).join(" · ");
+}
+
+/** The episodes a group brings, or a movie's year. */
+export function downloadGroupDetail(group: DownloadGroup): string | null {
+  if (group.kind === "movie") return group.lead.year ? `Film · ${group.lead.year}` : "Film";
+  const episodes = group.downloads.flatMap((download) => download.episodes);
+  const first = episodes[0];
+  if (episodes.length === 1 && first) {
+    const code = episodeCode(first.season, first.episode);
+    return first.name ? `${code} · ${first.name}` : code;
+  }
+  if (group.downloads.length === 1) return downloadEpisodesLabel(group.lead);
+  return `${episodes.length} episodes`;
 }
 
 // --------------------------------------------------------------- progress

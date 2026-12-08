@@ -1,8 +1,10 @@
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { RotateCw } from "lucide-react";
+import { useActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { itemCard, showCard } from "@/components/media/cardModels";
 import { ContinueCard } from "@/components/media/ContinueCard";
+import { DownloadCard } from "@/components/media/DownloadCard";
 import { MediaCard } from "@/components/media/MediaCard";
 import { MediaRail } from "@/components/media/MediaRail";
 import { RailSkeleton } from "@/components/media/RailSkeleton";
@@ -11,7 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { useLibrary } from "@/hooks/useLibrary";
 import { cx } from "@/lib/cx";
 import { plural } from "@/lib/format";
-import { matchesQuery } from "@/lib/library";
+import { groupDownloads, matchesQuery } from "@/lib/library";
 import { pickFeatured } from "./featured";
 import { SEARCH_SECTION_ID } from "./sectionIds";
 import { FeatureBanner } from "./sections/FeatureBanner";
@@ -22,6 +24,8 @@ import styles from "./HomePage.module.scss";
 export function HomePage() {
   const { status, error, reload, library, forgetProgress } = useLibrary();
   const { isSuperAdmin } = useCurrentUser();
+  const downloads = useActivity()?.downloads;
+  const downloadGroups = useMemo(() => groupDownloads(downloads ?? []), [downloads]);
   const [query, setQuery] = useState("");
   const search = useDeferredValue(query.trim());
   const [forgetting, setForgetting] = useState<string | null>(null);
@@ -121,6 +125,19 @@ export function HomePage() {
                   </Notice>
                 )}
               </div>
+            )}
+
+            {downloadGroups.length > 0 && (
+              <MediaRail
+                title="Downloading now"
+                subtitle="On their way from HolyArrs. Each one is ready to watch the moment it lands."
+                total={downloadGroups.length}
+                shape="wide"
+              >
+                {downloadGroups.map((group) => (
+                  <DownloadCard key={group.titleId} group={group} />
+                ))}
+              </MediaRail>
             )}
 
             <LibraryBrowser items={library.items} progressById={library.progressById} />

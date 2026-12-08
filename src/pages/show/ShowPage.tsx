@@ -1,7 +1,18 @@
 import { useState } from "react";
-import { Clapperboard, ExternalLink, Play, RotateCw, Star, Volume2, VolumeX, X } from "lucide-react";
+import {
+  ArrowDownToLine,
+  Clapperboard,
+  ExternalLink,
+  Play,
+  RotateCw,
+  Star,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { useParams } from "react-router";
 import type { MediaId, ProgressResponse } from "@/api";
+import { useActivity } from "@/app/Activity";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { BannerTrailer } from "@/components/media/BannerTrailer";
@@ -14,8 +25,8 @@ import { useLibrary } from "@/hooks/useLibrary";
 import { artStyle } from "@/lib/art";
 import { cx } from "@/lib/cx";
 import { plural } from "@/lib/format";
-import { nextUp, type ShowGroup } from "@/lib/library";
-import { EpisodeRow } from "./EpisodeRow";
+import { nextUp, pendingEpisodes, seasonsWithPending, type ShowGroup } from "@/lib/library";
+import { EpisodeRow, PendingEpisodeRow } from "./EpisodeRow";
 import styles from "./ShowPage.module.scss";
 
 export function ShowPage() {
@@ -69,7 +80,18 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
   const [trailerMuted, setTrailerMuted] = useState(false);
   const [trailerUnavailable, setTrailerUnavailable] = useState(false);
   const canTrailer = Boolean(title && (title.trailer_key || title.tmdb_id) && !trailerUnavailable);
-  const episodes = show.episodes.filter((episode) => String(episode.season) === season);
+  const downloads = useActivity()?.downloads ?? [];
+  const pending = pendingEpisodes(show, downloads);
+  const downloadingCount = pending.filter((ep) => ep.status.kind === "download").length;
+  const allSeasons = seasonsWithPending(show, pending);
+  const seasonRows = [
+    ...show.episodes
+      .filter((episode) => String(episode.season) === season)
+      .map((episode) => ({ kind: "available" as const, number: episode.episode ?? 0, episode })),
+    ...pending
+      .filter((ep) => String(ep.season) === season)
+      .map((ep) => ({ kind: "pending" as const, number: ep.episode, episode: ep })),
+  ].sort((a, b) => a.number - b.number);
   const years = title?.year ?? show.episodes[0]?.year;
 
   return (
@@ -132,6 +154,12 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
               {years && <li>{years}</li>}
               <li>{plural(show.seasons.length, "season")}</li>
               <li>{plural(show.episodes.length, "episode")} on this server</li>
+              {downloadingCount > 0 && (
+                <li className={styles.downloading}>
+                  <ArrowDownToLine aria-hidden />
+                  {downloadingCount} downloading
+                </li>
+              )}
               {title?.score ? (
                 <li>
                   <Star aria-hidden className={styles.star} />
@@ -197,25 +225,33 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
           <h2 id="episodes-title" className={styles.episodesTitle}>
             Episodes
           </h2>
-          {show.seasons.length > 1 && (
+          {allSeasons.length > 1 && (
             <ChoiceGroup
               label="Season"
               value={season}
               onChange={setSeason}
-              choices={show.seasons.map((number) => ({
+              choices={allSeasons.map((number) => ({
                 value: String(number),
                 label: number === 0 ? "Specials" : `Season ${number}`,
-                count: show.episodes.filter((episode) => episode.season === number).length,
+                count:
+                  show.episodes.filter((episode) => episode.season === number).length +
+                  pending.filter((ep) => ep.season === number).length,
               }))}
             />
           )}
         </div>
         <ol key={season} className={styles.list}>
-          {episodes.map((episode) => (
-            <li key={episode.id}>
-              <EpisodeRow episode={episode} progress={progressById.get(episode.id)} />
-            </li>
-          ))}
+          {seasonRows.map((row) =>
+            row.kind === "available" ? (
+              <li key={row.episode.id}>
+                <EpisodeRow episode={row.episode} progress={progressById.get(row.episode.id)} />
+              </li>
+            ) : (
+              <li key={`pending:${row.episode.season}:${row.episode.episode}`}>
+                <PendingEpisodeRow episode={row.episode} showName={show.name} fallbackBackdrop={backdrop} />
+              </li>
+            ),
+          )}
         </ol>
       </section>
 

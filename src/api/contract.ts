@@ -1,4 +1,5 @@
 import type {
+  ActivityResponse,
   AdaptRequest,
   AdminSessionResponse,
   CatalogStatusResponse,
@@ -42,6 +43,8 @@ export interface AureoleApi {
   listMovies(signal?: AbortSignal): Promise<MovieSummary[]>;
   /** GET /api/titles: HolyArrs names and pictures for the library. */
   listTitles(signal?: AbortSignal): Promise<TitleSummary[]>;
+  /** GET /api/activity: what HolyArrs is downloading, and the library's revision. */
+  getActivity(signal?: AbortSignal): Promise<ActivityResponse>;
   /** GET /api/titles/{id}/trailer */
   getTrailer(titleId: number, signal?: AbortSignal): Promise<TrailerResponse>;
   /** GET /api/people/{id} */

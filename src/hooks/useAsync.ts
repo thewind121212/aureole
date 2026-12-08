@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type DependencyList } from "react";
+import { useCallback, useEffect, useRef, useState, type DependencyList } from "react";
 
 export type AsyncState<T> =
   | { status: "loading"; data: undefined; error: undefined }
@@ -14,16 +14,20 @@ const loading = { status: "loading", data: undefined, error: undefined } as cons
 export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>, deps: DependencyList) {
   const [state, setState] = useState<AsyncState<T>>(loading);
   const [attempt, setAttempt] = useState(0);
+  const quietNext = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    setState(loading);
+    const quiet = quietNext.current;
+    quietNext.current = false;
+    if (!quiet) setState(loading);
     load(controller.signal).then(
       (data) => {
         if (!controller.signal.aborted) setState({ status: "success", data, error: undefined });
       },
       (error: unknown) => {
-        if (!controller.signal.aborted) {
+        // A quiet refresh that fails keeps what is on screen.
+        if (!controller.signal.aborted && !quiet) {
           setState({
             status: "error",
             data: undefined,
@@ -38,6 +42,12 @@ export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>, deps: Dep
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
+  /** Loads again in the background, keeping the current data on screen until the new data arrives. */
+  const refresh = useCallback(() => {
+    quietNext.current = true;
+    setAttempt((n) => n + 1);
+  }, []);
+
   /** Updates loaded data in place, for example after a successful delete. */
   const mutate = useCallback((update: (data: T) => T) => {
     setState((current) =>
@@ -45,5 +55,5 @@ export function useAsync<T>(load: (signal: AbortSignal) => Promise<T>, deps: Dep
     );
   }, []);
 
-  return { ...state, reload, mutate };
+  return { ...state, reload, refresh, mutate };
 }

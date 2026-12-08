@@ -1,6 +1,7 @@
 import type { AureoleApi } from "./contract";
 import { apiFetch } from "./http";
 import type {
+  ActivityResponse,
   AdminSessionResponse,
   CatalogStatusResponse,
   MediaProbe,
@@ -34,6 +35,7 @@ export const httpApi: AureoleApi = {
   setPreferences: (prefs) => apiFetch<UserResponse>("/api/me/preferences", { method: "PUT", json: prefs }),
   listMovies: (signal) => apiFetch<MovieSummary[]>("/api/movies", { signal }),
   listTitles: (signal) => apiFetch<TitleSummary[]>("/api/titles", { signal }),
+  getActivity: (signal) => apiFetch<ActivityResponse>("/api/activity", { signal }),
   getTrailer: (titleId, signal) => apiFetch<TrailerResponse>(`/api/titles/${titleId}/trailer`, { signal }),
   getPerson: (personId, signal) => apiFetch<PersonDetailResponse>(`/api/people/${id(personId)}`, { signal }),
   probeMovie: (movieId, signal) => apiFetch<MediaProbe>(`/api/movies/${id(movieId)}/probe`, { signal }),

@@ -1,11 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Play, SkipBack, SkipForward, X } from "lucide-react";
+import { ArrowDownToLine, Check, Clock, Play, SkipBack, SkipForward, X } from "lucide-react";
 import type { MediaId, ProgressResponse } from "@/api";
+import { useActivity } from "@/app/Activity";
 import { PosterArt } from "@/components/media/PosterArt";
 import { SelectMenu, type SelectOption } from "@/components/ui/SelectMenu";
 import { cx } from "@/lib/cx";
-import { formatDuration } from "@/lib/format";
-import { CONTINUE_MIN_SECS, watchedPercent, widePictureOf, type LibraryItem, type ShowGroup } from "@/lib/library";
+import { formatDuration, formatReleaseDate } from "@/lib/format";
+import {
+  CONTINUE_MIN_SECS,
+  downloadLabel,
+  downloadTimeLeft,
+  downloadTone,
+  episodeCode,
+  pendingEpisodes,
+  seasonsWithPending,
+  watchedPercent,
+  widePictureOf,
+  type LibraryItem,
+  type PendingEpisode,
+  type ShowGroup,
+} from "@/lib/library";
 import styles from "./EpisodesDrawer.module.scss";
 
 interface EpisodesDrawerProps {
@@ -19,6 +33,10 @@ interface EpisodesDrawerProps {
   onSelectEpisode: (id: MediaId) => void;
   onClose: () => void;
 }
+
+type DrawerRow =
+  | { kind: "available"; number: number; item: LibraryItem }
+  | { kind: "pending"; number: number; item: PendingEpisode };
 
 /** Netflix-style episode switcher drawer sliding in from the right inside the theater. */
 export function EpisodesDrawer({
@@ -41,20 +59,42 @@ export function EpisodesDrawer({
     activeCardRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [season]);
 
+  const downloads = useActivity()?.downloads;
+  const pending = useMemo(() => pendingEpisodes(show, downloads ?? []), [show, downloads]);
+  const allSeasons = useMemo(() => seasonsWithPending(show, pending), [show, pending]);
+
   const seasonOptions = useMemo<SelectOption<string>[]>(
     () =>
-      show.seasons.map((s) => ({
-        value: String(s),
-        label: `Season ${s}`,
-        hint: `${show.episodes.filter((ep) => ep.season === s).length} eps`,
-      })),
-    [show],
+      allSeasons.map((s) => {
+        const ready = show.episodes.filter((ep) => (ep.season ?? 1) === s).length;
+        const inSeason = pending.filter((ep) => ep.season === s);
+        const coming = inSeason.filter((ep) => ep.status.kind === "download").length;
+        const soon = inSeason.length - coming;
+        const parts = [`${ready} ready`];
+        if (coming > 0) parts.push(`${coming} downloading`);
+        if (soon > 0) parts.push(`${soon} soon`);
+        return {
+          value: String(s),
+          label: s === 0 ? "Specials" : `Season ${s}`,
+          hint: parts.length > 1 ? parts.join(" · ") : `${ready} eps`,
+        };
+      }),
+    [allSeasons, show.episodes, pending],
   );
 
-  const episodes = useMemo(
-    () => show.episodes.filter((ep) => (ep.season ?? 1) === season),
-    [show.episodes, season],
-  );
+  const rows = useMemo<DrawerRow[]>(() => {
+    const list: DrawerRow[] = [];
+    for (const ep of show.episodes) {
+      if ((ep.season ?? 1) === season) {
+        list.push({ kind: "available", number: ep.episode ?? 0, item: ep });
+      }
+    }
+    for (const ep of pending) {
+      if (ep.season === season) list.push({ kind: "pending", number: ep.episode, item: ep });
+    }
+    list.sort((a, b) => a.number - b.number);
+    return list;
+  }, [show.episodes, pending, season]);
 
   return (
     <aside
@@ -97,7 +137,7 @@ export function EpisodesDrawer({
           </button>
         </div>
 
-        {show.seasons.length > 1 && (
+        {allSeasons.length > 1 && (
           <SelectMenu
             label="Season"
             options={seasonOptions}
@@ -109,7 +149,62 @@ export function EpisodesDrawer({
       </div>
 
       <ul className={styles.list}>
-        {episodes.map((ep) => {
+        {rows.map((row) => {
+          if (row.kind === "pending") {
+            const ep = row.item;
+            const code = episodeCode(ep.season, ep.episode);
+            const dateLabel = ep.airDate ? formatReleaseDate(ep.airDate) : null;
+            const download = ep.status.kind === "download" ? ep.status.download : null;
+            const tag = download ? downloadLabel(download) : ep.status.kind === "upcoming" ? ep.status.countdown : "";
+            const timeLeft = download ? downloadTimeLeft(download) : null;
+            const fallbackBrief = download
+              ? (timeLeft ?? tag)
+              : `Releases ${tag.toLowerCase()}${dateLabel ? ` · ${dateLabel}` : ""}`;
+            return (
+              <li key={`pending:${ep.season}:${ep.episode}`}>
+                <div
+                  className={cx(styles.epCard, download ? styles.epDownloading : styles.epUpcoming)}
+                  aria-disabled="true"
+                >
+                  <div className={cx(styles.thumb, styles.thumbUpcoming)}>
+                    <PosterArt
+                      ratio="wide"
+                      seed={`${show.name}-${code}`}
+                      caption={code}
+                      src={ep.still ?? show.title?.backdrop_url}
+                    />
+                    <span className={cx(styles.upcomingShade, download && styles.downloadShade)} aria-hidden>
+                      {download ? <ArrowDownToLine /> : <Clock />}
+                    </span>
+                    <span className={cx(styles.countdownTag, download && styles.downloadTag)}>{tag}</span>
+                    {download && (
+                      <span className={styles.bar}>
+                        <span
+                          className={cx(
+                            styles.barFill,
+                            styles.barDownload,
+                            downloadTone(download) === "stuck" && styles.barStuck,
+                          )}
+                          style={{ width: `${Math.round(download.progress * 100)}%` }}
+                        />
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={styles.epBody}>
+                    <div className={styles.epTop}>
+                      <span className={styles.epCode}>{code}</span>
+                      {dateLabel && <span className={styles.epDur}>{dateLabel}</span>}
+                    </div>
+                    <p className={styles.epTitle}>{ep.name}</p>
+                    <p className={styles.epBrief}>{ep.overview ?? fallbackBrief}</p>
+                  </div>
+                </div>
+              </li>
+            );
+          }
+
+          const ep = row.item;
           const isCurrent = ep.id === currentId;
           const progress = progressById.get(ep.id);
           const watched = Boolean(progress?.finished);

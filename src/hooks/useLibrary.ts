@@ -1,9 +1,13 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { api, type MediaId } from "@/api";
+import { useActivity } from "@/app/Activity";
 import { continueWatching, groupShows, toLibraryItem } from "@/lib/library";
 import { useAsync } from "./useAsync";
 
-/** The library and this account's progress, loaded together. */
+/**
+ * The library and this account's progress, loaded together. When the server
+ * says files or titles changed, it loads again in the background.
+ */
 export function useLibrary() {
   const result = useAsync(async (signal) => {
     const [movies, progress, titles] = await Promise.all([
@@ -17,7 +21,15 @@ export function useLibrary() {
     ]);
     return { movies, progress, titles };
   }, []);
-  const { data, mutate } = result;
+  const { data, mutate, refresh } = result;
+
+  const revision = useActivity()?.revision;
+  const seenRevision = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (revision === undefined) return;
+    if (seenRevision.current !== undefined && seenRevision.current !== revision) refresh();
+    seenRevision.current = revision;
+  }, [revision, refresh]);
 
   const library = useMemo(() => {
     if (!data) return null;
