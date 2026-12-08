@@ -1,8 +1,10 @@
 # Aureole
 
-The web app for the Vanguard streaming backend in this repository. Read
-[`../docs/frontend-integration.md`](../docs/frontend-integration.md) before
-adding anything that talks to the server.
+The web app for the Vanguard streaming server. It is built in the `aureole/`
+folder of the Vanguard repository and published on its own at
+[github.com/thewind121212/aureole](https://github.com/thewind121212/aureole).
+Inside Vanguard, read `docs/frontend-integration.md` before adding anything
+that talks to the server.
 
 React 19, TypeScript, Vite and SCSS modules. Icons from `lucide-react`, fonts
 (Outfit and Inter) bundled with `@fontsource`, so the app makes no outside
