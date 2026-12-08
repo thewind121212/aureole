@@ -311,17 +311,14 @@ export function BrowsePage({ kind }: { kind: Kind }) {
             <div className={cx(styles.spotlightBody, !spotlight.backdrop && spotlight.poster && styles.spotlightWithPoster)}>
               <div className={styles.spotlightCopy}>
                 <div className={styles.spotlightBadges}>
-                  {spotlight.status === "in-progress" ? (
+                  {spotlight.status === "in-progress" && (
                     <Badge tone="glow" icon={Sparkles}>
                       Continue watching
                     </Badge>
-                  ) : spotlight.status === "watched" ? (
+                  )}
+                  {spotlight.status === "watched" && (
                     <Badge tone="success" icon={Check}>
                       Watched
-                    </Badge>
-                  ) : (
-                    <Badge tone="accent" icon={Sparkles}>
-                      Spotlight
                     </Badge>
                   )}
                   {spotlight.score !== null && (

@@ -67,6 +67,8 @@ export interface PersonCreditResponse {
   year: number | null;
   roles: string[];
   characters: string[];
+  poster_url: string | null;
+  backdrop_url: string | null;
 }
 
 export interface PersonDetailResponse {

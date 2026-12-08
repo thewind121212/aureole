@@ -7,6 +7,7 @@ import { Notice } from "@/components/feedback/Notice";
 import { itemCard, showCard, type MediaCardData } from "@/components/media/cardModels";
 import { MediaCard } from "@/components/media/MediaCard";
 import { MediaRail } from "@/components/media/MediaRail";
+import { PosterArt } from "@/components/media/PosterArt";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonAnchor, ButtonLink } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -230,15 +231,30 @@ export function PersonPage() {
             <ul className={styles.creditGrid}>
               {person.known_for.map((credit, index) => (
                 <li key={`${credit.name}:${credit.year ?? ""}:${index}`} className={styles.creditCard}>
-                  <div className={styles.creditTop}>
-                    <span className={styles.creditName}>{credit.name}</span>
-                    {credit.year && <Badge tone="neutral">{credit.year}</Badge>}
+                  <div className={styles.creditBanner}>
+                    <PosterArt
+                      ratio="wide"
+                      seed={credit.name}
+                      title={credit.name}
+                      caption={credit.year ? String(credit.year) : undefined}
+                      src={credit.backdrop_url ?? credit.poster_url}
+                    />
+                    {credit.year && (
+                      <span className={styles.creditYear}>
+                        <Badge surface="overlay">{credit.year}</Badge>
+                      </span>
+                    )}
                   </div>
-                  {(credit.characters.length > 0 || credit.roles.length > 0) && (
-                    <p className={styles.creditRole}>
-                      {credit.characters.length > 0 ? credit.characters.join(", ") : credit.roles.join(", ")}
-                    </p>
-                  )}
+                  <div className={styles.creditBody}>
+                    <span className={styles.creditName} title={credit.name}>
+                      {credit.name}
+                    </span>
+                    {(credit.characters.length > 0 || credit.roles.length > 0) && (
+                      <p className={styles.creditRole}>
+                        {credit.characters.length > 0 ? credit.characters.join(", ") : credit.roles.join(", ")}
+                      </p>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
