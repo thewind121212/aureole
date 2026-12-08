@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ChoiceGroup, type Choice } from "@/components/ui/ChoiceGroup";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { SelectMenu, type SelectOption } from "@/components/ui/SelectMenu";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useLibrary } from "@/hooks/useLibrary";
 import { cx } from "@/lib/cx";
@@ -48,12 +49,12 @@ const copy: Record<Kind, { title: string; empty: string; noun: string }> = {
   shows: { title: "TV Shows", empty: "There are no shows on this server yet.", noun: "show" },
 };
 
-const SORT_LABELS: Record<SortMode, string> = {
-  progress: "In progress first",
-  newest: "Newest",
-  rating: "Top rated",
-  az: "A–Z",
-};
+const SORT_OPTIONS: readonly SelectOption<SortMode>[] = [
+  { value: "progress", label: "In progress first" },
+  { value: "newest", label: "Newest" },
+  { value: "rating", label: "Top rated" },
+  { value: "az", label: "A–Z" },
+];
 
 function pickDefaultSpotlight(entries: readonly BrowseEntry[]): BrowseEntry | null {
   if (entries.length === 0) return null;
@@ -433,17 +434,14 @@ export function BrowsePage({ kind }: { kind: Kind }) {
               )}
             </div>
 
-            <label className={styles.sort}>
-              <ArrowUpDown aria-hidden />
-              <span className="visually-hidden">Sort order</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value as SortMode)}>
-                {(Object.keys(SORT_LABELS) as SortMode[]).map((key) => (
-                  <option key={key} value={key}>
-                    {SORT_LABELS[key]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SelectMenu
+              label="Sort order"
+              icon={ArrowUpDown}
+              options={SORT_OPTIONS}
+              value={sort}
+              onChange={setSort}
+              align="right"
+            />
           </div>
 
           {visibleEntries.length === 0 ? (

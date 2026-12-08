@@ -231,6 +231,8 @@
 }
 
 .toolbar {
+  position: relative;
+  z-index: z("raised");
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -244,49 +246,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: space(3);
-}
-
-.sort {
-  display: inline-flex;
-  align-items: center;
-  gap: space(2);
-  padding: 0 space(3);
-  height: 36px;
-  border-radius: radius("pill");
-  background: color("surface");
-  border: 1px solid color("border");
-  color: color("text-muted");
-  @include transition(border-color, color);
-
-  svg {
-    width: 14px;
-    height: 14px;
-    flex: none;
-  }
-
-  select {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: color("text");
-    font: inherit;
-    font-size: font-size("xs");
-    font-weight: 600;
-    padding-right: space(2);
-    cursor: pointer;
-    outline: none;
-
-    option {
-      background: color("surface");
-      color: color("text");
-    }
-  }
-
-  &:hover,
-  &:focus-within {
-    border-color: color("border-strong");
-    color: color("text");
-  }
 }
 
 // -------------------------------------------------------------------- grid

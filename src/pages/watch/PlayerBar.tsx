@@ -86,9 +86,11 @@ export function PlayerBar({
   onInteract,
 }: PlayerBarProps) {
   const trackRef = useRef<HTMLDivElement>(null);
+  const volRef = useRef<HTMLDivElement>(null);
   const [scrubbing, setScrubbing] = useState(false);
   const [scrubTime, setScrubTime] = useState(0);
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
+  const [volDragging, setVolDragging] = useState(false);
 
   const shownTime = scrubbing ? scrubTime : currentTime;
   const playedPct = duration > 0 ? Math.min(100, Math.max(0, (shownTime / duration) * 100)) : 0;
@@ -148,6 +150,57 @@ export function PlayerBar({
       onSkip(5);
     }
   };
+
+  const volFromEvent = (e: PointerEvent<HTMLDivElement>) => {
+    const el = volRef.current;
+    if (!el) return muted ? 0 : volume;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return 0;
+    return Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+  };
+
+  const startVolDrag = (e: PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    onInteract();
+    setVolDragging(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    onVolume(Math.round(volFromEvent(e) * 20) / 20);
+  };
+
+  const moveVolDrag = (e: PointerEvent<HTMLDivElement>) => {
+    if (!volDragging) return;
+    onInteract();
+    onVolume(Math.round(volFromEvent(e) * 20) / 20);
+  };
+
+  const endVolDrag = (e: PointerEvent<HTMLDivElement>) => {
+    if (!volDragging) return;
+    setVolDragging(false);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture already ended.
+    }
+  };
+
+  const onVolKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const cur = muted ? 0 : volume;
+    if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      e.preventDefault();
+      onVolume(Math.max(0, Math.round((cur - 0.05) * 20) / 20));
+    } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+      e.preventDefault();
+      onVolume(Math.min(1, Math.round((cur + 0.05) * 20) / 20));
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      onVolume(0);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      onVolume(1);
+    }
+  };
+
+  const displayedVol = muted ? 0 : volume;
 
   const toggleMenu = (kind: Exclude<PlayerMenu, "none">) => {
     onInteract();
@@ -261,16 +314,27 @@ export function PlayerBar({
                 </svg>
               )}
             </button>
-            <input
-              type="range"
-              className={styles.volRange}
-              min={0}
-              max={1}
-              step={0.05}
+            <div
+              ref={volRef}
+              className={cx(styles.volSlider, volDragging && styles.volDragging)}
+              role="slider"
+              tabIndex={0}
               aria-label="Volume"
-              value={muted ? 0 : volume}
-              onChange={(e) => onVolume(Number(e.target.value))}
-            />
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(displayedVol * 100)}
+              aria-valuetext={`${Math.round(displayedVol * 100)}%`}
+              onPointerDown={startVolDrag}
+              onPointerMove={moveVolDrag}
+              onPointerUp={endVolDrag}
+              onPointerCancel={endVolDrag}
+              onKeyDown={onVolKeyDown}
+            >
+              <div className={styles.volTrack}>
+                <div className={styles.volFill} style={{ width: `${displayedVol * 100}%` }} />
+                <div className={styles.volThumb} style={{ left: `${displayedVol * 100}%` }} />
+              </div>
+            </div>
           </div>
 
           <span className={styles.time}>

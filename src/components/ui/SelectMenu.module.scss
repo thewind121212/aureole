@@ -1,0 +1,148 @@
+.root {
+  position: relative;
+  display: inline-block;
+}
+
+.trigger {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  height: 36px;
+  padding: 0 space(3);
+  border-radius: radius("pill");
+  background: color("surface");
+  border: 1px solid color("border");
+  color: color("text");
+  font-size: font-size("xs");
+  font-weight: 600;
+  white-space: nowrap;
+  @include transition(border-color, background-color, box-shadow);
+
+  &:hover {
+    border-color: color("border-strong");
+    background: color("surface-raised");
+  }
+
+  &[aria-expanded="true"] {
+    border-color: color("accent");
+    background: color("surface-raised");
+    box-shadow: 0 0 0 3px color("accent-soft");
+  }
+
+  &:focus-visible {
+    @include focus-ring(2px);
+  }
+}
+
+.leadIcon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: color("text-muted");
+}
+
+.value {
+  line-height: 1;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: color("text-muted");
+  @include transition(transform, color);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+  color: color("glow");
+}
+
+.menu {
+  @include surface("surface-raised", "lg");
+  position: absolute;
+  z-index: z("overlay");
+  top: calc(100% + #{space(2)});
+  display: grid;
+  gap: 2px;
+  min-width: 210px;
+  padding: space(2);
+  background: rgba(20, 22, 30, 0.96);
+  border-color: color("border-strong");
+  backdrop-filter: blur(16px);
+  box-shadow: shadow("raised");
+  outline: none;
+  @include enter(pop-in, "fast", 0ms, $ease-spring);
+}
+
+.right {
+  right: 0;
+  transform-origin: top right;
+}
+
+.left {
+  left: 0;
+  transform-origin: top left;
+}
+
+.option {
+  @include reset-button;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  width: 100%;
+  padding: space(2) space(3);
+  border-radius: radius("md");
+  text-align: left;
+  color: color("text");
+  font-size: font-size("sm");
+  font-weight: 500;
+  @include transition(background-color, color);
+
+  &:hover,
+  &.focused {
+    background: color("surface-hover");
+  }
+}
+
+.selected {
+  background: color("accent-soft");
+  color: color("text");
+  font-weight: 600;
+
+  &:hover,
+  &.focused {
+    background: rgba(149, 101, 248, 0.24);
+  }
+}
+
+.optionCopy {
+  display: grid;
+  gap: 1px;
+}
+
+.optionLabel {
+  line-height: 1.3;
+}
+
+.optionHint {
+  font-size: font-size("2xs");
+  font-weight: 400;
+  color: color("text-muted");
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: color("glow");
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}

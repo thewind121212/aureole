@@ -502,13 +502,61 @@
   gap: space(1);
 }
 
-.volRange {
-  width: 72px;
-  accent-color: color("accent");
+.volSlider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 76px;
+  height: 28px;
   cursor: pointer;
+  touch-action: none;
+  outline: none;
+
+  &:focus-visible .volTrack {
+    outline: 2px solid color("glow");
+    outline-offset: 4px;
+  }
 
   @include respond-below("sm") {
     display: none;
+  }
+}
+
+.volTrack {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.22);
+  @include transition(height);
+
+  .volSlider:hover &,
+  .volDragging & {
+    height: 5px;
+  }
+}
+
+.volFill {
+  height: 100%;
+  border-radius: radius("pill");
+  background: gradient("accent");
+}
+
+.volThumb {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px color("accent");
+  transform: scale(0.85);
+  @include transition(transform);
+
+  .volSlider:hover &,
+  .volDragging & {
+    transform: scale(1.1);
   }
 }
 
