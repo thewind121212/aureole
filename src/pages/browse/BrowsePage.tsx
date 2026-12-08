@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle, Sparkles, Star } from "lucide-react";
 import { useNavigate } from "react-router";
 import { itemCard, showCard, showProgressStats, type MediaCardData } from "@/components/media/cardModels";
@@ -56,16 +56,12 @@ const SORT_OPTIONS: readonly SelectOption<SortMode>[] = [
   { value: "az", label: "A–Z" },
 ];
 
-function pickDefaultSpotlight(entries: readonly BrowseEntry[]): BrowseEntry | null {
+/** Pick a random entry from those that have a banner backdrop (falling back to any entry only if none do). */
+function pickRandomSpotlight(entries: readonly BrowseEntry[], seed: number): BrowseEntry | null {
   if (entries.length === 0) return null;
-  const active = entries
-    .filter((e) => e.status === "in-progress")
-    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  if (active) return active;
-
-  const withBackdrop = entries.filter((e) => Boolean(e.backdrop));
-  const pool = withBackdrop.length > 0 ? withBackdrop : entries;
-  return [...pool].sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || (b.year ?? 0) - (a.year ?? 0))[0] ?? null;
+  const withBanner = entries.filter((e) => Boolean(e.backdrop));
+  const pool = withBanner.length > 0 ? withBanner : entries;
+  return pool[Math.floor(seed * pool.length) % pool.length] ?? null;
 }
 
 function sortEntries(entries: readonly BrowseEntry[], mode: SortMode): BrowseEntry[] {
@@ -96,7 +92,13 @@ export function BrowsePage({ kind }: { kind: Kind }) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [qualityFilter, setQualityFilter] = useState<QualityFilter>("all");
   const [sort, setSort] = useState<SortMode>("progress");
+  const [spotlightSeed, setSpotlightSeed] = useState(() => Math.random());
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSpotlightId(null);
+    setSpotlightSeed(Math.random());
+  }, [kind]);
 
   const entries = useMemo<BrowseEntry[]>(() => {
     if (!library) return [];
@@ -226,17 +228,22 @@ export function BrowsePage({ kind }: { kind: Kind }) {
     return sortEntries(filtered, sort);
   }, [entries, activeStatus, activeQuality, sort]);
 
+  const spotlightPool = useMemo(() => {
+    const withBanner = entries.filter((e) => Boolean(e.backdrop));
+    return withBanner.length > 0 ? withBanner : entries;
+  }, [entries]);
+
   const spotlight = useMemo(() => {
     if (spotlightId) {
-      const picked = entries.find((e) => e.id === spotlightId);
+      const picked = spotlightPool.find((e) => e.id === spotlightId);
       if (picked) return picked;
     }
-    return pickDefaultSpotlight(entries);
-  }, [entries, spotlightId]);
+    return pickRandomSpotlight(spotlightPool, spotlightSeed);
+  }, [spotlightPool, spotlightId, spotlightSeed]);
 
   const shuffleSpotlight = () => {
-    if (entries.length <= 1) return;
-    const candidates = entries.filter((e) => e.id !== spotlight?.id);
+    if (spotlightPool.length <= 1) return;
+    const candidates = spotlightPool.filter((e) => e.id !== spotlight?.id);
     const next = candidates[Math.floor(Math.random() * candidates.length)];
     if (next) setSpotlightId(next.id);
   };
@@ -373,7 +380,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
                   <ButtonLink to={spotlight.to} variant="secondary" size="lg" icon={Info}>
                     Details
                   </ButtonLink>
-                  {entries.length > 1 && (
+                  {spotlightPool.length > 1 && (
                     <Button variant="ghost" size="lg" icon={Shuffle} onClick={shuffleSpotlight}>
                       Surprise me
                     </Button>
