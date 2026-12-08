@@ -30,11 +30,7 @@ export function Footer() {
       <div className="container">
         <div className={styles.grid}>
           <div className={styles.about}>
-            <Logo />
-            <p className={styles.lead}>Your home cinema, on every screen.</p>
-            <p className={styles.blurb}>
-              Aureole plays the films and shows on your own server, at the best quality your connection can hold.
-            </p>
+            <Logo className={styles.logo} />
           </div>
           <nav aria-label="Footer" className={styles.columns}>
             {columns.map((column) => (

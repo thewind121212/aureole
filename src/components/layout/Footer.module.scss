@@ -10,22 +10,31 @@
 
 .grid {
   display: grid;
-  gap: space(10);
+  align-items: center;
+  gap: space(8);
 
   @include respond("md") {
     grid-template-columns: 1fr auto;
   }
 }
 
-.lead {
-  @include heading("lg");
-  margin-top: space(4);
+.about {
+  display: flex;
+  align-items: center;
 }
 
-.blurb {
-  @include muted("xs");
-  max-width: 42ch;
-  margin-top: space(2);
+.logo {
+  gap: space(4);
+
+  svg {
+    width: 52px;
+    height: 52px;
+  }
+
+  span {
+    font-size: font-size("xl");
+    letter-spacing: 0.28em;
+  }
 }
 
 .columns {
