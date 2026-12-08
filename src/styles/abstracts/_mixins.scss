@@ -1,0 +1,175 @@
+@use "sass:list";
+@use "tokens" as *;
+@use "functions" as *;
+
+// ---------------------------------------------------------------- layout
+
+@mixin respond($from) {
+  @media (min-width: breakpoint($from)) {
+    @content;
+  }
+}
+
+@mixin respond-below($below) {
+  @media (max-width: calc(#{breakpoint($below)} - 0.02px)) {
+    @content;
+  }
+}
+
+@mixin container {
+  width: 100%;
+  max-width: calc(#{$container-width} + 2 * #{space(5)});
+  margin-inline: auto;
+  padding-inline: space(5);
+}
+
+// A horizontal, snapping row of equally sized items.
+@mixin scroll-row($item-width, $gap: 4) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: $item-width;
+  gap: space($gap);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  @include hide-scrollbar;
+
+  > * {
+    scroll-snap-align: start;
+  }
+}
+
+@mixin hide-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+// ------------------------------------------------------------ typography
+
+@mixin heading($size: "xl", $weight: 600) {
+  font-family: font("display");
+  font-size: font-size($size);
+  font-weight: $weight;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: color("text");
+}
+
+// The small uppercase label above titles ("FEATURED", "HOW IT WORKS").
+@mixin eyebrow($tone: "glow") {
+  font-family: font("body");
+  font-size: font-size("2xs");
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: color($tone);
+}
+
+@mixin muted($size: "sm") {
+  font-size: font-size($size);
+  color: color("text-muted");
+}
+
+@mixin line-clamp($lines: 1) {
+  @if $lines == 1 {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  } @else {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: $lines;
+    line-clamp: $lines;
+    overflow: hidden;
+  }
+}
+
+@mixin gradient-text($name: "accent") {
+  background: gradient($name);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+// ------------------------------------------------------------- surfaces
+
+@mixin surface($tone: "surface", $radius: "lg") {
+  background: color($tone);
+  border: 1px solid color("border");
+  border-radius: radius($radius);
+}
+
+// The accent border and glow a hovered card gets in the design.
+@mixin glow-on-hover {
+  @include transition(border-color, box-shadow, transform);
+
+  &:hover,
+  &:focus-within {
+    border-color: color("accent");
+    box-shadow: shadow("glow");
+  }
+}
+
+// ---------------------------------------------------------- interaction
+
+@mixin transition($properties...) {
+  $list: ();
+  @each $property in $properties {
+    $list: list.append($list, $property duration("base") $ease-out, $separator: comma);
+  }
+  transition: $list;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@mixin focus-ring($offset: 2px) {
+  &:focus-visible {
+    outline: 2px solid color("glow");
+    outline-offset: $offset;
+  }
+}
+
+@mixin reset-button {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+@mixin shimmer {
+  background: linear-gradient(
+      100deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.05) 40%,
+      transparent 60%
+    )
+    color("surface-raised");
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

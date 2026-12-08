@@ -1,0 +1,89 @@
+.root {
+  position: relative;
+  margin-left: space(1);
+}
+
+.avatar {
+  @include reset-button;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: gradient("accent-diagonal");
+  color: color("text-inverse");
+  font-family: font("display");
+  font-weight: 700;
+  box-shadow: 0 0 0 2px color("bg-deep"), 0 0 0 3px color("border-strong");
+  cursor: pointer;
+  @include transition(box-shadow);
+
+  &:hover,
+  &[aria-expanded="true"] {
+    box-shadow: 0 0 0 2px color("bg-deep"), 0 0 0 3px color("accent");
+  }
+
+  &:focus-visible {
+    @include focus-ring(4px);
+  }
+}
+
+.menu {
+  @include surface("surface-raised", "lg");
+  position: absolute;
+  z-index: z("overlay");
+  top: calc(100% + #{space(3)});
+  right: 0;
+  display: grid;
+  min-width: 200px;
+  padding: space(2);
+  box-shadow: shadow("raised");
+  animation: fade-up duration("fast") $ease-out both;
+}
+
+.who {
+  display: grid;
+  gap: 2px;
+  padding: space(2) space(3) space(3);
+  border-bottom: 1px solid color("border");
+  margin-bottom: space(2);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.role {
+  @include muted("xs");
+}
+
+.item {
+  @include reset-button;
+  display: flex;
+  align-items: center;
+  gap: space(3);
+  padding: space(2) space(3);
+  border-radius: radius("md");
+  color: color("text");
+  font-size: font-size("sm");
+  cursor: pointer;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    color: color("text-muted");
+  }
+
+  &:hover:not(:disabled) {
+    background: color("surface-hover");
+  }
+
+  &:focus-visible {
+    @include focus-ring(-2px);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}

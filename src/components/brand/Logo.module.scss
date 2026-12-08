@@ -1,0 +1,27 @@
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+}
+
+.mark {
+  width: 28px;
+  height: 28px;
+  filter: drop-shadow(0 0 10px rgba(149, 101, 248, 0.45));
+}
+
+.tile {
+  fill: color("surface-raised");
+}
+
+.core {
+  fill: color("text");
+}
+
+.word {
+  font-family: font("display");
+  font-size: font-size("sm");
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}

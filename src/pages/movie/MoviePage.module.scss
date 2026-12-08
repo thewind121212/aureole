@@ -1,0 +1,354 @@
+// Colors come from --h and --h2, set inline from the movie's name.
+
+.message {
+  padding-block: space(16);
+}
+
+.header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: calc(-1 * var(--nav-height));
+  padding-block: calc(var(--nav-height) + #{space(10)}) space(10);
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60% 70% at 70% 20%, hsl(var(--h) 80% 45% / 0.35), transparent 70%),
+    radial-gradient(40% 50% at 10% 90%, hsl(var(--h2) 80% 45% / 0.25), transparent 70%);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    opacity: 0;
+    transition: opacity duration("slow") $ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, rgba(12, 13, 18, 0.92) 0%, rgba(12, 13, 18, 0.7) 40%, rgba(12, 13, 18, 0.2) 75%),
+      linear-gradient(to bottom, rgba(12, 13, 18, 0.5), transparent 25%);
+  }
+}
+
+.hasBackdrop .backdrop img {
+  opacity: 0.75;
+}
+
+.headerInner {
+  display: grid;
+  gap: space(6);
+  align-items: end;
+
+  @include respond("md") {
+    grid-template-columns: 240px 1fr;
+    gap: space(10);
+  }
+}
+
+.poster {
+  width: min(180px, 46vw);
+  border-radius: radius("lg");
+  box-shadow: shadow("raised");
+
+  @include respond("md") {
+    width: 100%;
+  }
+}
+
+.copy {
+  display: grid;
+  gap: space(4);
+  justify-items: start;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.6);
+}
+
+.eyebrow {
+  @include eyebrow;
+}
+
+.title {
+  @include heading("display", 700);
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+}
+
+.logo {
+  display: block;
+  max-width: min(460px, 80vw);
+  max-height: clamp(80px, 14vh, 150px);
+  object-fit: contain;
+  object-position: left center;
+  filter: drop-shadow(0 6px 28px rgba(0, 0, 0, 0.65));
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2) space(4);
+  color: color("text");
+  font-size: font-size("sm");
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: space(1);
+  }
+
+  li + li::before {
+    content: "•";
+    margin-right: space(3);
+    color: color("text-subtle");
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.star {
+  color: color("warning");
+  fill: currentColor;
+}
+
+.quality {
+  color: color("glow");
+  font-weight: 600;
+}
+
+.genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+
+  li {
+    padding: space(1) space(3);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: radius("pill");
+    background: rgba(7, 8, 11, 0.35);
+    font-size: font-size("xs");
+    text-shadow: none;
+  }
+}
+
+.overview {
+  max-width: 65ch;
+  color: color("text");
+  opacity: 0.9;
+}
+
+.progressWrap {
+  display: grid;
+  gap: space(2);
+  width: min(360px, 100%);
+}
+
+.progressText {
+  @include muted("xs");
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(3);
+  margin-top: space(2);
+}
+
+.inlineError {
+  color: color("danger");
+  font-size: font-size("sm");
+  text-shadow: none;
+}
+
+// ------------------------------------------------------------ media info
+
+.details {
+  display: grid;
+  gap: space(5);
+  padding-block: space(4) space(12);
+}
+
+.sectionTitle {
+  @include heading("xl", 700);
+}
+
+.infoGrid {
+  display: grid;
+  gap: space(4);
+  grid-template-columns: 1fr;
+
+  @include respond("md") {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.infoCard {
+  @include surface("surface", "lg");
+  display: grid;
+  align-content: start;
+  gap: space(3);
+  padding: space(5);
+}
+
+.infoHeading {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  font-weight: 600;
+  font-size: font-size("sm");
+  color: color("text");
+
+  svg {
+    width: 16px;
+    height: 16px;
+    color: color("glow");
+  }
+}
+
+.specs {
+  display: grid;
+  gap: space(2);
+  font-size: font-size("sm");
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: space(4);
+    padding-block: space(1);
+    border-bottom: 1px solid color("border");
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  dt {
+    color: color("text-muted");
+    flex: none;
+  }
+
+  dd {
+    color: color("text");
+    text-align: right;
+    min-width: 0;
+  }
+}
+
+.filename {
+  word-break: break-all;
+  font-size: font-size("xs");
+}
+
+.trackList {
+  display: grid;
+  gap: space(2);
+  font-size: font-size("sm");
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: space(2);
+    padding-block: space(1);
+    border-bottom: 1px solid color("border");
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+}
+
+.trackBadges {
+  display: inline-flex;
+  align-items: center;
+  gap: space(1);
+  flex: none;
+}
+
+.subChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.subChip {
+  display: inline-flex;
+  align-items: center;
+  gap: space(1);
+  padding: space(1) space(3);
+  border: 1px solid color("border");
+  border-radius: radius("pill");
+  background: color("surface-raised");
+  color: color("text");
+  font-size: font-size("xs");
+}
+
+.infoMuted {
+  @include muted("sm");
+}
+
+.infoSkeleton {
+  height: 150px;
+}
+
+.credit {
+  @include muted("2xs");
+}
+
+.more {
+  padding-bottom: space(16);
+}
+
+// ------------------------------------------------------------- skeleton
+
+.skeleton {
+  display: grid;
+  gap: space(8);
+  padding-block: space(16);
+
+  @include respond("md") {
+    grid-template-columns: 240px 1fr;
+  }
+}
+
+.skeletonPoster {
+  aspect-ratio: 2 / 3;
+  width: min(180px, 46vw);
+
+  @include respond("md") {
+    width: 100%;
+  }
+}
+
+.skeletonCopy {
+  display: grid;
+  align-content: end;
+  gap: space(4);
+}
+
+.skeletonTitle {
+  height: 56px;
+  width: min(420px, 80%);
+}
+
+.skeletonLine {
+  height: 16px;
+  width: min(560px, 90%);
+}

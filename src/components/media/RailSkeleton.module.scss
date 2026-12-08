@@ -1,0 +1,29 @@
+.title {
+  width: 180px;
+  height: 22px;
+  margin-bottom: space(5);
+}
+
+.track {
+  overflow: hidden;
+}
+
+.poster {
+  @include scroll-row(clamp(150px, 40vw, 192px));
+
+  .card {
+    aspect-ratio: 2 / 3.9;
+  }
+}
+
+.wide {
+  @include scroll-row(clamp(240px, 72vw, 300px));
+
+  .card {
+    aspect-ratio: 16 / 13;
+  }
+}
+
+.card {
+  border-radius: radius("lg");
+}

@@ -1,0 +1,58 @@
+.page {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: space(6) space(4);
+  background:
+    radial-gradient(55% 60% at 50% 30%, rgba(149, 101, 248, 0.22), transparent 70%),
+    radial-gradient(35% 40% at 85% 85%, rgba(85, 230, 255, 0.1), transparent 70%),
+    color("bg");
+}
+
+.halo {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 42%;
+  width: min(110vw, 760px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 160px 20px rgba(149, 101, 248, 0.14);
+}
+
+.card {
+  @include surface("surface", "xl");
+  display: grid;
+  gap: space(6);
+  width: min(420px, 100%);
+  padding: space(8) space(6);
+  box-shadow: shadow("raised");
+
+  @include respond("sm") {
+    padding: space(10) space(8);
+  }
+}
+
+.heading {
+  display: grid;
+  gap: space(2);
+}
+
+.title {
+  @include heading("xl", 700);
+}
+
+.subtitle {
+  @include muted("sm");
+}
+
+.footer {
+  @include muted("xs");
+  padding-top: space(4);
+  border-top: 1px solid color("border");
+}

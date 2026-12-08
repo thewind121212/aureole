@@ -1,0 +1,304 @@
+.page {
+  display: grid;
+  gap: space(6);
+  padding-block: space(10) space(16);
+}
+
+.layout {
+  display: grid;
+  gap: space(6);
+}
+
+.panel {
+  @include surface("surface", "xl");
+  display: grid;
+  gap: space(4);
+  padding: space(6);
+}
+
+.panelTitle {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  @include heading("lg", 700);
+
+  svg {
+    width: 18px;
+    height: 18px;
+    color: color("glow");
+  }
+}
+
+.createForm {
+  display: grid;
+  gap: space(4);
+  align-items: start;
+  justify-items: start;
+
+  > div {
+    width: 100%;
+  }
+
+  @include respond("sm") {
+    grid-template-columns: minmax(0, 340px) max-content;
+    align-items: start;
+
+    > button {
+      margin-top: 26px;
+    }
+  }
+}
+
+// -------------------------------------------------------- temporary password
+
+.secretBanner {
+  @include surface("surface-raised", "xl");
+  border-color: color("accent");
+  box-shadow: shadow("glow");
+  display: grid;
+  gap: space(3);
+  padding: space(5) space(6);
+}
+
+.secretHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(4);
+}
+
+.secretTitle {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  color: color("text");
+
+  svg {
+    width: 18px;
+    height: 18px;
+    color: color("accent");
+  }
+}
+
+.secretClose {
+  @include reset-button;
+  @include focus-ring;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: radius("md");
+  color: color("text-muted");
+
+  &:hover {
+    color: color("text");
+    background: color("surface-hover");
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.secretHint {
+  @include muted("sm");
+
+  strong {
+    color: color("text");
+  }
+}
+
+.secretRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(3);
+}
+
+.secretCode {
+  padding: space(2) space(4);
+  border: 1px solid color("border-strong");
+  border-radius: radius("md");
+  background: color("bg-deep");
+  color: color("glow");
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: font-size("lg");
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+.serverNote {
+  padding: space(3) space(4);
+  border: 1px solid color-mix(in srgb, #{color("success")} 40%, transparent);
+  border-radius: radius("lg");
+  background: color-mix(in srgb, #{color("success")} 10%, #{color("surface")});
+  color: color("text");
+  font-size: font-size("sm");
+}
+
+// ----------------------------------------------------------------- user list
+
+.userList {
+  display: grid;
+  gap: space(3);
+}
+
+.userRow {
+  display: grid;
+  gap: space(3);
+  padding: space(4);
+  border: 1px solid color("border");
+  border-radius: radius("lg");
+  background: color("surface-raised");
+
+  @include respond("md") {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+}
+
+.userInfo {
+  display: grid;
+  gap: space(1);
+  min-width: 0;
+}
+
+.userNameLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+}
+
+.userName {
+  font-weight: 600;
+  font-size: font-size("md");
+  color: color("text");
+}
+
+.userMeta {
+  @include muted("xs");
+}
+
+.userActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.confirmBar {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding: space(3) space(4);
+  border: 1px solid color-mix(in srgb, #{color("warning")} 40%, transparent);
+  border-radius: radius("md");
+  background: color("bg-deep");
+}
+
+.confirmText {
+  font-size: font-size("sm");
+  color: color("text");
+}
+
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+// ---------------------------------------------------------- status + catalog
+
+.statusGrid {
+  display: grid;
+  gap: space(6);
+
+  @include respond("md") {
+    grid-template-columns: repeat(2, 1fr);
+    align-items: start;
+  }
+}
+
+.statsLine {
+  @include muted("xs");
+}
+
+.muted {
+  @include muted("sm");
+
+  code {
+    padding: 1px space(1);
+    border-radius: radius("sm");
+    background: color("bg-deep");
+    color: color("text");
+    font-size: font-size("xs");
+  }
+}
+
+.errorText {
+  color: color("danger");
+  font-size: font-size("xs");
+}
+
+.sessionList {
+  display: grid;
+  gap: space(2);
+}
+
+.sessionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding: space(3);
+  border: 1px solid color("border");
+  border-radius: radius("md");
+  background: color("surface-raised");
+
+  > div {
+    display: grid;
+    gap: 2px;
+  }
+}
+
+.sessionUser {
+  font-weight: 600;
+  font-size: font-size("sm");
+}
+
+.sessionDetail {
+  @include muted("xs");
+}
+
+.catalogMeta {
+  display: grid;
+  gap: space(2);
+}
+
+.catalogLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  font-size: font-size("sm");
+}
+
+.serverActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.skeletons {
+  display: grid;
+  gap: space(4);
+}
+
+.skeletonCard {
+  height: 160px;
+}

@@ -1,0 +1,20 @@
+.page {
+  display: grid;
+  gap: space(6);
+  padding-block: space(10) space(16);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: space(4);
+
+  @include respond("md") {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: space(5);
+  }
+}
+
+.skeleton {
+  aspect-ratio: 2 / 3;
+}

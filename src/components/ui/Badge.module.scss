@@ -1,0 +1,42 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: space(1);
+  height: 20px;
+  padding-inline: space(2);
+  border: 1px solid currentColor;
+  border-radius: radius("sm");
+  font-size: font-size("2xs");
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+
+  svg {
+    width: 11px;
+    height: 11px;
+  }
+}
+
+.overlay {
+  background: color("scrim");
+  backdrop-filter: blur(6px);
+}
+
+// Each tone: text color, and the border at reduced strength.
+$tones: (
+  "neutral": "text",
+  "accent": "accent",
+  "glow": "glow",
+  "success": "success",
+  "warning": "warning",
+  "danger": "danger",
+);
+
+@each $tone, $token in $tones {
+  .#{$tone} {
+    color: color($token);
+    border-color: color-mix(in srgb, #{color($token)} 45%, transparent);
+  }
+}

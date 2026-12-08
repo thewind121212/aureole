@@ -1,0 +1,85 @@
+@use "sass:list";
+@use "sass:map";
+@use "sass:meta";
+@use "tokens" as *;
+
+// Every group is emitted as `--<prefix>-<key>` by `tokens-as-properties`.
+$token-groups: (
+  "color": $colors,
+  "space": $space,
+  "radius": $radii,
+  "font-size": $font-sizes,
+  "font": $fonts,
+  "shadow": $shadows,
+  "gradient": $gradients,
+  "z": $z-layers,
+  "duration": $durations,
+);
+
+@function token($group, $key) {
+  $map: map.get($token-groups, $group);
+  @if not $map {
+    @error "Unknown token group `#{$group}`.";
+  }
+  @if not map.has-key($map, $key) {
+    @error "Unknown #{$group} token `#{$key}`. Known: #{map.keys($map)}.";
+  }
+  @return var(--#{$group}-#{$key});
+}
+
+@function color($key) {
+  @return token("color", $key);
+}
+
+// space(2) or space(2, 4) for shorthand properties such as padding.
+@function space($keys...) {
+  $values: ();
+  @each $key in $keys {
+    $values: list.append($values, token("space", $key), $separator: space);
+  }
+  @return $values;
+}
+
+@function radius($key) {
+  @return token("radius", $key);
+}
+
+@function font-size($key) {
+  @return token("font-size", $key);
+}
+
+@function font($key) {
+  @return token("font", $key);
+}
+
+@function shadow($key) {
+  @return token("shadow", $key);
+}
+
+@function gradient($key) {
+  @return token("gradient", $key);
+}
+
+@function z($key) {
+  @return token("z", $key);
+}
+
+@function duration($key) {
+  @return token("duration", $key);
+}
+
+@function breakpoint($key) {
+  @if not map.has-key($breakpoints, $key) {
+    @error "Unknown breakpoint `#{$key}`. Known: #{map.keys($breakpoints)}.";
+  }
+  @return map.get($breakpoints, $key);
+}
+
+// Writes every token group as custom properties; used once, on :root.
+@mixin tokens-as-properties {
+  @each $group, $map in $token-groups {
+    @each $key, $value in $map {
+      --#{$group}-#{$key}: #{meta.inspect($value)};
+    }
+  }
+}

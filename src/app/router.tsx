@@ -1,0 +1,41 @@
+import { createBrowserRouter } from "react-router";
+import { FullPageLoader } from "@/components/feedback/FullPageLoader";
+import { AppShell } from "@/components/layout/AppShell";
+import { ChoosePasswordPage } from "@/pages/account/ChoosePasswordPage";
+import { SignInPage } from "@/pages/account/SignInPage";
+import { AdminPage } from "@/pages/admin/AdminPage";
+import { BrowsePage } from "@/pages/browse/BrowsePage";
+import { HomePage } from "@/pages/home/HomePage";
+import { MoviePage } from "@/pages/movie/MoviePage";
+import { PlaceholderPage } from "@/pages/PlaceholderPage";
+import { ShowPage } from "@/pages/show/ShowPage";
+import { RequireAccount } from "./RequireAccount";
+
+export const router = createBrowserRouter([
+  { path: "sign-in", element: <SignInPage /> },
+  { path: "choose-password", element: <ChoosePasswordPage /> },
+  {
+    element: <RequireAccount />,
+    children: [
+      {
+        // The player and hls.js load only when something is played.
+        path: "watch/:movieId",
+        // Shown while the player's code loads when the page is opened straight on a /watch address.
+        hydrateFallbackElement: <FullPageLoader label="Opening the player" />,
+        lazy: async () => ({ Component: (await import("@/pages/watch/WatchPage")).WatchPage }),
+      },
+      {
+        element: <AppShell />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: "movies", element: <BrowsePage kind="movies" /> },
+          { path: "movies/:movieId", element: <MoviePage /> },
+          { path: "shows", element: <BrowsePage kind="shows" /> },
+          { path: "shows/:show", element: <ShowPage /> },
+          { path: "admin", element: <AdminPage /> },
+          { path: "*", element: <PlaceholderPage title="Page not found" /> },
+        ],
+      },
+    ],
+  },
+]);

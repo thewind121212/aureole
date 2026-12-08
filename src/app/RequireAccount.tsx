@@ -1,0 +1,38 @@
+import { RotateCw } from "lucide-react";
+import { Navigate, Outlet, useLocation } from "react-router";
+import { Notice } from "@/components/feedback/Notice";
+import { FullPageLoader } from "@/components/feedback/FullPageLoader";
+import { Button } from "@/components/ui/Button";
+import { useCurrentUser } from "./CurrentUser";
+import { paths } from "./paths";
+
+/** Lets its routes open only for an account that has chosen its own password. */
+export function RequireAccount() {
+  const { status, user, error, reload } = useCurrentUser();
+  const location = useLocation();
+  const here = `${location.pathname}${location.search}`;
+
+  if (status === "loading") return <FullPageLoader label="Opening Aureole" />;
+  if (status === "unreachable") {
+    return (
+      <div className="container" style={{ paddingBlock: "20vh" }}>
+        <Notice
+          kind="error"
+          title="The server could not be reached."
+          action={
+            <Button variant="secondary" icon={RotateCw} onClick={reload}>
+              Try again
+            </Button>
+          }
+        >
+          {error?.message}
+        </Notice>
+      </div>
+    );
+  }
+  if (status === "signed_out" || !user) return <Navigate to={paths.signIn(here)} replace />;
+  if (user.must_change_password) {
+    return <Navigate to={paths.choosePassword} replace state={{ next: here }} />;
+  }
+  return <Outlet />;
+}

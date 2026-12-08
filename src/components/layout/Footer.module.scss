@@ -1,0 +1,83 @@
+.footer {
+  position: relative;
+  overflow: hidden;
+  margin-top: space(20);
+  padding-top: space(16);
+  background: color("bg-deep");
+  border-top: 1px solid color("border");
+}
+
+.tagline {
+  max-width: 22ch;
+  margin: 0 auto space(16);
+  font-family: font("display");
+  font-size: font-size("2xl");
+  font-weight: 300;
+  line-height: 1.25;
+  text-align: center;
+  color: color("text");
+}
+
+.grid {
+  display: grid;
+  gap: space(10);
+
+  @include respond("md") {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+.lead {
+  @include heading("lg");
+  margin-top: space(4);
+}
+
+.blurb {
+  @include muted("xs");
+  max-width: 42ch;
+  margin-top: space(2);
+}
+
+.columns {
+  display: flex;
+  gap: space(16);
+}
+
+.columnTitle {
+  margin-bottom: space(3);
+  font-family: font("body");
+  font-size: font-size("xs");
+  font-weight: 600;
+}
+
+.list {
+  display: grid;
+  gap: space(2);
+
+  a {
+    @include muted("xs");
+    @include transition(color);
+
+    &:hover {
+      color: color("text");
+    }
+  }
+}
+
+// The oversized word fading into the bottom edge, as in the design.
+.watermark {
+  margin-top: space(10);
+  margin-bottom: -0.2em;
+  font-family: font("display");
+  font-size: clamp(4rem, 19vw, 15rem);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  color: transparent;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.06), transparent 85%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  user-select: none;
+}

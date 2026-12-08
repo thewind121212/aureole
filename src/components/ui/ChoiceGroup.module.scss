@@ -1,0 +1,83 @@
+.group {
+  display: flex;
+  align-items: center;
+  @include hide-scrollbar;
+}
+
+.choice {
+  @include reset-button;
+  @include transition(color, background-color, border-color);
+  @include focus-ring;
+
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  font-size: font-size("sm");
+  color: color("text-muted");
+  white-space: nowrap;
+
+  &:hover {
+    color: color("text");
+  }
+
+  &[aria-pressed="true"] {
+    color: color("text");
+  }
+}
+
+.count {
+  font-size: font-size("2xs");
+  color: color("text-subtle");
+}
+
+// --------------------------------------------------------------- tabs
+
+.tabs {
+  gap: space(6);
+  overflow-x: auto;
+  border-bottom: 1px solid color("border");
+
+  .choice {
+    position: relative;
+    padding-block: space(3);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      bottom: -1px;
+      height: 2px;
+      border-radius: radius("pill");
+      background: gradient("accent");
+      transform: scaleX(0);
+      @include transition(transform);
+    }
+
+    &[aria-pressed="true"]::after {
+      transform: scaleX(1);
+      box-shadow: 0 0 12px color("accent");
+    }
+  }
+}
+
+// ---------------------------------------------------------- segmented
+
+.segmented {
+  gap: space(1);
+  padding: 3px;
+  background: color("surface");
+  border: 1px solid color("border-strong");
+  border-radius: radius("md");
+
+  .choice {
+    height: 28px;
+    padding-inline: space(3);
+    border-radius: radius("sm");
+    font-size: font-size("xs");
+
+    &[aria-pressed="true"] {
+      background: color("accent");
+      box-shadow: 0 6px 18px -8px color("accent");
+    }
+  }
+}

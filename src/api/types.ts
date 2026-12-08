@@ -1,0 +1,242 @@
+// Shapes sent by the Vanguard backend, mirroring crates/movie-api/src/dto.rs.
+// Field names stay exactly as the server sends them.
+
+export type MediaId = string;
+export type UserId = number;
+export type Role = "super_admin" | "user";
+
+export interface MovieSummary {
+  id: MediaId;
+  /** The file name without extension, with dots and underscores as spaces. */
+  title: string;
+  filename: string;
+  size_bytes: number;
+  // The rest comes from HolyArrs and is left out when HolyArrs does not know the file.
+  /** The title in GET /api/titles this file belongs to. */
+  title_id?: number;
+  season?: number;
+  episode?: number;
+  episode_title?: string;
+  /** YYYY-MM-DD */
+  air_date?: string;
+  runtime_mins?: number;
+  /** The episode's still picture. */
+  still_url?: string;
+}
+
+export type TitleKind = "movie" | "show";
+
+/** A HolyArrs movie or show that has files in the library. */
+export interface TitleSummary {
+  id: number;
+  kind: TitleKind;
+  name: string;
+  year: number | null;
+  overview: string | null;
+  genres: string[];
+  /** Members' average out of 10. */
+  score: number | null;
+  runtime_mins: number | null;
+  poster_url: string | null;
+  /** A wide picture for behind the title. */
+  backdrop_url: string | null;
+  /** The title's name drawn as a picture. */
+  logo_url: string | null;
+}
+
+export interface UserResponse {
+  id: UserId;
+  name: string;
+  role: Role;
+  must_change_password: boolean;
+  disabled: boolean;
+  audio_language: string | null;
+  subtitle_language: string | null;
+  /** Unix seconds. */
+  created_at: number;
+}
+
+export interface SignInResponse {
+  user: UserResponse;
+  /** Only for Bearer clients; the web app uses the cookie. */
+  token?: string;
+}
+
+export interface ProgressReport {
+  position_secs: number;
+  duration_secs: number;
+  audio_track: number | null;
+  subtitle_track: number | null;
+}
+
+export type VideoCodec = "H264" | "Hevc" | "Vp9" | "Av1";
+export type AudioCodec = "Aac" | "Opus" | "Ac3" | "Eac3" | "Dts" | "Mp3";
+
+export interface ClientCapabilities {
+  supported_video_codecs: VideoCodec[];
+  supported_audio_codecs: AudioCodec[];
+  supported_direct_containers: string[];
+  max_resolution: { width: number; height: number };
+}
+
+export interface StartSessionRequest {
+  movie_id: MediaId;
+  measured_bps: number;
+  start_secs: number;
+  audio_track?: number | null;
+  client_capabilities: ClientCapabilities;
+}
+
+/** POST /api/sessions/{id}/adapt: a throughput sample; the server may pick another quality. */
+export interface AdaptRequest {
+  bytes_transferred: number;
+  duration_ms: number;
+  current_position_secs: number;
+  /** Apply a lower quality now instead of waiting for more samples. */
+  immediate: boolean;
+}
+
+export interface AudioTrackResponse {
+  track_id: number;
+  label: string;
+  language: string | null;
+  codec: unknown;
+  channels: number;
+  is_default: boolean;
+}
+
+/** `"DirectPlay"`, or an object with one key such as `{ "Transcode": {...} }`. */
+export type PlaybackDecision = "DirectPlay" | { DirectStreamRemux: unknown } | { Transcode: { tier_name: string } };
+
+export interface SessionResponse {
+  session_id: string;
+  decision: PlaybackDecision;
+  master_playlist_url: string | null;
+  playlist_url: string | null;
+  /** Only in the start response; DirectPlay plays this file as is. */
+  direct_url: string | null;
+  audio_track: number | null;
+  audio_tracks: AudioTrackResponse[];
+}
+
+export interface SubtitleTrackResponse {
+  track_id: number;
+  label: string;
+  language: string | null;
+  title?: string | null;
+  codec?: unknown;
+  is_default: boolean;
+  is_forced: boolean;
+  is_text: boolean;
+  vtt_url: string | null;
+  /** Saved timing correction in ms; vtt_url and HLS subtitles already include it. */
+  offset_ms: number;
+}
+
+export interface SubtitleSyncChangeResponse {
+  old_offset_ms: number;
+  new_offset_ms: number;
+  changed_by: string | null;
+  changed_at: number;
+}
+
+export interface SubtitleSyncResponse {
+  track_id: number;
+  offset_ms: number;
+  history: SubtitleSyncChangeResponse[];
+}
+
+export interface MediaProbeAudioTrack {
+  track_id: number;
+  language: string | null;
+  title: string | null;
+  codec: unknown;
+  channels: number | null;
+  is_default: boolean;
+}
+
+export interface MediaProbeSubtitleTrack {
+  track_id: number;
+  language: string | null;
+  title: string | null;
+  codec: unknown;
+  is_default: boolean;
+  is_forced: boolean;
+  is_text: boolean;
+}
+
+export interface MediaProbe {
+  duration_secs: number;
+  container: string;
+  total_bitrate_bps: number;
+  video_codec: unknown;
+  audio_tracks: MediaProbeAudioTrack[];
+  resolution: { width: number; height: number };
+  fps: number;
+  subtitles: MediaProbeSubtitleTrack[];
+}
+
+export interface TemporaryPasswordResponse {
+  user: UserResponse;
+  temporary_password: string;
+}
+
+export interface AdminSessionResponse extends SessionResponse {
+  encoder: string;
+  status: string | { Failed: string };
+  usable_bandwidth_bps: number;
+  buffered_bytes: number;
+  owner_name: string | null;
+}
+
+export interface StatsResponse {
+  active_sessions: number;
+  global_buffered_bytes: number;
+  max_global_bytes: number;
+  ram_utilization_pct: number;
+  best_encoder: string;
+}
+
+export interface CatalogStatusResponse {
+  connected: boolean;
+  titles: number;
+  fetched_at: number | null;
+  last_error: string | null;
+}
+
+export interface RescanResponse {
+  discovered: number;
+}
+
+export interface ProgressResponse {
+  movie_id: MediaId;
+  position_secs: number;
+  duration_secs: number;
+  /** Where to start again: 5 s before the position, or 0 once finished. */
+  resume_secs: number;
+  audio_track: number | null;
+  subtitle_track: number | null;
+  finished: boolean;
+  /** Unix seconds. */
+  updated_at: number;
+}
+
+export type ErrorCode =
+  | "not_signed_in"
+  | "invalid_credentials"
+  | "locked"
+  | "account_disabled"
+  | "password_change_required"
+  | "forbidden"
+  | "super_admin_protected"
+  | "user_not_found"
+  | "name_taken"
+  | "password_unchanged"
+  | "invalid_input"
+  | "conflict"
+  | "internal";
+
+export interface ErrorBody {
+  error: string;
+  code?: ErrorCode;
+}

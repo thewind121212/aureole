@@ -1,0 +1,47 @@
+.field {
+  display: grid;
+  gap: space(2);
+}
+
+.label {
+  font-size: font-size("sm");
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  height: 46px;
+  padding-inline: space(4);
+  border: 1px solid color("border-strong");
+  border-radius: radius("lg");
+  background: color("bg-deep");
+  color: color("text");
+  font: inherit;
+  @include transition(border-color, box-shadow);
+
+  &::placeholder {
+    color: color("text-subtle");
+  }
+
+  &:hover {
+    border-color: color("text-subtle");
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: color("accent");
+    box-shadow: 0 0 0 3px color("accent-soft");
+  }
+}
+
+.invalid {
+  border-color: color("danger");
+}
+
+.note {
+  @include muted("xs");
+}
+
+.errorNote {
+  color: color("danger");
+}

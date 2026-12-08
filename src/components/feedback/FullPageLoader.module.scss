@@ -1,0 +1,19 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+
+.halo {
+  width: 56px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid color("border");
+  border-top-color: color("accent");
+  box-shadow: 0 0 40px color("accent-soft");
+  animation: spin 900ms linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}

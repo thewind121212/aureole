@@ -1,0 +1,70 @@
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { IconButton } from "@/components/ui/IconButton";
+import { SectionHeader } from "@/components/ui/SectionHeader";
+import { useScrollRail } from "@/hooks/useScrollRail";
+import { cx } from "@/lib/cx";
+import styles from "./MediaRail.module.scss";
+
+interface MediaRailProps {
+  title: string;
+  subtitle?: string;
+  /** Number of children, for the "5 / 23" counter. */
+  total: number;
+  /** Controls placed before the counter and arrows. */
+  actions?: ReactNode;
+  /** Anything between the header and the row, such as filter tabs. */
+  toolbar?: ReactNode;
+  shape?: "poster" | "wide";
+  /** Scrolls back to the first card whenever this value changes, e.g. a filter. */
+  resetKey?: string;
+  id?: string;
+  children: ReactNode;
+}
+
+/** A titled, horizontally scrolling row of cards with paging arrows. */
+export function MediaRail({
+  title,
+  subtitle,
+  total,
+  actions,
+  toolbar,
+  shape = "poster",
+  resetKey,
+  id,
+  children,
+}: MediaRailProps) {
+  const titleId = useId();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const { shown, atStart, atEnd, page } = useScrollRail(trackRef, total);
+
+  useEffect(() => {
+    trackRef.current?.scrollTo({ left: 0, behavior: "instant" });
+  }, [resetKey]);
+
+  return (
+    <section id={id} aria-labelledby={titleId} className={styles.rail}>
+      <SectionHeader
+        title={title}
+        subtitle={subtitle}
+        titleId={titleId}
+        actions={
+          <>
+            {actions}
+            {total > 0 && (
+              <span className={styles.counter} aria-hidden>
+                <strong>{shown}</strong> / {total}
+              </span>
+            )}
+            <IconButton size="sm" icon={ArrowLeft} label="Scroll back" disabled={atStart} onClick={() => page(-1)} />
+            <IconButton size="sm" icon={ArrowRight} label="Scroll forward" disabled={atEnd} onClick={() => page(1)} />
+          </>
+        }
+      />
+      {toolbar}
+      <div ref={trackRef} className={cx(styles.track, styles[shape])}>
+        {children}
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,28 @@
+.form {
+  display: grid;
+  gap: space(5);
+}
+
+.error {
+  padding: space(3) space(4);
+  border: 1px solid rgba(255, 107, 122, 0.35);
+  border-radius: radius("lg");
+  background: rgba(255, 107, 122, 0.08);
+  color: color("danger");
+  font-size: font-size("sm");
+}
+
+.linkButton {
+  @include reset-button;
+  color: color("text");
+  text-decoration: underline;
+  text-underline-offset: 3px;
+
+  &:hover {
+    color: color("accent-hover");
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}

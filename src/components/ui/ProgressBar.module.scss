@@ -1,0 +1,13 @@
+.track {
+  height: 3px;
+  overflow: hidden;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.fill {
+  height: 100%;
+  border-radius: inherit;
+  background: gradient("accent");
+  box-shadow: 0 0 10px color("accent");
+}

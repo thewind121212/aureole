@@ -1,0 +1,134 @@
+// Colors come from --h, --h2, --angle, --rx and --ry, set inline by artStyle().
+
+.art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: inline-size;
+  color: #fff;
+  background:
+    radial-gradient(90% 60% at var(--rx) var(--ry), hsl(var(--h) 90% 62% / 0.5), transparent 60%),
+    radial-gradient(70% 50% at 100% 100%, hsl(var(--h2) 85% 55% / 0.35), transparent 70%),
+    linear-gradient(var(--angle), hsl(var(--h) 55% 20%), hsl(var(--h2) 60% 7%));
+
+  // A soft sheen, and a darker foot so the title stays readable.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+      linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.07) 48%, transparent 60%),
+      linear-gradient(to bottom, transparent 45%, rgba(0, 0, 0, 0.7));
+  }
+}
+
+.poster {
+  aspect-ratio: 2 / 3;
+}
+
+.wide {
+  aspect-ratio: 16 / 9;
+}
+
+// The halo: an outer ring, an inner ring and a bright core.
+.ring {
+  position: absolute;
+  left: var(--rx);
+  top: var(--ry);
+  width: 78%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border: 1.5px solid hsl(var(--h) 95% 82% / 0.55);
+  border-radius: 50%;
+  box-shadow:
+    0 0 36px hsl(var(--h) 95% 65% / 0.45),
+    inset 0 0 26px hsl(var(--h) 95% 70% / 0.3);
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    border-radius: inherit;
+  }
+
+  &::before {
+    inset: 20%;
+    border: 1px solid hsl(var(--h2) 90% 80% / 0.35);
+  }
+
+  &::after {
+    inset: 40%;
+    background: radial-gradient(circle, hsl(var(--h) 100% 92% / 0.85), transparent 70%);
+  }
+}
+
+.wide .ring {
+  width: 44%;
+}
+
+.label {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 8cqi;
+  bottom: 8cqi;
+  display: grid;
+  gap: space(1);
+}
+
+.caption {
+  font-size: font-size("2xs");
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: hsl(var(--h) 90% 86%);
+}
+
+.title {
+  @include line-clamp(3);
+  font-family: font("display");
+  // 112cqi / longest word: an uppercase Outfit letter is about 0.72em wide
+  // and the label spans 84% of the card.
+  font-size: clamp(0.75rem, min(10.5cqi, 112cqi / var(--longest)), 1.6rem);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  // A single long word breaks instead of running off the card.
+  overflow-wrap: break-word;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.5);
+}
+
+.wide .title {
+  @include line-clamp(2);
+  font-size: clamp(0.75rem, min(7cqi, 112cqi / var(--longest)), 1.5rem);
+}
+
+// The real picture sits above the generated art and fades in once loaded.
+.picture {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity duration("slow") $ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.hasPicture {
+  .picture {
+    opacity: 1;
+  }
+
+  // A poster carries its own title, so the generated label would only peek through.
+  .label,
+  .ring {
+    visibility: hidden;
+  }
+}

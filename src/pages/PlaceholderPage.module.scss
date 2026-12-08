@@ -1,0 +1,26 @@
+.page {
+  display: grid;
+  justify-items: start;
+  gap: space(4);
+  padding-block: space(20) space(10);
+}
+
+.eyebrow {
+  @include eyebrow;
+}
+
+.title {
+  @include heading("3xl");
+}
+
+.text {
+  @include muted("md");
+
+  code {
+    padding: 2px space(1);
+    border-radius: radius("sm");
+    background: color("surface-raised");
+    color: color("text");
+    font-size: font-size("sm");
+  }
+}

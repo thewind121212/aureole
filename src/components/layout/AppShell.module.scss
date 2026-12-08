@@ -1,0 +1,21 @@
+.main {
+  flex: 1;
+}
+
+.skip {
+  @include visually-hidden;
+
+  &:focus {
+    position: fixed;
+    z-index: z("overlay");
+    top: space(2);
+    left: space(2);
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: space(2, 4);
+    clip-path: none;
+    border-radius: radius("md");
+    background: color("accent");
+  }
+}

@@ -1,0 +1,265 @@
+// The player fills the window, outside the app's navbar and footer.
+
+.player {
+  position: fixed;
+  inset: 0;
+  z-index: z("overlay");
+  background: #000;
+  color: #fff;
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.top {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: space(4);
+  padding: space(4) space(4) space(12);
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.75), transparent);
+  @include transition(opacity);
+
+  @include respond("md") {
+    padding: space(6) space(8) space(16);
+  }
+}
+
+// While playing and the pointer rests, only the video shows.
+.idle {
+  cursor: none;
+
+  .top,
+  .next {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  @include transition(background-color);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  @include line-clamp(1);
+  font-family: font("display");
+  font-size: font-size("lg");
+  font-weight: 700;
+}
+
+.subtitle {
+  @include line-clamp(1);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: font-size("sm");
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: space(2);
+}
+
+.selectWrap select {
+  height: 38px;
+  max-width: 200px;
+  padding-inline: space(3);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: radius("md");
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font: inherit;
+  font-size: font-size("sm");
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.subSync {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: radius("md");
+  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.syncButton {
+  @include reset-button;
+  @include focus-ring(-2px);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 100%;
+  color: #fff;
+  @include transition(background-color);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.syncOffset {
+  @include reset-button;
+  @include focus-ring(-2px);
+  min-width: 56px;
+  height: 100%;
+  padding-inline: space(2);
+  border-inline: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: font-size("xs");
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  @include transition(background-color, color);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+.syncDirty {
+  color: color("glow");
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: space(20);
+  transform: translateX(-50%);
+  padding: space(2) space(4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: radius("pill");
+  background: rgba(12, 13, 18, 0.88);
+  color: color("text");
+  font-size: font-size("sm");
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: shadow("raised");
+}
+
+.spinner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.ring {
+  width: 64px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-top-color: color("accent");
+  box-shadow: 0 0 40px rgba(149, 101, 248, 0.35);
+  animation: spin 900ms linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: space(4);
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.card {
+  @include surface("surface", "xl");
+  display: grid;
+  gap: space(3);
+  width: min(440px, 100%);
+  padding: space(6);
+  color: color("text");
+}
+
+.cardTitle {
+  font-weight: 700;
+  font-size: font-size("lg");
+}
+
+.cardText {
+  @include muted("sm");
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(3);
+  margin-top: space(2);
+}
+
+.next {
+  @include surface("surface-raised", "lg");
+  position: absolute;
+  right: space(4);
+  bottom: space(20);
+  display: grid;
+  gap: space(2);
+  width: min(300px, calc(100% - #{space(8)}));
+  padding: space(4);
+  color: color("text");
+  box-shadow: shadow("raised");
+  animation: fade-up duration("slow") $ease-out both;
+  @include transition(opacity);
+
+  @include respond("md") {
+    right: space(8);
+  }
+}
+
+.nextLabel {
+  @include eyebrow;
+}
+
+.nextName {
+  @include line-clamp(2);
+  font-weight: 600;
+}

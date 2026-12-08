@@ -1,0 +1,8 @@
+import type { AureoleApi } from "./contract";
+import { httpApi } from "./httpApi";
+
+export type { AureoleApi } from "./contract";
+export { ApiError, onAuthInterrupted } from "./http";
+export type * from "./types";
+
+export const api: AureoleApi = httpApi;

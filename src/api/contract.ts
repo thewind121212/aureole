@@ -1,0 +1,88 @@
+import type {
+  AdaptRequest,
+  AdminSessionResponse,
+  CatalogStatusResponse,
+  MediaId,
+  MediaProbe,
+  MovieSummary,
+  ProgressReport,
+  ProgressResponse,
+  RescanResponse,
+  SessionResponse,
+  SignInResponse,
+  StartSessionRequest,
+  StatsResponse,
+  SubtitleSyncResponse,
+  SubtitleTrackResponse,
+  TemporaryPasswordResponse,
+  TitleSummary,
+  UserId,
+  UserResponse,
+} from "./types";
+
+/**
+ * What the app may ask of the backend. Pages use this interface rather than
+ * fetch, so a test can hand them a fake. Add a method here only for a route
+ * that exists in crates/movie-api/src/router.rs.
+ */
+export interface AureoleApi {
+  /** GET /api/me */
+  me(signal?: AbortSignal): Promise<UserResponse>;
+  /** POST /api/auth/login */
+  signIn(name: string, password: string): Promise<SignInResponse>;
+  /** POST /api/auth/logout */
+  signOut(): Promise<void>;
+  /** POST /api/me/password; signs out every other device. */
+  changePassword(currentPassword: string, newPassword: string): Promise<SignInResponse>;
+  /** GET /api/movies */
+  listMovies(signal?: AbortSignal): Promise<MovieSummary[]>;
+  /** GET /api/titles: HolyArrs names and pictures for the library. */
+  listTitles(signal?: AbortSignal): Promise<TitleSummary[]>;
+  /** GET /api/movies/{id}/probe */
+  probeMovie(movieId: MediaId, signal?: AbortSignal): Promise<MediaProbe>;
+  /** GET /api/movies/{id}/subtitles */
+  listSubtitles(movieId: MediaId, signal?: AbortSignal): Promise<SubtitleTrackResponse[]>;
+  /** PUT /api/movies/{id}/subtitles/{track_id}/sync */
+  saveSubtitleSync(
+    movieId: MediaId,
+    trackId: number,
+    offsetMs: number,
+    keepalive?: boolean,
+  ): Promise<SubtitleSyncResponse>;
+  /** GET /api/progress, newest first */
+  listProgress(signal?: AbortSignal): Promise<ProgressResponse[]>;
+  /** PUT /api/progress/{movie_id}; `keepalive` lets it finish as the page closes. */
+  saveProgress(movieId: MediaId, report: ProgressReport, keepalive?: boolean): Promise<ProgressResponse>;
+  /** DELETE /api/progress/{movie_id} */
+  forgetProgress(movieId: MediaId): Promise<void>;
+  /** POST /api/sessions (201) */
+  startSession(request: StartSessionRequest): Promise<SessionResponse>;
+  /** POST /api/sessions/{id}/audio */
+  switchAudio(sessionId: string, trackId: number, positionSecs: number): Promise<SessionResponse>;
+  /** POST /api/sessions/{id}/adapt */
+  adaptSession(sessionId: string, request: AdaptRequest): Promise<SessionResponse>;
+  /** DELETE /api/sessions/{id} */
+  stopSession(sessionId: string, keepalive?: boolean): Promise<void>;
+  /** GET /api/admin/users */
+  listUsers(signal?: AbortSignal): Promise<UserResponse[]>;
+  /** POST /api/admin/users (201) */
+  createUser(name: string): Promise<TemporaryPasswordResponse>;
+  /** POST /api/admin/users/{id}/reset-password */
+  resetUserPassword(userId: UserId): Promise<TemporaryPasswordResponse>;
+  /** POST /api/admin/users/{id}/disable */
+  disableUser(userId: UserId): Promise<UserResponse>;
+  /** POST /api/admin/users/{id}/enable */
+  enableUser(userId: UserId): Promise<UserResponse>;
+  /** DELETE /api/admin/users/{id} */
+  deleteUser(userId: UserId): Promise<void>;
+  /** GET /api/admin/sessions */
+  listAdminSessions(signal?: AbortSignal): Promise<AdminSessionResponse[]>;
+  /** GET /api/stats */
+  stats(signal?: AbortSignal): Promise<StatsResponse>;
+  /** GET /api/titles/status */
+  catalogStatus(signal?: AbortSignal): Promise<CatalogStatusResponse>;
+  /** POST /api/titles/refresh */
+  refreshCatalog(): Promise<CatalogStatusResponse>;
+  /** POST /api/movies/rescan */
+  rescanMovies(): Promise<RescanResponse>;
+}

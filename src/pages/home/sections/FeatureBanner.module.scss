@@ -1,0 +1,84 @@
+.banner {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-items: center;
+  gap: space(8);
+  padding: space(10) space(6);
+  border: 1px solid rgba(149, 101, 248, 0.35);
+  border-radius: radius("xl");
+  background:
+    radial-gradient(60% 120% at 85% 50%, rgba(149, 101, 248, 0.42), transparent 70%),
+    radial-gradient(40% 80% at 0% 100%, rgba(85, 230, 255, 0.12), transparent 70%),
+    linear-gradient(120deg, #11121a, #1a1233);
+  box-shadow: shadow("raised");
+
+  @include respond("md") {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: space(12);
+  }
+}
+
+.eyebrow {
+  @include eyebrow("text-muted");
+}
+
+.title {
+  @include heading("3xl");
+  margin-top: space(3);
+
+  span {
+    color: color("accent");
+  }
+}
+
+.text {
+  @include muted("sm");
+  max-width: 46ch;
+  margin-top: space(4);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(3);
+  margin-top: space(6);
+}
+
+// Posters fanned out like a hand of cards; --offset and --distance are set
+// per card from its place in the row.
+.fan {
+  position: relative;
+  display: none;
+  height: 280px;
+
+  @include respond("md") {
+    display: block;
+  }
+}
+
+.fanCard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: calc(10 - var(--distance));
+  width: 150px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: radius("lg");
+  box-shadow: shadow("raised");
+  translate: -50% -50%;
+  transform:
+    translateX(calc(var(--offset) * 58%))
+    translateY(calc(var(--distance) * 14px))
+    rotate(calc(var(--offset) * 7deg));
+  @include transition(transform);
+
+  .banner:hover & {
+    transform:
+      translateX(calc(var(--offset) * 66%))
+      translateY(calc(var(--distance) * 10px))
+      rotate(calc(var(--offset) * 9deg));
+  }
+}

@@ -1,0 +1,113 @@
+.button {
+  @include reset-button;
+  @include transition(background-color, border-color, color, box-shadow, transform);
+  @include focus-ring;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: space(2);
+  border: 1px solid transparent;
+  border-radius: radius("md");
+  font-weight: 600;
+  white-space: nowrap;
+
+  svg {
+    flex: none;
+    width: 1.15em;
+    height: 1.15em;
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+.trailing {
+  @include transition(transform);
+}
+
+.button:hover .trailing {
+  transform: translateX(3px);
+}
+
+// ----------------------------------------------------------------- sizes
+
+.sm {
+  height: 32px;
+  padding-inline: space(3);
+  font-size: font-size("xs");
+}
+
+.md {
+  height: 40px;
+  padding-inline: space(4);
+  font-size: font-size("sm");
+}
+
+.lg {
+  height: 48px;
+  padding-inline: space(6);
+  font-size: font-size("md");
+}
+
+.block {
+  width: 100%;
+}
+
+// -------------------------------------------------------------- variants
+
+.primary {
+  background: color("accent");
+  color: color("text");
+  box-shadow: 0 10px 30px -12px color("accent");
+
+  &:hover {
+    background: color("accent-hover");
+  }
+}
+
+.secondary {
+  background: color("surface-raised");
+  border-color: color("border-strong");
+  color: color("text");
+
+  &:hover {
+    background: color("surface-hover");
+    border-color: color("accent");
+  }
+}
+
+.ghost {
+  color: color("text-muted");
+
+  &:hover {
+    color: color("text");
+    background: color("surface-hover");
+  }
+}
+
+.light {
+  background: color("text");
+  color: color("text-inverse");
+
+  &:hover {
+    background: #fff;
+  }
+}
+
+.danger {
+  background: color-mix(in srgb, #{color("danger")} 14%, #{color("surface-raised")});
+  border-color: color-mix(in srgb, #{color("danger")} 45%, transparent);
+  color: color("danger");
+
+  &:hover {
+    background: color-mix(in srgb, #{color("danger")} 22%, #{color("surface-raised")});
+    border-color: color("danger");
+  }
+}

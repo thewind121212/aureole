@@ -1,0 +1,31 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: space(4);
+  margin-bottom: space(5);
+}
+
+// Wide enough to keep the title on one line; the controls wrap below it
+// on narrow screens instead of squeezing it.
+.text {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.title {
+  @include heading("lg");
+}
+
+.subtitle {
+  @include muted("xs");
+  margin-top: space(1);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  flex: none;
+}

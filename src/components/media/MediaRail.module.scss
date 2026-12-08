@@ -1,0 +1,35 @@
+.rail {
+  min-width: 0;
+  animation: fade-up duration("slow") $ease-out both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.counter {
+  margin-right: space(1);
+  font-size: font-size("xs");
+  color: color("text-subtle");
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    color: color("text");
+    font-weight: 600;
+  }
+}
+
+// Padding gives the hover glow room inside the scroll box; the negative
+// margin keeps the cards aligned with the section edges.
+.track {
+  padding: space(2) 2px space(4);
+  margin: calc(-1 * #{space(2)}) -2px calc(-1 * #{space(4)});
+}
+
+.poster {
+  @include scroll-row(clamp(150px, 40vw, 192px));
+}
+
+.wide {
+  @include scroll-row(clamp(240px, 72vw, 300px));
+}

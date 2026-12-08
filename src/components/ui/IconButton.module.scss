@@ -1,0 +1,65 @@
+.iconButton {
+  @include reset-button;
+  @include transition(background-color, border-color, color, opacity);
+  @include focus-ring;
+
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: radius("md");
+  color: color("text-muted");
+
+  &:hover {
+    color: color("text");
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+}
+
+.sm {
+  width: 28px;
+  height: 28px;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.md {
+  width: 34px;
+  height: 34px;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.outline {
+  background: color("surface");
+  border-color: color("border-strong");
+
+  &:hover {
+    border-color: color("accent");
+  }
+}
+
+.ghost:hover {
+  background: color("surface-hover");
+}
+
+// Sits on top of artwork, so it brings its own dark backing.
+.scrim {
+  background: color("scrim");
+  backdrop-filter: blur(6px);
+  color: color("text");
+
+  &:hover {
+    background: color("danger");
+  }
+}

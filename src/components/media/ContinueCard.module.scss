@@ -1,0 +1,95 @@
+.card {
+  @include surface("surface", "lg");
+  @include glow-on-hover;
+  position: relative;
+  overflow: hidden;
+
+  &[aria-busy="true"] {
+    opacity: 0.5;
+  }
+}
+
+.link {
+  display: block;
+  @include focus-ring(-2px);
+}
+
+.artWrap {
+  position: relative;
+}
+
+.play {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: color("scrim");
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(6px);
+  @include transition(background-color, border-color);
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+  }
+}
+
+.card:hover .play {
+  background: color("accent");
+  border-color: color("accent");
+}
+
+.progress {
+  position: absolute;
+  z-index: 3;
+  inset: auto 0 0;
+  border-radius: 0;
+}
+
+.info {
+  padding: space(3);
+}
+
+.title {
+  @include line-clamp(1);
+  font-size: font-size("sm");
+  font-weight: 600;
+}
+
+.detail {
+  @include line-clamp(1);
+  @include muted("xs");
+}
+
+.remaining {
+  @include eyebrow("glow");
+  margin-top: space(2);
+  letter-spacing: 0.08em;
+}
+
+.forget {
+  position: absolute;
+  z-index: 4;
+  top: space(2);
+  right: space(2);
+  opacity: 0;
+  @include transition(opacity, background-color);
+}
+
+.card:hover .forget,
+.forget:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .forget {
+    opacity: 1;
+  }
+}

@@ -1,0 +1,11 @@
+.sections {
+  display: grid;
+  // minmax(0, ...) stops a long card row from widening the page.
+  grid-template-columns: minmax(0, 1fr);
+  gap: space(16);
+  margin-top: space(2);
+}
+
+.inlineNotice {
+  margin-top: space(4);
+}

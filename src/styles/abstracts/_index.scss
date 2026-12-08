@@ -1,0 +1,6 @@
+// Injected into every stylesheet by vite.config.ts. Only Sass values,
+// functions and mixins belong here: anything that prints CSS would be
+// copied into every component's output.
+@forward "tokens";
+@forward "functions";
+@forward "mixins";
