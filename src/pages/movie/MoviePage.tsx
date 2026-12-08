@@ -1,9 +1,25 @@
 import { useEffect, useState } from "react";
-import { Check, Captions, Film, HardDrive, Play, RotateCcw, RotateCw, Star, Volume2, X } from "lucide-react";
+import {
+  Check,
+  Captions,
+  Clapperboard,
+  ExternalLink,
+  Film,
+  HardDrive,
+  Play,
+  RotateCcw,
+  RotateCw,
+  Star,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { useParams } from "react-router";
 import { api, type MediaProbe, type ProgressResponse, type SubtitleTrackResponse } from "@/api";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
+import { BannerTrailer } from "@/components/media/BannerTrailer";
+import { CastRail } from "@/components/media/CastRail";
 import { itemCard } from "@/components/media/cardModels";
 import { MediaCard } from "@/components/media/MediaCard";
 import { MediaRail } from "@/components/media/MediaRail";
@@ -88,6 +104,10 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
   const backdrop = title?.backdrop_url ?? null;
   const [backdropLoaded, setBackdropLoaded] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
+  const [trailerOn, setTrailerOn] = useState(false);
+  const [trailerMuted, setTrailerMuted] = useState(false);
+  const [trailerUnavailable, setTrailerUnavailable] = useState(false);
+  const canTrailer = Boolean(title && (title.trailer_key || title.tmdb_id) && !trailerUnavailable);
   const [probe, setProbe] = useState<MediaProbe | null>(null);
   const [subtitles, setSubtitles] = useState<SubtitleTrackResponse[] | null>(null);
   const [probeLoading, setProbeLoading] = useState(true);
@@ -131,12 +151,46 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
 
   return (
     <article style={artStyle(item.name)}>
-      <header className={cx(styles.header, backdropLoaded && styles.hasBackdrop)}>
+      <header className={cx(styles.header, (backdropLoaded || trailerOn) && styles.hasBackdrop)}>
         <div aria-hidden className={styles.backdrop}>
           {backdrop && (
             <img src={backdrop} alt="" fetchPriority="high" onLoad={() => setBackdropLoaded(true)} />
           )}
+          {title && trailerOn && (
+            <BannerTrailer
+              titleId={title.id}
+              fallbackKey={title.trailer_key}
+              active={trailerOn}
+              muted={trailerMuted}
+              onUnavailable={() => {
+                setTrailerUnavailable(true);
+                setTrailerOn(false);
+              }}
+            />
+          )}
         </div>
+
+        {trailerOn && (
+          <div className={styles.trailerControls}>
+            <span className={styles.trailerBadge}>Trailer</span>
+            <button
+              type="button"
+              className={styles.trailerBtn}
+              aria-label={trailerMuted ? "Unmute trailer" : "Mute trailer"}
+              onClick={() => setTrailerMuted((m) => !m)}
+            >
+              {trailerMuted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+            </button>
+            <button
+              type="button"
+              className={styles.trailerBtn}
+              aria-label="Stop trailer"
+              onClick={() => setTrailerOn(false)}
+            >
+              <X aria-hidden />
+            </button>
+          </div>
+        )}
 
         <div className={cx("container", styles.headerInner)}>
           <PosterArt
@@ -174,6 +228,19 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
               ) : null}
               {item.quality && <li className={styles.quality}>{item.quality}</li>}
               <li>{formatBytes(item.sizeBytes)}</li>
+              {title?.imdb_id && (
+                <li>
+                  <a
+                    href={`https://www.imdb.com/title/${encodeURIComponent(title.imdb_id)}/`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.imdbLink}
+                  >
+                    IMDb
+                    <ExternalLink aria-hidden />
+                  </a>
+                </li>
+              )}
               {progress?.finished && (
                 <li>
                   <Badge tone="success" icon={Check}>
@@ -210,6 +277,22 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
                 <ButtonLink to={paths.watch(item.id, { startOver: true })} size="lg" variant="secondary" icon={RotateCcw}>
                   Start over
                 </ButtonLink>
+              )}
+              {canTrailer && (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  icon={trailerOn ? X : Clapperboard}
+                  onClick={() => {
+                    if (trailerOn) setTrailerOn(false);
+                    else {
+                      setTrailerMuted(false);
+                      setTrailerOn(true);
+                    }
+                  }}
+                >
+                  {trailerOn ? "Stop trailer" : "Watch trailer"}
+                </Button>
               )}
               {progress && (
                 <Button
@@ -343,6 +426,12 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
 
         {title && <p className={styles.credit}>Movie details and pictures from HolyArrs.</p>}
       </section>
+
+      {title && title.cast.length > 0 && (
+        <div className={cx("container", styles.castWrap)}>
+          <CastRail people={title.cast} />
+        </div>
+      )}
 
       {others.length > 0 && (
         <div className={cx("container", styles.more)}>

@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Play, RotateCw, Star } from "lucide-react";
+import { Clapperboard, ExternalLink, Play, RotateCw, Star, Volume2, VolumeX, X } from "lucide-react";
 import { useParams } from "react-router";
 import type { MediaId, ProgressResponse } from "@/api";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
+import { BannerTrailer } from "@/components/media/BannerTrailer";
+import { CastRail } from "@/components/media/CastRail";
 import { PosterArt } from "@/components/media/PosterArt";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
@@ -63,17 +65,55 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
   const backdrop = title?.backdrop_url ?? show.episodes.find((e) => e.still)?.still ?? null;
   const [backdropLoaded, setBackdropLoaded] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
+  const [trailerOn, setTrailerOn] = useState(false);
+  const [trailerMuted, setTrailerMuted] = useState(false);
+  const [trailerUnavailable, setTrailerUnavailable] = useState(false);
+  const canTrailer = Boolean(title && (title.trailer_key || title.tmdb_id) && !trailerUnavailable);
   const episodes = show.episodes.filter((episode) => String(episode.season) === season);
   const years = title?.year ?? show.episodes[0]?.year;
 
   return (
     <article style={artStyle(show.name)}>
-      <header className={cx(styles.header, backdropLoaded && styles.hasBackdrop)}>
+      <header className={cx(styles.header, (backdropLoaded || trailerOn) && styles.hasBackdrop)}>
         <div aria-hidden className={styles.backdrop}>
           {backdrop && (
             <img src={backdrop} alt="" fetchPriority="high" onLoad={() => setBackdropLoaded(true)} />
           )}
+          {title && trailerOn && (
+            <BannerTrailer
+              titleId={title.id}
+              fallbackKey={title.trailer_key}
+              active={trailerOn}
+              muted={trailerMuted}
+              onUnavailable={() => {
+                setTrailerUnavailable(true);
+                setTrailerOn(false);
+              }}
+            />
+          )}
         </div>
+
+        {trailerOn && (
+          <div className={styles.trailerControls}>
+            <span className={styles.trailerBadge}>Trailer</span>
+            <button
+              type="button"
+              className={styles.trailerBtn}
+              aria-label={trailerMuted ? "Unmute trailer" : "Mute trailer"}
+              onClick={() => setTrailerMuted((m) => !m)}
+            >
+              {trailerMuted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+            </button>
+            <button
+              type="button"
+              className={styles.trailerBtn}
+              aria-label="Stop trailer"
+              onClick={() => setTrailerOn(false)}
+            >
+              <X aria-hidden />
+            </button>
+          </div>
+        )}
 
         <div className={cx("container", styles.headerInner)}>
           <PosterArt className={styles.poster} seed={show.name} title={show.name} src={title?.poster_url} eager />
@@ -99,6 +139,19 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
                 </li>
               ) : null}
               {show.quality && <li className={styles.quality}>{show.quality}</li>}
+              {title?.imdb_id && (
+                <li>
+                  <a
+                    href={`https://www.imdb.com/title/${encodeURIComponent(title.imdb_id)}/`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.imdbLink}
+                  >
+                    IMDb
+                    <ExternalLink aria-hidden />
+                  </a>
+                </li>
+              )}
             </ul>
 
             {title && title.genres.length > 0 && (
@@ -111,14 +164,30 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
 
             {title?.overview && <p className={styles.overview}>{title.overview}</p>}
 
-            {up && (
-              <div className={styles.actions}>
+            <div className={styles.actions}>
+              {up && (
                 <ButtonLink to={paths.watch(up.item.id)} size="lg" icon={Play}>
                   {up.resume ? "Resume" : "Play"} {up.item.episodeCode}
                 </ButtonLink>
-                <p className={styles.upNext}>{up.item.name}</p>
-              </div>
-            )}
+              )}
+              {canTrailer && (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  icon={trailerOn ? X : Clapperboard}
+                  onClick={() => {
+                    if (trailerOn) setTrailerOn(false);
+                    else {
+                      setTrailerMuted(false);
+                      setTrailerOn(true);
+                    }
+                  }}
+                >
+                  {trailerOn ? "Stop trailer" : "Watch trailer"}
+                </Button>
+              )}
+              {up && <p className={styles.upNext}>{up.item.name}</p>}
+            </div>
           </div>
         </div>
       </header>
@@ -148,8 +217,19 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
             </li>
           ))}
         </ol>
-        {title && <p className={styles.credit}>Show details and pictures from HolyArrs.</p>}
       </section>
+
+      {title && title.cast.length > 0 && (
+        <div className={cx("container", styles.castWrap)}>
+          <CastRail people={title.cast} />
+        </div>
+      )}
+
+      {title && (
+        <div className={cx("container", styles.creditWrap)}>
+          <p className={styles.credit}>Show details and pictures from HolyArrs.</p>
+        </div>
+      )}
     </article>
   );
 }

@@ -26,6 +26,14 @@ export interface MovieSummary {
 
 export type TitleKind = "movie" | "show";
 
+export interface PersonSummary {
+  id: string | null;
+  name: string;
+  role: string | null;
+  character: string | null;
+  profile_url: string | null;
+}
+
 /** A HolyArrs movie or show that has files in the library. */
 export interface TitleSummary {
   id: number;
@@ -42,6 +50,15 @@ export interface TitleSummary {
   backdrop_url: string | null;
   /** The title's name drawn as a picture. */
   logo_url: string | null;
+  tmdb_id: string | null;
+  imdb_id: string | null;
+  trailer_key: string | null;
+  cast: PersonSummary[];
+}
+
+export interface TrailerResponse {
+  hls_url: string | null;
+  youtube_key: string | null;
 }
 
 export interface UserResponse {

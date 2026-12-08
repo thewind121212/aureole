@@ -14,6 +14,7 @@ import type {
   SubtitleTrackResponse,
   TemporaryPasswordResponse,
   TitleSummary,
+  TrailerResponse,
   UserResponse,
 } from "./types";
 
@@ -31,6 +32,7 @@ export const httpApi: AureoleApi = {
     }),
   listMovies: (signal) => apiFetch<MovieSummary[]>("/api/movies", { signal }),
   listTitles: (signal) => apiFetch<TitleSummary[]>("/api/titles", { signal }),
+  getTrailer: (titleId, signal) => apiFetch<TrailerResponse>(`/api/titles/${titleId}/trailer`, { signal }),
   probeMovie: (movieId, signal) => apiFetch<MediaProbe>(`/api/movies/${id(movieId)}/probe`, { signal }),
   listSubtitles: (movieId, signal) =>
     apiFetch<SubtitleTrackResponse[]>(`/api/movies/${id(movieId)}/subtitles`, { signal }),

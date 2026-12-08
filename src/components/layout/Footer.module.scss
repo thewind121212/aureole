@@ -1,22 +1,11 @@
 .footer {
   position: relative;
   overflow: hidden;
-  margin-top: space(20);
-  padding-top: space(16);
+  margin-top: space(16);
+  padding-top: space(12);
   background: color("bg-deep");
   border-top: 1px solid color("border");
   @include enter(fade-up, "slow", 120ms);
-}
-
-.tagline {
-  max-width: 22ch;
-  margin: 0 auto space(16);
-  font-family: font("display");
-  font-size: font-size("2xl");
-  font-weight: 300;
-  line-height: 1.25;
-  text-align: center;
-  color: color("text");
 }
 
 .grid {

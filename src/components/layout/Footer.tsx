@@ -28,7 +28,6 @@ export function Footer() {
   return (
     <footer className={styles.footer}>
       <div className="container">
-        <p className={styles.tagline}>Your next favorite story is already on your server.</p>
         <div className={styles.grid}>
           <div className={styles.about}>
             <Logo />

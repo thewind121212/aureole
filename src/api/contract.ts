@@ -16,6 +16,7 @@ import type {
   SubtitleTrackResponse,
   TemporaryPasswordResponse,
   TitleSummary,
+  TrailerResponse,
   UserId,
   UserResponse,
 } from "./types";
@@ -38,6 +39,8 @@ export interface AureoleApi {
   listMovies(signal?: AbortSignal): Promise<MovieSummary[]>;
   /** GET /api/titles: HolyArrs names and pictures for the library. */
   listTitles(signal?: AbortSignal): Promise<TitleSummary[]>;
+  /** GET /api/titles/{id}/trailer */
+  getTrailer(titleId: number, signal?: AbortSignal): Promise<TrailerResponse>;
   /** GET /api/movies/{id}/probe */
   probeMovie(movieId: MediaId, signal?: AbortSignal): Promise<MediaProbe>;
   /** GET /api/movies/{id}/subtitles */

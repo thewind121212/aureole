@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Clock, Film, HardDrive, Info, ListVideo, Play, RotateCcw, Search, Star, Tv } from "lucide-react";
+import { Clock, Clapperboard, Film, HardDrive, Info, ListVideo, Play, RotateCcw, Search, Star, Tv, Volume2, VolumeX, X } from "lucide-react";
 import { useLocation } from "react-router";
 import { paths } from "@/app/paths";
+import { BannerTrailer } from "@/components/media/BannerTrailer";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -30,12 +31,32 @@ export function Hero({ featured, loading, query, onQueryChange, total }: HeroPro
   const seed = featured ? headline(featured.item) : "Aureole";
   // The title's own background reads best behind the copy; an episode still is the fallback.
   const backdrop = featured ? (featured.item.title?.backdrop_url ?? widePictureOf(featured.item)) : null;
+  const title = featured?.item.title ?? null;
+  const canTrailer = Boolean(title && (title.trailer_key || title.tmdb_id));
   const [loadedBackdrop, setLoadedBackdrop] = useState<string | null>(null);
+  const [trailerOn, setTrailerOn] = useState(false);
+  const [trailerMuted, setTrailerMuted] = useState(true);
+  const [trailerUnavailable, setTrailerUnavailable] = useState(false);
+  const [trailerDismissed, setTrailerDismissed] = useState(false);
   const showsBackdrop = backdrop !== null && loadedBackdrop === backdrop;
+
+  // Netflix-style silent auto-preview on the featured Hero banner after a short settle.
+  useEffect(() => {
+    setTrailerOn(false);
+    setTrailerUnavailable(false);
+    setTrailerDismissed(false);
+    setTrailerMuted(true);
+    if (!canTrailer || !title) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setTimeout(() => setTrailerOn(true), 1_600);
+    return () => window.clearTimeout(timer);
+  }, [canTrailer, title?.id]);
+
+  const showTrailer = Boolean(canTrailer && title && trailerOn && !trailerUnavailable && !trailerDismissed);
 
   return (
     <section
-      className={cx(styles.hero, showsBackdrop && styles.hasBackdrop)}
+      className={cx(styles.hero, (showsBackdrop || showTrailer) && styles.hasBackdrop)}
       style={artStyle(seed)}
       aria-labelledby={titleId}
     >
@@ -50,13 +71,65 @@ export function Hero({ featured, loading, query, onQueryChange, total }: HeroPro
             onLoad={() => setLoadedBackdrop(backdrop)}
           />
         )}
+        {title && showTrailer && (
+          <BannerTrailer
+            key={title.id}
+            titleId={title.id}
+            fallbackKey={title.trailer_key}
+            active={showTrailer}
+            muted={trailerMuted}
+            onUnavailable={() => setTrailerUnavailable(true)}
+          />
+        )}
         <span className={styles.halo} />
         <span className={styles.haloInner} />
       </div>
 
+      {showTrailer && (
+        <div className={styles.trailerControls}>
+          <span className={styles.trailerBadge}>Trailer</span>
+          <button
+            type="button"
+            className={styles.trailerBtn}
+            aria-label={trailerMuted ? "Unmute trailer" : "Mute trailer"}
+            title={trailerMuted ? "Unmute trailer" : "Mute trailer"}
+            onClick={() => setTrailerMuted((m) => !m)}
+          >
+            {trailerMuted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+          </button>
+          <button
+            type="button"
+            className={styles.trailerBtn}
+            aria-label="Stop trailer"
+            title="Stop trailer"
+            onClick={() => {
+              setTrailerDismissed(true);
+              setTrailerOn(false);
+            }}
+          >
+            <X aria-hidden />
+          </button>
+        </div>
+      )}
+
       <div className={cx("container", styles.content)}>
         {featured ? (
-          <FeaturedCopy featured={featured} titleId={titleId} />
+          <FeaturedCopy
+            featured={featured}
+            titleId={titleId}
+            canTrailer={canTrailer && !trailerUnavailable}
+            trailerPlaying={showTrailer}
+            onToggleTrailer={() => {
+              if (showTrailer) {
+                setTrailerDismissed(true);
+                setTrailerOn(false);
+              } else {
+                setTrailerDismissed(false);
+                setTrailerMuted(false);
+                setTrailerOn(true);
+              }
+            }}
+          />
         ) : loading ? (
           <CopySkeleton titleId={titleId} />
         ) : (
@@ -70,7 +143,19 @@ export function Hero({ featured, loading, query, onQueryChange, total }: HeroPro
   );
 }
 
-function FeaturedCopy({ featured, titleId }: { featured: Featured; titleId: string }) {
+function FeaturedCopy({
+  featured,
+  titleId,
+  canTrailer,
+  trailerPlaying,
+  onToggleTrailer,
+}: {
+  featured: Featured;
+  titleId: string;
+  canTrailer: boolean;
+  trailerPlaying: boolean;
+  onToggleTrailer: () => void;
+}) {
   const { item, entry } = featured;
   const KindIcon = item.kind === "episode" ? Tv : Film;
   const name = headline(item);
@@ -152,6 +237,11 @@ function FeaturedCopy({ featured, titleId }: { featured: Featured; titleId: stri
         ) : (
           <Button size="lg" variant="secondary" icon={ListVideo} onClick={() => scrollToSection(LIBRARY_SECTION_ID)}>
             Browse library
+          </Button>
+        )}
+        {canTrailer && (
+          <Button size="lg" variant="secondary" icon={trailerPlaying ? X : Clapperboard} onClick={onToggleTrailer}>
+            {trailerPlaying ? "Stop trailer" : "Trailer"}
           </Button>
         )}
         {detailsTo && (

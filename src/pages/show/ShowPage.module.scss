@@ -145,6 +145,81 @@
   font-weight: 600;
 }
 
+.imdbLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: radius("sm");
+  border: 1px solid color-mix(in srgb, #{color("warning")} 50%, transparent);
+  background: color-mix(in srgb, #{color("warning")} 12%, transparent);
+  color: color("warning");
+  font-size: font-size("xs");
+  font-weight: 700;
+  text-shadow: none;
+  @include transition(background-color, border-color);
+
+  &:hover {
+    background: color-mix(in srgb, #{color("warning")} 22%, transparent);
+    border-color: color("warning");
+  }
+
+  svg {
+    width: 11px;
+    height: 11px;
+  }
+}
+
+.trailerControls {
+  position: absolute;
+  right: clamp(#{space(4)}, 2.5vw, #{space(12)});
+  bottom: space(10);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  @include enter(fade-up, "base");
+}
+
+.trailerBadge {
+  padding: space(1) space(3);
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 13, 18, 0.72);
+  backdrop-filter: blur(10px);
+  color: color("glow");
+  font-size: font-size("2xs");
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.trailerBtn {
+  @include reset-button;
+  @include focus-ring;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(12, 13, 18, 0.72);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  @include transition(background-color, border-color, transform);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: color("accent");
+    transform: scale(1.06);
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
 .genres {
   display: flex;
   flex-wrap: wrap;
@@ -184,7 +259,7 @@
 .episodes {
   display: grid;
   gap: space(5);
-  padding-block: space(4) space(16);
+  padding-block: space(4) space(10);
 }
 
 .episodesHeader {
@@ -209,6 +284,14 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: space(3);
   }
+}
+
+.castWrap {
+  padding-bottom: space(10);
+}
+
+.creditWrap {
+  padding-bottom: space(12);
 }
 
 .credit {
