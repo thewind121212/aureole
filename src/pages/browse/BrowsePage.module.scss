@@ -1,26 +1,314 @@
 .page {
   display: grid;
   gap: space(6);
-  padding-block: space(10) space(16);
+  padding-block: space(8) space(16);
 }
+
+// ---------------------------------------------------------------- spotlight
+
+.spotlight {
+  position: relative;
+  border-radius: radius("xl");
+  border: 1px solid color("border");
+  background: color("surface");
+  overflow: hidden;
+  box-shadow: shadow("raised");
+  @include enter(fade-up, "slow");
+}
+
+.spotlightInner {
+  position: relative;
+  min-height: clamp(320px, 34vw, 440px);
+  display: grid;
+  align-items: end;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  filter: saturate(1.08);
+  @include enter(fade-in, "slow");
+}
+
+.backdropFallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 20% 20%, color("accent-soft"), transparent 55%),
+    radial-gradient(circle at 80% 75%, color("glow-soft"), transparent 55%),
+    color("surface-raised");
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(96deg, rgba(7, 8, 12, 0.96) 0%, rgba(7, 8, 12, 0.84) 45%, rgba(7, 8, 12, 0.34) 100%),
+    linear-gradient(to top, rgba(7, 8, 12, 0.94) 0%, rgba(7, 8, 12, 0.28) 55%, rgba(7, 8, 12, 0.45) 100%);
+}
+
+.spotlightBody {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: space(6);
+  align-items: end;
+  padding: clamp(#{space(5)}, 3.5vw, #{space(10)});
+}
+
+.spotlightWithPoster {
+  @include respond("lg") {
+    grid-template-columns: minmax(0, 1fr) 190px;
+    align-items: center;
+  }
+
+  @include respond("xl") {
+    grid-template-columns: minmax(0, 1fr) 210px;
+  }
+}
+
+.spotlightCopy {
+  display: grid;
+  gap: space(3);
+  max-width: 720px;
+  @include enter(fade-up, "slow", 40ms);
+}
+
+.spotlightBadges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+}
+
+.spotlightTitle {
+  @include heading("3xl", 700);
+  text-wrap: balance;
+}
+
+.logoTitle {
+  margin: 0;
+}
+
+.logo {
+  display: block;
+  max-height: clamp(46px, 6.5vw, 84px);
+  max-width: min(440px, 85%);
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.7));
+}
+
+.spotlightMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(1);
+  font-size: font-size("sm");
+  color: rgba(234, 234, 234, 0.82);
+
+  span + span::before {
+    content: "•";
+    margin-inline: space(2);
+    color: color("text-subtle");
+  }
+}
+
+.spotlightOverview {
+  @include line-clamp(3);
+  font-size: font-size("md");
+  line-height: 1.55;
+  color: rgba(234, 234, 234, 0.86);
+  max-width: 62ch;
+}
+
+.spotlightProgress {
+  display: grid;
+  gap: space(2);
+  max-width: 420px;
+  padding: space(3) space(4);
+  border-radius: radius("lg");
+  background: rgba(12, 13, 18, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+}
+
+.spotlightProgressRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+}
+
+.progressTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: font-size("xs");
+  font-weight: 600;
+  color: color("glow");
+
+  svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+}
+
+.progressDone {
+  color: color("success");
+}
+
+.progressPct {
+  font-size: font-size("xs");
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color("text");
+}
+
+.spotlightActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(3);
+  margin-top: space(1);
+}
+
+.spotlightPoster {
+  display: none;
+  border-radius: radius("lg");
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  @include enter(scale-in, "slow", 80ms);
+
+  @include respond("lg") {
+    display: block;
+  }
+}
+
+.spotlightSkeleton {
+  height: clamp(320px, 34vw, 440px);
+  border-radius: radius("xl");
+}
+
+// --------------------------------------------------------- header & toolbar
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: space(4);
+  @include enter(fade-up, "slow", 60ms);
+}
+
+.headingGroup {
+  display: grid;
+  gap: space(1);
+}
+
+.title {
+  @include heading("2xl", 700);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  @include muted("sm");
+
+  span + span::before {
+    content: "•";
+    margin-inline: space(2);
+    color: color("text-subtle");
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  @include enter(fade-up, "slow", 100ms);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(3);
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  padding: 0 space(3);
+  height: 36px;
+  border-radius: radius("pill");
+  background: color("surface");
+  border: 1px solid color("border");
+  color: color("text-muted");
+  @include transition(border-color, color);
+
+  svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+
+  select {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: color("text");
+    font: inherit;
+    font-size: font-size("xs");
+    font-weight: 600;
+    padding-right: space(2);
+    cursor: pointer;
+    outline: none;
+
+    option {
+      background: color("surface");
+      color: color("text");
+    }
+  }
+
+  &:hover,
+  &:focus-within {
+    border-color: color("border-strong");
+    color: color("text");
+  }
+}
+
+// -------------------------------------------------------------------- grid
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
   gap: space(4);
   @include stagger-children(35ms, 16, 40ms, scale-in, "slow");
 
   @include respond("md") {
-    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
     gap: space(5);
   }
 
   @include respond("xl") {
-    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
     gap: space(6);
   }
 }
 
 .skeleton {
   aspect-ratio: 2 / 3;
+  border-radius: radius("xl");
 }

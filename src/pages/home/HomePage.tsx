@@ -128,7 +128,7 @@ export function HomePage() {
             {library.shows.length > 0 && (
               <MediaRail title="TV Shows" subtitle="Every show on your server." total={library.shows.length}>
                 {library.shows.map((show) => (
-                  <MediaCard key={show.key} data={showCard(show)} />
+                  <MediaCard key={show.key} data={showCard(show, library.progressById)} />
                 ))}
               </MediaRail>
             )}

@@ -109,7 +109,7 @@ export function PersonPage() {
     }
     for (const show of library.shows) {
       if (show.title && matchesPerson(show.title.cast)) {
-        onServerCards.push(showCard(show));
+        onServerCards.push(showCard(show, library.progressById));
       }
     }
   }

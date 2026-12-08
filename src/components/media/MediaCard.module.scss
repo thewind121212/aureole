@@ -7,6 +7,31 @@
   overflow: hidden;
 }
 
+.large {
+  border-radius: radius("xl");
+
+  .body {
+    padding: space(4) space(4) space(3);
+  }
+
+  .title {
+    font-size: font-size("md");
+  }
+
+  .meta {
+    font-size: font-size("xs");
+  }
+
+  .footer {
+    padding: space(3) space(4) space(4);
+  }
+}
+
+.artWrap {
+  position: relative;
+  overflow: hidden;
+}
+
 .artLink {
   position: relative;
   display: block;
@@ -18,57 +43,118 @@
 }
 
 .card:hover .artLink img {
-  transform: scale(1.05);
+  transform: scale(1.06);
 }
 
 .badges {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   inset: space(2) space(2) auto;
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: space(2);
+  pointer-events: none;
+}
+
+.rightBadges {
+  display: inline-flex;
+  align-items: center;
+  gap: space(1);
 }
 
 .play {
   position: absolute;
-  z-index: 3;
-  inset: 0;
+  z-index: 5;
+  top: 44%;
+  left: 50%;
+  translate: -50% -50%;
   display: grid;
   place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: color("accent");
+  color: #fff;
+  box-shadow: 0 0 32px color("accent");
   opacity: 0;
-  @include transition(opacity);
+  transform: scale(0.8);
+  @include transition(opacity, transform, background-color);
 
   svg {
-    box-sizing: content-box;
-    width: 20px;
-    height: 20px;
-    padding: 14px;
-    border-radius: 50%;
-    background: color("accent");
+    width: 21px;
+    height: 21px;
     fill: currentColor;
-    box-shadow: 0 0 30px color("accent");
-    transform: scale(0.84);
-    @include transition(transform);
+    margin-left: 2px;
+  }
+
+  &:hover {
+    background: color("accent-hover");
+    transform: scale(1.08);
   }
 }
 
-.card:hover .play {
+.card:hover .play,
+.card:focus-within .play {
   opacity: 1;
+  transform: scale(1);
+}
 
-  svg {
-    transform: scale(1);
+// Slides up softly over the lower poster on hover with genres and brief overview.
+.peek {
+  position: absolute;
+  z-index: 4;
+  inset: auto 0 0;
+  display: grid;
+  gap: space(1);
+  padding: space(10) space(3) space(3);
+  background: linear-gradient(to top, rgba(7, 8, 12, 0.96) 15%, rgba(7, 8, 12, 0.72) 65%, transparent 100%);
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  @include transition(opacity, transform);
+
+  .card:hover & {
+    opacity: 1;
+    transform: none;
   }
+}
+
+.peekGenres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(1);
+
+  span {
+    padding: 2px 7px;
+    border-radius: radius("pill");
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.08);
+    color: color("glow");
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+}
+
+.peekText {
+  @include line-clamp(2);
+  font-size: font-size("2xs");
+  line-height: 1.4;
+  color: rgba(234, 234, 234, 0.88);
 }
 
 .progress {
   position: absolute;
-  z-index: 3;
+  z-index: 5;
   inset: auto 0 0;
   border-radius: 0;
 }
 
 .body {
+  display: grid;
+  gap: 3px;
   padding: space(3, 3, 2);
 }
 
@@ -76,18 +162,42 @@
   @include line-clamp(1);
   font-size: font-size("sm");
   font-weight: 600;
+
+  a:hover {
+    color: color("accent-hover");
+  }
 }
 
 .meta {
   @include line-clamp(1);
   @include muted("2xs");
-  margin-top: 2px;
 
   span + span::before {
     content: "•";
     margin-inline: space(1);
     color: color("text-subtle");
   }
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: font-size("2xs");
+  font-weight: 600;
+  color: color("glow");
+  @include line-clamp(1);
+
+  svg {
+    width: 12px;
+    height: 12px;
+    flex: none;
+  }
+}
+
+.statusWatched {
+  color: color("success");
 }
 
 .footer {
