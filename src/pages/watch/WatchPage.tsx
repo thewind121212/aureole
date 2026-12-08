@@ -5,7 +5,7 @@ import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { Notice } from "@/components/feedback/Notice";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { useLibrary } from "@/hooks/useLibrary";
-import { episodeAfter, showKey } from "@/lib/library";
+import { episodeAfter, episodeBefore, showKey } from "@/lib/library";
 import { Player } from "./Player";
 import styles from "./WatchPage.module.scss";
 
@@ -51,6 +51,7 @@ export function WatchPage() {
       startSecs={fromStart || !saved || saved.finished ? 0 : saved.resume_secs}
       savedAudioTrack={saved?.audio_track ?? null}
       savedSubtitleTrack={saved?.subtitle_track ?? null}
+      prev={episodeBefore(library.items, item)}
       next={episodeAfter(library.items, item)}
       backTo={key ? paths.show(key) : item.kind === "movie" ? paths.movie(item.id) : paths.home}
     />

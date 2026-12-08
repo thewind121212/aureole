@@ -6,13 +6,18 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: space(4);
   @include stagger-children(35ms, 16, 40ms, scale-in, "slow");
 
   @include respond("md") {
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
     gap: space(5);
+  }
+
+  @include respond("xl") {
+    grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+    gap: space(6);
   }
 }
 

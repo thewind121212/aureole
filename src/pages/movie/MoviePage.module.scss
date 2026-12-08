@@ -8,8 +8,11 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  display: grid;
+  align-items: end;
+  min-height: clamp(460px, 60vh, 660px);
   margin-top: calc(-1 * var(--nav-height));
-  padding-block: calc(var(--nav-height) + #{space(10)}) space(10);
+  padding-block: calc(var(--nav-height) + #{space(12)}) space(12);
 }
 
 .backdrop {
@@ -57,8 +60,13 @@
   align-items: end;
 
   @include respond("md") {
-    grid-template-columns: 240px 1fr;
+    grid-template-columns: 270px 1fr;
     gap: space(10);
+  }
+
+  @include respond("xl") {
+    grid-template-columns: 300px 1fr;
+    gap: space(12);
   }
 }
 
@@ -194,12 +202,16 @@
 
 .infoGrid {
   display: grid;
-  gap: space(4);
+  gap: space(5);
   grid-template-columns: 1fr;
   @include stagger-children(65ms, 4, 90ms, scale-in, "slow");
 
   @include respond("md") {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  @include respond("xl") {
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 

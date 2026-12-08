@@ -36,6 +36,7 @@ export interface PlaybackEvents {
   onPhase: (phase: Phase) => void;
   onSession: (session: SessionResponse) => void;
   onSubtitles?: (state: SubtitleState) => void;
+  onProgressSaved?: (positionSecs: number) => void;
 }
 
 /** The server stops a session after 30 s without HLS requests; resuming later needs a new one. */
@@ -608,7 +609,13 @@ export class Playback {
 
   private save(keepalive = false): void {
     const report = this.report();
-    if (report) void api.saveProgress(this.options.movieId, report, keepalive).catch(() => undefined);
+    if (!report) return;
+    void api
+      .saveProgress(this.options.movieId, report, keepalive)
+      .then(() => {
+        if (!keepalive) this.events.onProgressSaved?.(report.position_secs);
+      })
+      .catch(() => undefined);
   }
 
   // ----------------------------------------------------------- video events

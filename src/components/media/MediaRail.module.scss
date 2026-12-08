@@ -24,9 +24,9 @@
 }
 
 .poster {
-  @include scroll-row(clamp(150px, 40vw, 192px));
+  @include scroll-row(clamp(165px, 16vw, 224px), 5);
 }
 
 .wide {
-  @include scroll-row(clamp(240px, 72vw, 300px));
+  @include scroll-row(clamp(260px, 24vw, 360px), 5);
 }

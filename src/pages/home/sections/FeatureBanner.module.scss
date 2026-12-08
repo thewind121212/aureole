@@ -16,8 +16,8 @@
   @include enter(fade-up, "enter", 80ms);
 
   @include respond("md") {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    padding: space(12);
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    padding: space(12) space(16);
   }
 }
 

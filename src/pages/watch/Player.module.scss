@@ -1,12 +1,18 @@
-// The player fills the window, outside the app's navbar and footer.
+// Full-viewport custom cinema player, outside the app's navbar and footer.
 
 .player {
   position: fixed;
   inset: 0;
   z-index: z("overlay");
-  background: #000;
+  background: #050507;
   color: #fff;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
   @include enter(fade-in, "slow");
+}
+
+.fullscreen {
+  border-radius: 0;
 }
 
 .video {
@@ -14,56 +20,83 @@
   height: 100%;
   object-fit: contain;
   background: #000;
+  display: block;
 
   &:focus {
     outline: none;
   }
 }
 
-.top {
-  position: absolute;
-  inset: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: space(4);
-  padding: space(4) space(4) space(12);
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.75), transparent);
-  @include transition(opacity, transform);
-
-  @include respond("md") {
-    padding: space(6) space(8) space(16);
-  }
+.videoFill {
+  object-fit: cover;
 }
 
-// While playing and the pointer rests, only the video shows.
+// While playing and pointer rests, HUD fades cleanly away.
 .idle {
   cursor: none;
 
-  .top {
+  .topHud {
     opacity: 0;
     transform: translateY(-10px);
     pointer-events: none;
   }
 
-  .next {
+  .centerControls {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translate(-50%, -50%) scale(0.92);
     pointer-events: none;
   }
+
+  .bar {
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+  }
+}
+
+// ------------------------------------------------------------------ top HUD
+
+.topHud {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(4);
+  padding: space(4) space(4) space(12);
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.36) 62%, transparent 100%);
+  @include transition(opacity, transform);
+
+  @include respond("md") {
+    padding: space(5) space(8) space(16);
+  }
+}
+
+.topLeft,
+.topRight {
+  display: flex;
+  align-items: center;
+  gap: space(3);
+  min-width: 0;
 }
 
 .back {
   display: grid;
   place-items: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  @include transition(background-color);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(14, 15, 22, 0.62);
+  backdrop-filter: blur(10px);
+  @include transition(background-color, border-color, transform);
 
   &:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.32);
+    transform: scale(1.04);
   }
 
   &:focus-visible {
@@ -71,14 +104,16 @@
   }
 
   svg {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
 }
 
 .heading {
+  display: flex;
+  align-items: center;
+  gap: space(3);
   min-width: 0;
-  flex: 1;
 }
 
 .title {
@@ -86,45 +121,529 @@
   font-family: font("display");
   font-size: font-size("lg");
   font-weight: 700;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
 }
 
-.subtitle {
-  @include line-clamp(1);
-  color: rgba(255, 255, 255, 0.75);
-  font-size: font-size("sm");
-}
-
-.controls {
-  display: flex;
-  flex-wrap: wrap;
+.badge {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: space(2);
+  gap: space(1);
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  font-size: font-size("2xs");
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
 }
 
-.selectWrap select {
-  height: 38px;
-  max-width: 200px;
-  padding-inline: space(3);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: radius("md");
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  font: inherit;
-  font-size: font-size("sm");
+.badge4k {
+  border-color: rgba(149, 101, 248, 0.8);
+  background: linear-gradient(135deg, rgba(149, 101, 248, 0.7), rgba(85, 230, 255, 0.35));
+}
 
-  &:focus-visible {
-    @include focus-ring;
+.savedBadge {
+  border-color: rgba(61, 220, 151, 0.45);
+  background: rgba(18, 128, 74, 0.52);
+
+  @include respond-below("sm") {
+    display: none;
   }
+}
+
+// ------------------------------------------------------------- center HUD
+
+.centerControls {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: space(6);
+  transform: translate(-50%, -50%);
+  @include transition(opacity, transform);
+
+  @include respond-below("sm") {
+    gap: space(4);
+  }
+}
+
+.fab,
+.fabSm {
+  @include reset-button;
+  @include focus-ring;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 50%;
+  background: rgba(14, 15, 22, 0.64);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  @include transition(transform, background-color, border-color, box-shadow);
+
+  &:hover {
+    background: rgba(24, 26, 38, 0.88);
+    border-color: color("accent");
+    box-shadow: shadow("glow");
+    transform: scale(1.07);
+  }
+
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
+.fab {
+  width: 68px;
+  height: 68px;
+
+  @include respond-below("sm") {
+    width: 58px;
+    height: 58px;
+  }
+}
+
+.fabSm {
+  width: 50px;
+  height: 50px;
+
+  @include respond-below("sm") {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.centerBusy {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: space(3);
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.busyLabel {
+  font-size: font-size("sm");
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.ring {
+  width: 54px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.16);
+  border-top-color: color("accent");
+  border-right-color: color("glow");
+  box-shadow: 0 0 36px rgba(149, 101, 248, 0.4);
+  animation: var(--kf-spin) 850ms linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+// ------------------------------------------------------------- seek flash
+
+.flash {
+  position: absolute;
+  top: 50%;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 82px;
+  height: 82px;
+  translate: 0 -50%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(14, 15, 22, 0.72);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: font-size("md");
+  font-weight: 800;
+  pointer-events: none;
+  @include enter(scale-in, "fast", 0ms, $ease-spring);
+}
+
+.flashLeft {
+  left: 14%;
+}
+
+.flashRight {
+  right: 14%;
+}
+
+// ------------------------------------------------------------ resume pill
+
+.resumePill {
+  position: absolute;
+  top: 72px;
+  left: space(4);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: space(3);
+  padding: space(2) space(3);
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(16, 18, 26, 0.9);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font-size: font-size("xs");
+  font-weight: 600;
+  @include enter(slide-down, "base");
+
+  @include respond("md") {
+    left: space(8);
+  }
+}
+
+.resumeReset {
+  @include reset-button;
+  @include focus-ring;
+  padding: 4px 10px;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: font-size("2xs");
+  font-weight: 700;
+  @include transition(background-color);
+
+  &:hover {
+    background: color("accent");
+  }
+}
+
+// ------------------------------------------------------------------ toast
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 108px;
+  z-index: 6;
+  translate: -50% 0;
+  padding: space(2) space(4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: radius("pill");
+  background: rgba(12, 13, 18, 0.92);
+  backdrop-filter: blur(10px);
+  color: color("text");
+  font-size: font-size("sm");
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: shadow("raised");
+  @include enter(scale-in, "base", 0ms, $ease-spring);
+}
+
+// ------------------------------------------------------------- bottom bar
+
+.bar {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: space(2);
+  padding: space(8) space(4) space(3);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.56) 62%, transparent 100%);
+  color: #fff;
+  @include transition(opacity, transform);
+
+  @include respond("md") {
+    padding: space(10) space(8) space(4);
+  }
+}
+
+.scrub {
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.24);
+  @include transition(height);
+}
+
+.scrub:hover .track,
+.scrubbing .track {
+  height: 6px;
+}
+
+.buffered {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.34);
+  pointer-events: none;
+}
+
+.filled {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: radius("pill");
+  background: gradient("accent");
+  pointer-events: none;
+}
+
+.thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(149, 101, 248, 0.55);
+  transform: translate(-50%, -50%) scale(0.85);
+  pointer-events: none;
+  @include transition(transform);
+}
+
+.scrub:hover .thumb,
+.scrubbing .thumb {
+  transform: translate(-50%, -50%) scale(1.18);
+}
+
+.tooltip {
+  position: absolute;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: radius("md");
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(14, 15, 22, 0.94);
+  font-size: font-size("2xs");
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  min-width: 0;
+}
+
+.left,
+.right {
+  display: flex;
+  align-items: center;
+  gap: space(1);
+  min-width: 0;
+}
+
+.iconBtn,
+.pillBtn {
+  @include reset-button;
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: space(1);
+  min-width: 38px;
+  height: 38px;
+  padding: 0 space(2);
+  border-radius: radius("lg");
+  color: #fff;
+  font-size: font-size("xs");
+  font-weight: 600;
+  white-space: nowrap;
+  @include transition(background-color, border-color, color);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  svg {
+    width: 17px;
+    height: 17px;
+    flex: none;
+  }
+}
+
+.pillBtn {
+  padding-inline: space(3);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btnActive {
+  border-color: color("accent");
+  background: rgba(149, 101, 248, 0.28);
+}
+
+.vol {
+  display: inline-flex;
+  align-items: center;
+  gap: space(1);
+}
+
+.volRange {
+  width: 72px;
+  accent-color: color("accent");
+  cursor: pointer;
+
+  @include respond-below("sm") {
+    display: none;
+  }
+}
+
+.time {
+  margin-left: space(2);
+  font-size: font-size("xs");
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.timeDim {
+  color: rgba(255, 255, 255, 0.62);
+  font-weight: 500;
+}
+
+.hideXs {
+  @include respond-below("sm") {
+    display: none;
+  }
+}
+
+.hideSm {
+  @include respond-below("md") {
+    display: none;
+  }
+}
+
+// --------------------------------------------------------------- popovers
+
+.menuWrap {
+  position: relative;
+}
+
+.popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  z-index: 12;
+  min-width: 180px;
+  max-height: 290px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: space(2);
+  border-radius: radius("lg");
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(16, 17, 24, 0.96);
+  backdrop-filter: blur(14px);
+  box-shadow: shadow("raised");
+  transform-origin: bottom right;
+  @include enter(pop-in, "fast", 0ms, $ease-spring);
+}
+
+.subPopover {
+  min-width: 240px;
+}
+
+.popTitle {
+  padding: space(1) space(2) space(2);
+  font-size: font-size("2xs");
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.popList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.popItem {
+  @include reset-button;
+  @include focus-ring(-2px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  min-height: 36px;
+  padding: 0 space(3);
+  border-radius: radius("md");
+  color: #fff;
+  font-size: font-size("sm");
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  @include transition(background-color);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+    color: color("glow");
+    flex: none;
+  }
+}
+
+.popSelected {
+  background: rgba(149, 101, 248, 0.28);
+  font-weight: 700;
+}
+
+.syncSection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding: space(2);
+  margin-bottom: space(2);
+  border-radius: radius("md");
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.syncLabel {
+  font-size: font-size("xs");
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
 }
 
 .subSync {
   display: inline-flex;
   align-items: center;
-  height: 38px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: radius("md");
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(0, 0, 0, 0.45);
   overflow: hidden;
 }
 
@@ -133,7 +652,7 @@
   @include focus-ring(-2px);
   display: grid;
   place-items: center;
-  width: 34px;
+  width: 30px;
   height: 100%;
   color: #fff;
   @include transition(background-color);
@@ -143,21 +662,21 @@
   }
 
   svg {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
   }
 }
 
 .syncOffset {
   @include reset-button;
   @include focus-ring(-2px);
-  min-width: 56px;
+  min-width: 50px;
   height: 100%;
   padding-inline: space(2);
-  border-inline: 1px solid rgba(255, 255, 255, 0.15);
-  color: rgba(255, 255, 255, 0.9);
+  border-inline: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.92);
   font-size: font-size("xs");
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: center;
   @include transition(background-color, color);
@@ -171,52 +690,17 @@
   color: color("glow");
 }
 
-.toast {
-  position: absolute;
-  left: 50%;
-  bottom: space(20);
-  translate: -50% 0;
-  padding: space(2) space(4);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: radius("pill");
-  background: rgba(12, 13, 18, 0.88);
-  color: color("text");
-  font-size: font-size("sm");
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: shadow("raised");
-  @include enter(scale-in, "base", 0ms, $ease-spring);
-}
-
-.spinner {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-
-.ring {
-  width: 64px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.15);
-  border-top-color: color("accent");
-  box-shadow: 0 0 40px rgba(149, 101, 248, 0.35);
-  animation: var(--kf-spin) 900ms linear infinite;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
+// ------------------------------------------------------ error + up next
 
 .overlay {
   position: absolute;
   inset: 0;
+  z-index: 8;
   display: grid;
   place-items: center;
   padding: space(4);
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(6, 7, 10, 0.8);
+  backdrop-filter: blur(8px);
   @include enter(fade-in, "base");
 }
 
@@ -246,30 +730,63 @@
   margin-top: space(2);
 }
 
-.next {
-  @include surface("surface-raised", "lg");
+.upNext {
   position: absolute;
   right: space(4);
-  bottom: space(20);
-  display: grid;
-  gap: space(2);
-  width: min(300px, calc(100% - #{space(8)}));
+  bottom: 92px;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: space(3);
+  width: min(320px, calc(100% - #{space(8)}));
   padding: space(4);
-  color: color("text");
+  border-radius: radius("xl");
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(16, 17, 24, 0.94);
+  backdrop-filter: blur(14px);
+  color: #fff;
   box-shadow: shadow("raised");
   @include enter(fade-up, "slow");
-  @include transition(opacity, transform);
 
   @include respond("md") {
     right: space(8);
   }
 }
 
-.nextLabel {
-  @include eyebrow;
+.upNextMeta {
+  display: grid;
+  gap: 2px;
 }
 
-.nextName {
+.upNextKicker {
+  @include eyebrow("glow");
+}
+
+.upNextName {
   @include line-clamp(2);
+  font-size: font-size("sm");
+  font-weight: 700;
+}
+
+.upNextActions {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+}
+
+.upNextCancel {
+  @include reset-button;
+  @include focus-ring;
+  height: 32px;
+  padding-inline: space(3);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: radius("md");
+  color: #fff;
+  font-size: font-size("xs");
   font-weight: 600;
+  @include transition(background-color);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
 }

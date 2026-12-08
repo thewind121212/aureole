@@ -291,6 +291,16 @@ export function nextUp(episodes: readonly LibraryItem[], progressById: ReadonlyM
   return item ? { item, resume: false } : null;
 }
 
+/** The episode before `item` in its show, for the player's Previous episode button. */
+export function episodeBefore(items: readonly LibraryItem[], item: LibraryItem): LibraryItem | null {
+  const key = showKey(item);
+  if (key === null) return null;
+  const show = groupShows(items).find((group) => group.key === key);
+  if (!show) return null;
+  const index = show.episodes.findIndex((episode) => episode.id === item.id);
+  return index > 0 ? (show.episodes[index - 1] ?? null) : null;
+}
+
 /** The episode after `item` in its show, for the player's Next episode button. */
 export function episodeAfter(items: readonly LibraryItem[], item: LibraryItem): LibraryItem | null {
   const key = showKey(item);

@@ -18,9 +18,9 @@
 
 @mixin container {
   width: 100%;
-  max-width: calc(#{$container-width} + 2 * #{space(5)});
+  max-width: min(#{$container-width}, 97vw);
   margin-inline: auto;
-  padding-inline: space(5);
+  padding-inline: clamp(#{space(4)}, 2.5vw, #{space(12)});
 }
 
 // A horizontal, snapping row of equally sized items.
