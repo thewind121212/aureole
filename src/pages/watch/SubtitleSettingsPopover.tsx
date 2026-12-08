@@ -45,8 +45,16 @@ export function SubtitleSettingsPopover({
     onStyleChange({ ...style, [key]: value });
   };
 
+  const manyTracks = subtitles.tracks.length > 6;
+  const wideLayout = tab === "style" || manyTracks;
+
   return (
-    <div className={styles.popover} role="dialog" aria-label="Subtitle settings" onClick={(e) => e.stopPropagation()}>
+    <div
+      className={cx(styles.popover, wideLayout && styles.popoverWide)}
+      role="dialog"
+      aria-label="Subtitle settings"
+      onClick={(e) => e.stopPropagation()}
+    >
       <div className={styles.tabs} role="tablist" aria-label="Subtitle tabs">
         <button
           type="button"
@@ -70,7 +78,7 @@ export function SubtitleSettingsPopover({
 
       {tab === "tracks" ? (
         <div className={styles.panel}>
-          <div className={styles.trackList}>
+          <div className={cx(styles.trackGrid, manyTracks && styles.trackGridMulti)}>
             <button
               type="button"
               className={cx(styles.trackItem, subtitles.activeTrackId === null && styles.trackActive)}
@@ -87,6 +95,7 @@ export function SubtitleSettingsPopover({
                   type="button"
                   className={cx(styles.trackItem, active && styles.trackActive)}
                   onClick={() => onSelectSubtitle(track.track_id)}
+                  title={track.label}
                 >
                   <span className={styles.trackCopy}>
                     <span className={styles.trackLabel}>{track.label}</span>
@@ -160,165 +169,169 @@ export function SubtitleSettingsPopover({
             </div>
           </div>
 
-          <div className={styles.styleScroll}>
-            <MiniSlider
-              label="Text size"
-              value={style.sizePct}
-              min={75}
-              max={175}
-              step={5}
-              unit="%"
-              onChange={(v) => patch("sizePct", v)}
-            />
+          <div className={styles.styleColumns}>
+            <div className={styles.col}>
+              <div className={styles.colTitle}>Text</div>
 
-            <PillRow<SubFont>
-              label="Font"
-              value={style.font}
-              options={[
-                { value: "sans", label: "Sans" },
-                { value: "serif", label: "Serif" },
-                { value: "mono", label: "Mono" },
-              ]}
-              onChange={(v) => patch("font", v)}
-            />
+              <MiniSlider
+                label="Text size"
+                value={style.sizePct}
+                min={75}
+                max={175}
+                step={5}
+                unit="%"
+                onChange={(v) => patch("sizePct", v)}
+              />
 
-            <PillRow<SubWeight>
-              label="Weight"
-              value={style.weight}
-              options={[
-                { value: "normal", label: "Regular" },
-                { value: "bold", label: "Bold" },
-              ]}
-              onChange={(v) => patch("weight", v)}
-            />
+              <PillRow<SubFont>
+                label="Font"
+                value={style.font}
+                options={[
+                  { value: "sans", label: "Sans" },
+                  { value: "serif", label: "Serif" },
+                  { value: "mono", label: "Mono" },
+                ]}
+                onChange={(v) => patch("font", v)}
+              />
 
-            <div className={styles.row}>
-              <span className={styles.rowLabel}>Text color</span>
-              <div className={styles.swatches}>
-                {(
-                  [
-                    { value: "white", hex: "#ffffff", label: "White" },
-                    { value: "yellow", hex: "#ffe875", label: "Yellow" },
-                    { value: "cyan", hex: "#7ef0ff", label: "Cyan" },
-                    { value: "silver", hex: "#d4d8e2", label: "Silver" },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    aria-label={item.label}
-                    aria-pressed={style.color === item.value}
-                    className={cx(styles.swatch, style.color === item.value && styles.swatchActive)}
-                    style={{ background: item.hex }}
-                    onClick={() => patch("color", item.value as SubColor)}
-                  />
-                ))}
+              <PillRow<SubWeight>
+                label="Weight"
+                value={style.weight}
+                options={[
+                  { value: "normal", label: "Regular" },
+                  { value: "bold", label: "Bold" },
+                ]}
+                onChange={(v) => patch("weight", v)}
+              />
+
+              <div className={styles.row}>
+                <span className={styles.rowLabel}>Color</span>
+                <div className={styles.swatches}>
+                  {(
+                    [
+                      { value: "white", hex: "#ffffff", label: "White" },
+                      { value: "yellow", hex: "#ffe875", label: "Yellow" },
+                      { value: "cyan", hex: "#7ef0ff", label: "Cyan" },
+                      { value: "silver", hex: "#d4d8e2", label: "Silver" },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      aria-label={item.label}
+                      aria-pressed={style.color === item.value}
+                      className={cx(styles.swatch, style.color === item.value && styles.swatchActive)}
+                      style={{ background: item.hex }}
+                      onClick={() => patch("color", item.value as SubColor)}
+                    />
+                  ))}
+                </div>
               </div>
+
+              <MiniSlider
+                label="Text opacity"
+                value={style.textOpacity}
+                min={70}
+                max={100}
+                step={5}
+                unit="%"
+                onChange={(v) => patch("textOpacity", v)}
+              />
+
+              <PillRow<SubEdge>
+                label="Edge"
+                value={style.edge}
+                options={[
+                  { value: "none", label: "None" },
+                  { value: "shadow", label: "Shadow" },
+                  { value: "outline", label: "Outline" },
+                ]}
+                onChange={(v) => patch("edge", v)}
+              />
             </div>
 
-            <MiniSlider
-              label="Text opacity"
-              value={style.textOpacity}
-              min={70}
-              max={100}
-              step={5}
-              unit="%"
-              onChange={(v) => patch("textOpacity", v)}
-            />
+            <div className={styles.col}>
+              <div className={styles.colTitle}>Backdrop &amp; Position</div>
 
-            <PillRow<SubEdge>
-              label="Text edge"
-              value={style.edge}
-              options={[
-                { value: "none", label: "None" },
-                { value: "shadow", label: "Shadow" },
-                { value: "outline", label: "Outline" },
-              ]}
-              onChange={(v) => patch("edge", v)}
-            />
+              <PillRow<SubBackdropMode>
+                label="Backdrop"
+                value={style.backdropMode}
+                options={[
+                  { value: "none", label: "None" },
+                  { value: "line", label: "Per-line" },
+                  { value: "box", label: "Box" },
+                ]}
+                onChange={(v) => patch("backdropMode", v)}
+              />
 
-            <div className={styles.divider}>Backdrop</div>
+              {style.backdropMode !== "none" && (
+                <>
+                  <PillRow<SubBackdropPadding>
+                    label="Backdrop size"
+                    value={style.backdropPadding}
+                    options={[
+                      { value: "compact", label: "Compact" },
+                      { value: "normal", label: "Normal" },
+                      { value: "large", label: "Large" },
+                    ]}
+                    onChange={(v) => patch("backdropPadding", v)}
+                  />
 
-            <PillRow<SubBackdropMode>
-              label="Backdrop"
-              value={style.backdropMode}
-              options={[
-                { value: "none", label: "None" },
-                { value: "line", label: "Per-line" },
-                { value: "box", label: "Box" },
-              ]}
-              onChange={(v) => patch("backdropMode", v)}
-            />
+                  <PillRow<SubBackdropWidth>
+                    label="Max width"
+                    value={style.backdropWidth}
+                    options={[
+                      { value: "compact", label: "58%" },
+                      { value: "standard", label: "76%" },
+                      { value: "wide", label: "92%" },
+                    ]}
+                    onChange={(v) => patch("backdropWidth", v)}
+                  />
 
-            {style.backdropMode !== "none" && (
-              <>
-                <PillRow<SubBackdropPadding>
-                  label="Backdrop size"
-                  value={style.backdropPadding}
-                  options={[
-                    { value: "compact", label: "Compact" },
-                    { value: "normal", label: "Normal" },
-                    { value: "large", label: "Large" },
-                  ]}
-                  onChange={(v) => patch("backdropPadding", v)}
-                />
+                  <MiniSlider
+                    label="Backdrop opacity"
+                    value={style.backdropOpacity}
+                    min={0}
+                    max={100}
+                    step={5}
+                    unit="%"
+                    onChange={(v) => patch("backdropOpacity", v)}
+                  />
 
-                <PillRow<SubBackdropWidth>
-                  label="Max width"
-                  value={style.backdropWidth}
-                  options={[
-                    { value: "compact", label: "58%" },
-                    { value: "standard", label: "76%" },
-                    { value: "wide", label: "92%" },
-                  ]}
-                  onChange={(v) => patch("backdropWidth", v)}
-                />
+                  <PillRow<SubBackdropBlur>
+                    label="Blur"
+                    value={style.backdropBlur}
+                    options={[
+                      { value: "off", label: "Off" },
+                      { value: "glass", label: "Glass" },
+                    ]}
+                    onChange={(v) => patch("backdropBlur", v)}
+                  />
 
-                <MiniSlider
-                  label="Backdrop opacity"
-                  value={style.backdropOpacity}
-                  min={0}
-                  max={100}
-                  step={5}
-                  unit="%"
-                  onChange={(v) => patch("backdropOpacity", v)}
-                />
+                  <PillRow<SubBackdropColor>
+                    label="Color"
+                    value={style.backdropColor}
+                    options={[
+                      { value: "black", label: "Black" },
+                      { value: "charcoal", label: "Slate" },
+                      { value: "navy", label: "Navy" },
+                    ]}
+                    onChange={(v) => patch("backdropColor", v)}
+                  />
+                </>
+              )}
 
-                <PillRow<SubBackdropBlur>
-                  label="Backdrop blur"
-                  value={style.backdropBlur}
-                  options={[
-                    { value: "off", label: "Off" },
-                    { value: "glass", label: "Glass" },
-                  ]}
-                  onChange={(v) => patch("backdropBlur", v)}
-                />
-
-                <PillRow<SubBackdropColor>
-                  label="Backdrop color"
-                  value={style.backdropColor}
-                  options={[
-                    { value: "black", label: "Black" },
-                    { value: "charcoal", label: "Slate" },
-                    { value: "navy", label: "Navy" },
-                  ]}
-                  onChange={(v) => patch("backdropColor", v)}
-                />
-              </>
-            )}
-
-            <div className={styles.divider}>Position</div>
-
-            <PillRow<SubPosition>
-              label="Bottom height"
-              value={style.position}
-              options={[
-                { value: "low", label: "Low" },
-                { value: "medium", label: "Medium" },
-                { value: "high", label: "High" },
-              ]}
-              onChange={(v) => patch("position", v)}
-            />
+              <PillRow<SubPosition>
+                label="Position"
+                value={style.position}
+                options={[
+                  { value: "low", label: "Low" },
+                  { value: "medium", label: "Mid" },
+                  { value: "high", label: "High" },
+                ]}
+                onChange={(v) => patch("position", v)}
+              />
+            </div>
           </div>
 
           <button
