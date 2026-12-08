@@ -43,11 +43,14 @@ export function WatchPage() {
   const saved = library.progressById.get(item.id);
   const fromStart = params.get("from") === "start";
   const key = showKey(item);
+  const show = key ? (library.shows.find((s) => s.key === key) ?? null) : null;
   return (
     <Player
       // A new file is a new player: its own session, progress and tracks.
       key={item.id}
       item={item}
+      show={show}
+      progressById={library.progressById}
       startSecs={fromStart || !saved || saved.finished ? 0 : saved.resume_secs}
       savedAudioTrack={saved?.audio_track ?? null}
       savedSubtitleTrack={saved?.subtitle_track ?? null}

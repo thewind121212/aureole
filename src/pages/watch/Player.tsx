@@ -1,16 +1,29 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { useNavigate } from "react-router";
-import type { AudioTrackResponse, SessionResponse } from "@/api";
+import type { AudioTrackResponse, MediaId, ProgressResponse, SessionResponse } from "@/api";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { paths } from "@/app/paths";
 import { cx } from "@/lib/cx";
-import { headline, type LibraryItem } from "@/lib/library";
+import { headline, type LibraryItem, type ShowGroup } from "@/lib/library";
+import { EpisodesDrawer } from "./EpisodesDrawer";
 import { Playback, type Phase, type SubtitleState } from "./playback";
 import { PLAYBACK_SPEEDS, PlayerBar, type PlayerMenu } from "./PlayerBar";
 import { PlayerOverlays, type ResolutionBadge, type SeekFlash } from "./PlayerOverlays";
+import {
+  readPlayerPrefs,
+  readSubtitleStyle,
+  writePlayerPrefs,
+  writeSubtitleStyle,
+  type QualityPreset,
+  type SubtitleStyle,
+} from "./playerPrefs";
+import { SubtitleOverlay } from "./SubtitleOverlay";
 import styles from "./Player.module.scss";
 
 interface PlayerProps {
   item: LibraryItem;
+  show: ShowGroup | null;
+  progressById: ReadonlyMap<MediaId, ProgressResponse>;
   startSecs: number;
   savedAudioTrack: number | null;
   savedSubtitleTrack: number | null;
@@ -19,7 +32,6 @@ interface PlayerProps {
   backTo: string;
 }
 
-const PREFS_KEY = "aureole.player.prefs";
 const HUD_IDLE_MS = 2_800;
 const RESUME_BANNER_MS = 5_000;
 const UP_NEXT_LEAD_SECS = 15;
@@ -32,29 +44,6 @@ const emptySubtitles: SubtitleState = {
   saving: false,
   notice: null,
 };
-
-function readPrefs(): { volume: number; muted: boolean; rate: number } {
-  try {
-    const raw = localStorage.getItem(PREFS_KEY);
-    if (!raw) return { volume: 1, muted: false, rate: 1 };
-    const parsed = JSON.parse(raw) as Partial<{ volume: number; muted: boolean; rate: number }>;
-    return {
-      volume: typeof parsed.volume === "number" && parsed.volume >= 0 && parsed.volume <= 1 ? parsed.volume : 1,
-      muted: typeof parsed.muted === "boolean" ? parsed.muted : false,
-      rate: typeof parsed.rate === "number" && parsed.rate >= 0.5 && parsed.rate <= 2 ? parsed.rate : 1,
-    };
-  } catch {
-    return { volume: 1, muted: false, rate: 1 };
-  }
-}
-
-function writePrefs(volume: number, muted: boolean, rate: number): void {
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify({ volume, muted, rate }));
-  } catch {
-    // Ignore storage refusal in private browsing.
-  }
-}
 
 function formatResolution(width: number, height: number): ResolutionBadge | null {
   if (height <= 0 || width <= 0) return null;
@@ -75,18 +64,32 @@ function describeStream(session: SessionResponse | null): string | null {
   return null;
 }
 
-export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, prev, next, backTo }: PlayerProps) {
+export function Player({
+  item,
+  show,
+  progressById,
+  startSecs,
+  savedAudioTrack,
+  savedSubtitleTrack,
+  prev,
+  next,
+  backTo,
+}: PlayerProps) {
   const navigate = useNavigate();
+  const { user } = useCurrentUser();
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const playbackRef = useRef<Playback | null>(null);
 
-  const initialPrefs = useRef(readPrefs()).current;
+  const initialPrefs = useRef(readPlayerPrefs()).current;
   const [phase, setPhase] = useState<Phase>({ kind: "starting" });
   const [session, setSession] = useState<SessionResponse | null>(null);
   const [audioTracks, setAudioTracks] = useState<AudioTrackResponse[]>([]);
   const [audioTrack, setAudioTrack] = useState<number | null>(null);
   const [subtitles, setSubtitles] = useState<SubtitleState>(emptySubtitles);
+  const [activeCues, setActiveCues] = useState<string[]>([]);
+  const [subtitleStyle, setSubtitleStyleState] = useState<SubtitleStyle>(() => readSubtitleStyle());
+  const [quality, setQualityState] = useState<QualityPreset>(initialPrefs.quality);
 
   const [paused, setPaused] = useState(true);
   const [buffering, setBuffering] = useState(false);
@@ -118,8 +121,28 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
   const lastTap = useRef<{ time: number; side: "left" | "right" | "center" }>({ time: 0, side: "center" });
 
   // Refs for latest state inside timers/event listeners without re-binding.
-  const stateRef = useRef({ paused, scrubbing, activeMenu, volume, muted, playbackRate, duration, currentTime });
-  stateRef.current = { paused, scrubbing, activeMenu, volume, muted, playbackRate, duration, currentTime };
+  const stateRef = useRef({
+    paused,
+    scrubbing,
+    activeMenu,
+    volume,
+    muted,
+    playbackRate,
+    quality,
+    duration,
+    currentTime,
+  });
+  stateRef.current = {
+    paused,
+    scrubbing,
+    activeMenu,
+    volume,
+    muted,
+    playbackRate,
+    quality,
+    duration,
+    currentTime,
+  };
 
   const clearCountdown = useCallback(() => {
     window.clearInterval(countdownTimer.current);
@@ -220,7 +243,12 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
         video.volume = clamped;
         video.muted = nextMuted;
       }
-      writePrefs(clamped, nextMuted, stateRef.current.playbackRate);
+      writePlayerPrefs({
+        volume: clamped,
+        muted: nextMuted,
+        rate: stateRef.current.playbackRate,
+        quality: stateRef.current.quality,
+      });
       bumpHud();
     },
     [bumpHud],
@@ -236,7 +264,12 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
       video.volume = nextVol;
       video.muted = nextMuted;
     }
-    writePrefs(nextVol, nextMuted, stateRef.current.playbackRate);
+    writePlayerPrefs({
+      volume: nextVol,
+      muted: nextMuted,
+      rate: stateRef.current.playbackRate,
+      quality: stateRef.current.quality,
+    });
     bumpHud();
   }, [bumpHud]);
 
@@ -244,11 +277,37 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
     (rate: number) => {
       setPlaybackRateState(rate);
       if (videoRef.current) videoRef.current.playbackRate = rate;
-      writePrefs(stateRef.current.volume, stateRef.current.muted, rate);
+      writePlayerPrefs({
+        volume: stateRef.current.volume,
+        muted: stateRef.current.muted,
+        rate,
+        quality: stateRef.current.quality,
+      });
       bumpHud();
     },
     [bumpHud],
   );
+
+  const setQuality = useCallback(
+    (preset: QualityPreset) => {
+      setQualityState(preset);
+      setActiveMenu("none");
+      writePlayerPrefs({
+        volume: stateRef.current.volume,
+        muted: stateRef.current.muted,
+        rate: stateRef.current.playbackRate,
+        quality: preset,
+      });
+      playbackRef.current?.setQuality(preset);
+      bumpHud();
+    },
+    [bumpHud],
+  );
+
+  const setSubtitleStyle = useCallback((next: SubtitleStyle) => {
+    setSubtitleStyleState(next);
+    writeSubtitleStyle(next);
+  }, []);
 
   const toggleFullscreen = useCallback(async () => {
     bumpHud();
@@ -285,7 +344,16 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
 
     const playback = new Playback(
       video,
-      { movieId: item.id, startSecs, audioTrack: savedAudioTrack, subtitleTrack: savedSubtitleTrack },
+      {
+        movieId: item.id,
+        showKey: show?.key ?? null,
+        startSecs,
+        audioTrack: savedAudioTrack,
+        subtitleTrack: savedSubtitleTrack,
+        accountSubtitleLanguage: user?.subtitle_language ?? null,
+        accountAudioLanguage: user?.audio_language ?? null,
+        quality: initialPrefs.quality,
+      },
       {
         onPhase: setPhase,
         onSession: (nextSession) => {
@@ -294,6 +362,7 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
           setAudioTrack(nextSession.audio_track);
         },
         onSubtitles: setSubtitles,
+        onActiveCues: setActiveCues,
         onProgressSaved: setSavedAtSecs,
       },
     );
@@ -363,6 +432,20 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
         case "M":
           e.preventDefault();
           toggleMute();
+          break;
+        case "e":
+        case "E":
+          if (show) {
+            e.preventDefault();
+            setActiveMenu((prevMenu) => (prevMenu === "episodes" ? "none" : "episodes"));
+            bumpHud();
+          }
+          break;
+        case "c":
+        case "C":
+          e.preventDefault();
+          setActiveMenu((prevMenu) => (prevMenu === "subtitles" ? "none" : "subtitles"));
+          bumpHud();
           break;
         case "f":
         case "F":
@@ -534,6 +617,13 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
         }}
       />
 
+      <SubtitleOverlay
+        cues={activeCues}
+        style={subtitleStyle}
+        lifted={showHud && !isError}
+        drawerOpen={activeMenu === "episodes"}
+      />
+
       <PlayerOverlays
         title={title}
         subtitle={subtitle}
@@ -543,7 +633,15 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
         buffering={buffering}
         savedAtSecs={savedAtSecs}
         resolution={resolution}
+        sourceHeight={session?.source_height ?? 0}
         streamBadge={describeStream(session)}
+        quality={quality}
+        qualityOpen={activeMenu === "quality"}
+        onToggleQuality={() => {
+          bumpHud();
+          setActiveMenu((prevMenu) => (prevMenu === "quality" ? "none" : "quality"));
+        }}
+        onSelectQuality={setQuality}
         seekFlash={seekFlash}
         resumedAtSecs={resumedAtSecs}
         subNotice={subtitles.notice}
@@ -564,6 +662,24 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
         }}
       />
 
+      {activeMenu === "episodes" && show && (
+        <EpisodesDrawer
+          show={show}
+          currentId={item.id}
+          progressById={progressById}
+          prev={prev}
+          next={next}
+          onPrev={goPrev}
+          onNext={goNext}
+          onSelectEpisode={(id) => {
+            clearCountdown();
+            setActiveMenu("none");
+            navigate(paths.watch(id), { replace: true });
+          }}
+          onClose={() => setActiveMenu("none")}
+        />
+      )}
+
       {!isError && (
         <PlayerBar
           paused={paused}
@@ -579,8 +695,8 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
           audioTracks={audioTracks}
           audioTrack={audioTrack}
           subtitles={subtitles}
-          hasPrev={Boolean(prev)}
-          hasNext={Boolean(next)}
+          subtitleStyle={subtitleStyle}
+          hasEpisodes={Boolean(show)}
           activeMenu={activeMenu}
           onActiveMenuChange={setActiveMenu}
           onTogglePlay={togglePlay}
@@ -597,14 +713,13 @@ export function Player({ item, startSecs, savedAudioTrack, savedSubtitleTrack, p
           onSelectSubtitle={(trackId) => playbackRef.current?.selectSubtitleTrack(trackId)}
           onNudgeSubtitle={(deltaMs) => playbackRef.current?.nudgeSubtitleOffset(deltaMs)}
           onResetSubtitle={() => playbackRef.current?.setSubtitleOffset(0)}
+          onSubtitleStyleChange={setSubtitleStyle}
           onToggleFill={() => {
             setFillMode((prevFill) => !prevFill);
             bumpHud();
           }}
           onTogglePip={() => void togglePip()}
           onToggleFullscreen={() => void toggleFullscreen()}
-          onPrev={goPrev}
-          onNext={goNext}
           onInteract={bumpHud}
         />
       )}

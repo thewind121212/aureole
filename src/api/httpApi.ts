@@ -31,6 +31,7 @@ export const httpApi: AureoleApi = {
       method: "POST",
       json: { current_password: currentPassword, new_password: newPassword },
     }),
+  setPreferences: (prefs) => apiFetch<UserResponse>("/api/me/preferences", { method: "PUT", json: prefs }),
   listMovies: (signal) => apiFetch<MovieSummary[]>("/api/movies", { signal }),
   listTitles: (signal) => apiFetch<TitleSummary[]>("/api/titles", { signal }),
   getTrailer: (titleId, signal) => apiFetch<TrailerResponse>(`/api/titles/${titleId}/trailer`, { signal }),

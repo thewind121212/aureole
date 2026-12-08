@@ -36,6 +36,8 @@ export interface AureoleApi {
   signOut(): Promise<void>;
   /** POST /api/me/password; signs out every other device. */
   changePassword(currentPassword: string, newPassword: string): Promise<SignInResponse>;
+  /** PUT /api/me/preferences */
+  setPreferences(prefs: { audio_language: string | null; subtitle_language: string | null }): Promise<UserResponse>;
   /** GET /api/movies */
   listMovies(signal?: AbortSignal): Promise<MovieSummary[]>;
   /** GET /api/titles: HolyArrs names and pictures for the library. */

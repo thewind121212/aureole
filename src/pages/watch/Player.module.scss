@@ -59,7 +59,7 @@
 .topHud {
   position: absolute;
   inset: 0 0 auto;
-  z-index: 4;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -157,6 +157,152 @@
   @include respond-below("sm") {
     display: none;
   }
+}
+
+.qualityWrap {
+  position: relative;
+}
+
+.qualityBtn {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 space(3);
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(14, 15, 22, 0.72);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font-size: font-size("xs");
+  font-weight: 700;
+  white-space: nowrap;
+  @include transition(border-color, background-color, box-shadow);
+
+  &:hover {
+    border-color: rgba(255, 255, 255, 0.4);
+    background: rgba(24, 26, 36, 0.88);
+  }
+}
+
+.quality4k {
+  border-color: rgba(149, 101, 248, 0.75);
+  background: linear-gradient(135deg, rgba(149, 101, 248, 0.52), rgba(85, 230, 255, 0.24));
+}
+
+.qualityBtnOpen {
+  border-color: color("accent");
+  box-shadow: 0 0 0 3px color("accent-soft");
+}
+
+.qualityIcon {
+  width: 13px;
+  height: 13px;
+  color: color("glow");
+}
+
+.qualityChev {
+  width: 14px;
+  height: 14px;
+  color: rgba(255, 255, 255, 0.7);
+  @include transition(transform);
+}
+
+.qualityChevOpen {
+  transform: rotate(180deg);
+  color: color("glow");
+}
+
+.qualityPopover {
+  position: absolute;
+  top: calc(100% + #{space(2)});
+  right: 0;
+  z-index: 40;
+  width: 248px;
+  border-radius: radius("xl");
+  background: rgba(16, 17, 24, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
+  transform-origin: top right;
+  @include enter(pop-in, "fast", 0ms, $ease-spring);
+}
+
+.qualityHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+  padding: space(3) space(3) space(2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color("text-muted");
+}
+
+.qualityStreamTag {
+  padding: 2px 6px;
+  border-radius: radius("sm");
+  background: rgba(85, 230, 255, 0.14);
+  color: color("glow");
+  font-size: 0.625rem;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+
+.qualityList {
+  display: grid;
+  gap: 2px;
+  padding: space(2);
+}
+
+.qualityItem {
+  @include reset-button;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+  width: 100%;
+  padding: space(2) space(3);
+  border-radius: radius("md");
+  text-align: left;
+  color: color("text");
+  @include transition(background-color);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+.qualityItemActive {
+  background: color("accent-soft");
+}
+
+.qualityCopy {
+  display: grid;
+  gap: 1px;
+}
+
+.qualityLabel {
+  font-size: font-size("sm");
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.qualityDetail {
+  font-size: 0.6875rem;
+  color: color("text-muted");
+}
+
+.qualityCheck {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: color("glow");
 }
 
 // ------------------------------------------------------------- center HUD
@@ -354,7 +500,7 @@
 .bar {
   position: absolute;
   inset: auto 0 0;
-  z-index: 5;
+  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: space(2);
@@ -497,24 +643,58 @@
 }
 
 .vol {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: space(1);
+
+  // Invisible hover bridge so moving mouse up from the speaker icon into the vertical slider never closes it.
+  &::before {
+    content: "";
+    position: absolute;
+    left: -4px;
+    right: -4px;
+    bottom: 100%;
+    height: 14px;
+    pointer-events: none;
+  }
+
+  &:hover::before,
+  &:focus-within::before,
+  &.volOpen::before {
+    pointer-events: auto;
+  }
 }
 
-.volSlider {
-  position: relative;
+.volPop {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  z-index: 25;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  width: 76px;
-  height: 28px;
-  cursor: pointer;
-  touch-action: none;
-  outline: none;
+  gap: space(3);
+  width: 44px;
+  padding: space(3) space(2) space(4);
+  border-radius: radius("pill");
+  background: rgba(16, 17, 24, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 8px) scale(0.94);
+  transform-origin: bottom center;
+  transition:
+    opacity 180ms $ease-out,
+    transform 200ms $ease-spring;
 
-  &:focus-visible .volTrack {
-    outline: 2px solid color("glow");
-    outline-offset: 4px;
+  .vol:hover &,
+  .vol:focus-within &,
+  .vol.volOpen & {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, 0) scale(1);
   }
 
   @include respond-below("sm") {
@@ -522,41 +702,62 @@
   }
 }
 
-.volTrack {
-  position: relative;
-  width: 100%;
-  height: 4px;
-  border-radius: radius("pill");
-  background: rgba(255, 255, 255, 0.22);
-  @include transition(height);
+.volPct {
+  font-size: 0.625rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color("glow");
+  line-height: 1;
+  padding-bottom: 2px;
+}
 
-  .volSlider:hover &,
-  .volDragging & {
-    height: 5px;
+.volVertical {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 24px;
+  height: 104px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+
+  &:focus-visible .volTrackV {
+    outline: 2px solid color("glow");
+    outline-offset: 4px;
   }
 }
 
-.volFill {
+.volTrackV {
+  position: relative;
+  width: 5px;
   height: 100%;
   border-radius: radius("pill");
-  background: gradient("accent");
+  background: rgba(255, 255, 255, 0.22);
 }
 
-.volThumb {
+.volFillV {
   position: absolute;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  translate: -50% -50%;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: radius("pill");
+  background: linear-gradient(to top, color("accent"), color("glow"));
+}
+
+.volThumbV {
+  position: absolute;
+  left: 50%;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 10px color("accent");
-  transform: scale(0.85);
+  transform: translate(-50%, 50%) scale(0.92);
   @include transition(transform);
 
-  .volSlider:hover &,
+  .volVertical:hover &,
   .volDragging & {
-    transform: scale(1.1);
+    transform: translate(-50%, 50%) scale(1.15);
   }
 }
 

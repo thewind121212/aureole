@@ -122,6 +122,7 @@ export interface StartSessionRequest {
   measured_bps: number;
   start_secs: number;
   audio_track?: number | null;
+  quality_tier?: string | null;
   client_capabilities: ClientCapabilities;
 }
 
@@ -149,6 +150,7 @@ export type PlaybackDecision = "DirectPlay" | { DirectStreamRemux: unknown } | {
 export interface SessionResponse {
   session_id: string;
   decision: PlaybackDecision;
+  source_height?: number;
   master_playlist_url: string | null;
   playlist_url: string | null;
   /** Only in the start response; DirectPlay plays this file as is. */

@@ -9,6 +9,7 @@ import {
   type SubtitleTrackResponse,
 } from "@/api";
 import { detectCapabilities, measureBandwidth } from "./capabilities";
+import { rememberSubtitleChoice, resolveInitialSubtitleTrack, type QualityPreset } from "./playerPrefs";
 
 export type Phase =
   | { kind: "starting" }
@@ -27,15 +28,20 @@ export interface SubtitleState {
 
 export interface PlaybackOptions {
   movieId: MediaId;
+  showKey: string | null;
   startSecs: number;
   audioTrack: number | null;
   subtitleTrack: number | null;
+  accountSubtitleLanguage: string | null;
+  accountAudioLanguage: string | null;
+  quality: QualityPreset;
 }
 
 export interface PlaybackEvents {
   onPhase: (phase: Phase) => void;
   onSession: (session: SessionResponse) => void;
   onSubtitles?: (state: SubtitleState) => void;
+  onActiveCues?: (cues: string[]) => void;
   onProgressSaved?: (positionSecs: number) => void;
 }
 
@@ -81,9 +87,12 @@ export class Playback {
   /** Bumped by every start and by dispose, so a slow answer for an old start is dropped. */
   private generation = 0;
   private h264Only = false;
+  private quality: QualityPreset;
   private audioTrack: number | null;
   private subtitleChoice: number | null;
   private subtitles: SubtitleTrackResponse[] = [];
+  private boundCueTrack: TextTrack | null = null;
+  private lastCueKey = "";
   /** The offset baked into the cues currently held by the player for each track. */
   private loadedOffsets = new Map<number, number>();
   /** Original start/end times per cue, so repeated nudges never add up. */
@@ -110,6 +119,7 @@ export class Playback {
     this.video = video;
     this.options = options;
     this.events = events;
+    this.quality = options.quality;
     this.audioTrack = options.audioTrack;
     this.subtitleChoice = options.subtitleTrack;
   }
@@ -124,6 +134,7 @@ export class Playback {
     video.addEventListener("waiting", this.onWaiting);
     video.addEventListener("canplay", this.onCanPlay);
     video.textTracks.addEventListener("change", this.onTextTracksChange);
+    video.textTracks.addEventListener("addtrack", this.onAddTextTrack);
     window.addEventListener("pagehide", this.onPageHide);
     window.addEventListener("pageshow", this.onPageShow);
     this.saveTimer = window.setInterval(() => {
@@ -138,6 +149,13 @@ export class Playback {
             this.loadedOffsets.set(track.track_id, track.offset_ms);
           }
         }
+        this.subtitleChoice = resolveInitialSubtitleTrack(
+          this.subtitles,
+          this.options.movieId,
+          this.options.showKey,
+          this.options.subtitleTrack,
+          this.options.accountSubtitleLanguage,
+        );
         const active = this.activeSubtitle();
         this.subOffsetMs = active?.offset_ms ?? 0;
         if (this.session?.decision === "DirectPlay") this.attachDirectSubtitles();
@@ -155,6 +173,7 @@ export class Playback {
     this.save(true);
     void this.stopSession(true);
     this.destroyHls();
+    this.unbindCueTrack();
     this.clearDirectSubtitles();
     const { video } = this;
     video.removeEventListener("playing", this.onPlaying);
@@ -165,6 +184,7 @@ export class Playback {
     video.removeEventListener("waiting", this.onWaiting);
     video.removeEventListener("canplay", this.onCanPlay);
     video.textTracks.removeEventListener("change", this.onTextTracksChange);
+    video.textTracks.removeEventListener("addtrack", this.onAddTextTrack);
     window.removeEventListener("pagehide", this.onPageHide);
     window.removeEventListener("pageshow", this.onPageShow);
     window.clearInterval(this.saveTimer);
@@ -178,6 +198,14 @@ export class Playback {
 
   /** After a busy server or a failure, try again from where the viewer was. */
   retry(): void {
+    this.recoveries = [];
+    void this.open(this.position());
+  }
+
+  /** Switch streaming quality (Auto / Original / explicit resolution) at the current time. */
+  setQuality(preset: QualityPreset): void {
+    if (preset === this.quality) return;
+    this.quality = preset;
     this.recoveries = [];
     void this.open(this.position());
   }
@@ -205,10 +233,18 @@ export class Playback {
   }
 
   selectSubtitleTrack(trackId: number | null): void {
+    const active = trackId === null ? null : (this.subtitles.find((t) => t.track_id === trackId) ?? null);
+    rememberSubtitleChoice(this.options.movieId, this.options.showKey, active);
+    void api
+      .setPreferences({
+        audio_language: this.options.accountAudioLanguage,
+        subtitle_language: active?.language ?? null,
+      })
+      .catch(() => undefined);
+
     if (trackId === this.subtitleChoice) return;
     this.flushSubtitleSave(false);
     this.subtitleChoice = trackId;
-    const active = this.activeSubtitle();
     this.subOffsetMs = active?.offset_ms ?? 0;
     this.applySubtitleChoice();
     this.applyCueShift();
@@ -253,6 +289,7 @@ export class Playback {
       measured_bps: bps,
       start_secs: position,
       audio_track: this.audioTrack,
+      quality_tier: this.quality === "auto" ? null : this.quality,
       client_capabilities: detectCapabilities(this.video, this.h264Only),
     };
     let session: SessionResponse;
@@ -291,6 +328,7 @@ export class Playback {
 
   private attach(session: SessionResponse, position: number, reload: boolean): void {
     this.destroyHls();
+    this.unbindCueTrack();
     this.clearDirectSubtitles();
     this.subtitlesApplied = false;
     this.streamBps = 0;
@@ -328,7 +366,10 @@ export class Playback {
         this.applySubtitleChoice();
         this.applyCueShift();
       });
-      hls.on(Events.SUBTITLE_FRAG_PROCESSED, () => this.applyCueShift());
+      hls.on(Events.SUBTITLE_FRAG_PROCESSED, () => {
+        if (!this.boundCueTrack && this.subtitleChoice !== null) this.applySubtitleChoice();
+        this.applyCueShift();
+      });
       hls.on(Events.FRAG_LOADED, (_event, data) => this.onFragLoaded(data));
       hls.on(Events.ERROR, (_event, data) => this.onHlsError(data));
       hls.loadSource(url);
@@ -421,6 +462,7 @@ export class Playback {
   private async stepDown(): Promise<void> {
     const current = this.session;
     const now = Date.now();
+    if (this.quality !== "auto") return;
     if (!current || current.decision === "DirectPlay" || this.adapting) return;
     if (now - this.startedAt < STALL_GRACE_MS || now - this.adaptedAt < ADAPT_COOLDOWN_MS) return;
     this.adapting = true;
@@ -477,20 +519,104 @@ export class Playback {
     }
   }
 
+  private unbindCueTrack(): void {
+    if (this.boundCueTrack) {
+      this.boundCueTrack.removeEventListener("cuechange", this.onCueChange);
+      this.boundCueTrack = null;
+    }
+    this.emitActiveCues([]);
+  }
+
+  private bindCueTrack(track: TextTrack | null): void {
+    if (this.boundCueTrack === track) {
+      this.readActiveCues();
+      return;
+    }
+    if (this.boundCueTrack) {
+      this.boundCueTrack.removeEventListener("cuechange", this.onCueChange);
+    }
+    this.boundCueTrack = track;
+    if (track) {
+      track.addEventListener("cuechange", this.onCueChange);
+      this.readActiveCues();
+    } else {
+      this.emitActiveCues([]);
+    }
+  }
+
+  private readonly onCueChange = () => {
+    this.readActiveCues();
+  };
+
+  private readActiveCues(): void {
+    if (this.usesNativeHls() || !this.boundCueTrack) {
+      this.emitActiveCues([]);
+      return;
+    }
+    const active = this.boundCueTrack.activeCues;
+    if (!active || active.length === 0) {
+      this.emitActiveCues([]);
+      return;
+    }
+    const lines: string[] = [];
+    for (const cue of Array.from(active)) {
+      const text = "text" in cue && typeof (cue as VTTCue).text === "string" ? (cue as VTTCue).text.trim() : "";
+      if (text) lines.push(text);
+    }
+    this.emitActiveCues(lines);
+  }
+
+  private emitActiveCues(cues: string[]): void {
+    const key = cues.join("\u0000");
+    if (key === this.lastCueKey) return;
+    this.lastCueKey = key;
+    this.events.onActiveCues?.(cues);
+  }
+
   private applySubtitleChoice(): void {
     const wanted = this.activeSubtitle();
+    const useCustomOverlay = !this.usesNativeHls();
     if (this.hls) {
       const tracks = this.hls.subtitleTracks;
-      if (tracks.length === 0) return;
+      if (tracks.length === 0) {
+        this.unbindCueTrack();
+        return;
+      }
       const index = wanted
         ? tracks.findIndex((track) => track.name === wanted.label || track.url.includes(`sub_${wanted.track_id}.m3u8`))
         : -1;
       this.hls.subtitleTrack = index;
-      this.hls.subtitleDisplay = index >= 0;
+      // Keep cues loaded in hidden mode so our custom animated SubtitleOverlay renders them.
+      this.hls.subtitleDisplay = !useCustomOverlay && index >= 0;
+      let matchedTextTrack: TextTrack | null = null;
+      for (const textTrack of Array.from(this.video.textTracks)) {
+        if (textTrack.kind !== "subtitles" && textTrack.kind !== "captions") continue;
+        const isWanted = Boolean(wanted && textTrack.label === wanted.label);
+        if (isWanted) {
+          textTrack.mode = useCustomOverlay ? "hidden" : "showing";
+          matchedTextTrack = textTrack;
+        } else {
+          textTrack.mode = "disabled";
+        }
+      }
+      this.bindCueTrack(useCustomOverlay ? matchedTextTrack : null);
     } else {
       const tracks = [...this.video.textTracks];
-      if (tracks.length === 0) return;
-      for (const track of tracks) track.mode = wanted && track.label === wanted.label ? "showing" : "disabled";
+      if (tracks.length === 0) {
+        this.unbindCueTrack();
+        return;
+      }
+      let matchedTextTrack: TextTrack | null = null;
+      for (const track of tracks) {
+        const isWanted = Boolean(wanted && track.label === wanted.label);
+        if (isWanted) {
+          track.mode = useCustomOverlay ? "hidden" : "showing";
+          matchedTextTrack = track;
+        } else {
+          track.mode = "disabled";
+        }
+      }
+      this.bindCueTrack(useCustomOverlay ? matchedTextTrack : null);
     }
     this.subtitlesApplied = true;
     this.applyCueShift();
@@ -503,7 +629,7 @@ export class Playback {
     const loaded = this.loadedOffsets.get(track.track_id) ?? track.offset_ms;
     const deltaSecs = (this.subOffsetMs - loaded) / 1000;
     for (const textTrack of Array.from(this.video.textTracks)) {
-      if (textTrack.mode !== "showing" || !textTrack.cues) continue;
+      if ((textTrack.mode !== "showing" && textTrack.mode !== "hidden") || !textTrack.cues) continue;
       for (const cue of Array.from(textTrack.cues)) {
         let base = this.cueBase.get(cue);
         if (!base) {
@@ -517,6 +643,7 @@ export class Playback {
         base.delta = deltaSecs;
       }
     }
+    this.readActiveCues();
   }
 
   private flushSubtitleSave(keepalive: boolean): void {
@@ -575,21 +702,22 @@ export class Playback {
     });
   }
 
-  /** The viewer picked subtitles in the player's own menu: remember it with the progress. */
+  private readonly onAddTextTrack = () => {
+    if (this.subtitleChoice !== null && !this.boundCueTrack) {
+      this.applySubtitleChoice();
+    }
+  };
+
+  /** The viewer picked subtitles in native fullscreen controls (Safari iOS): remember it. */
   private readonly onTextTracksChange = () => {
-    if (!this.subtitlesApplied) return;
+    if (!this.subtitlesApplied || !this.usesNativeHls()) return;
     const showing = [...this.video.textTracks].find(
       (track) => track.mode === "showing" && (track.kind === "subtitles" || track.kind === "captions"),
     );
     const match = showing && this.subtitles.find((track) => track.label === showing.label);
     const choice = match?.track_id ?? null;
     if (choice !== this.subtitleChoice) {
-      this.flushSubtitleSave(false);
-      this.subtitleChoice = choice;
-      this.subOffsetMs = match?.offset_ms ?? 0;
-      this.applyCueShift();
-      this.save();
-      this.emitSubtitles();
+      this.selectSubtitleTrack(choice);
     }
   };
 

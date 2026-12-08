@@ -1,16 +1,15 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { Captions, Check, Minus, Plus, Volume2 } from "lucide-react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
+import { Captions, Check, ListVideo, Volume2 } from "lucide-react";
 import type { AudioTrackResponse } from "@/api";
 import { cx } from "@/lib/cx";
 import { formatClock } from "@/lib/format";
 import { formatSubtitleOffset, type SubtitleState } from "./playback";
+import type { SubtitleStyle } from "./playerPrefs";
+import { SubtitleSettingsPopover } from "./SubtitleSettingsPopover";
 import styles from "./Player.module.scss";
 
 export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
-export type PlayerMenu = "none" | "speed" | "audio" | "subtitles";
-
-const SUB_STEP_MS = 100;
-const SUB_BIG_STEP_MS = 500;
+export type PlayerMenu = "none" | "speed" | "audio" | "subtitles" | "quality" | "episodes";
 
 interface PlayerBarProps {
   paused: boolean;
@@ -26,8 +25,8 @@ interface PlayerBarProps {
   audioTracks: AudioTrackResponse[];
   audioTrack: number | null;
   subtitles: SubtitleState;
-  hasPrev: boolean;
-  hasNext: boolean;
+  subtitleStyle: SubtitleStyle;
+  hasEpisodes: boolean;
   activeMenu: PlayerMenu;
   onActiveMenuChange: (menu: PlayerMenu) => void;
   onTogglePlay: () => void;
@@ -41,11 +40,10 @@ interface PlayerBarProps {
   onSelectSubtitle: (trackId: number | null) => void;
   onNudgeSubtitle: (deltaMs: number) => void;
   onResetSubtitle: () => void;
+  onSubtitleStyleChange: (next: SubtitleStyle) => void;
   onToggleFill: () => void;
   onTogglePip: () => void;
   onToggleFullscreen: () => void;
-  onPrev?: () => void;
-  onNext?: () => void;
   onInteract: () => void;
 }
 
@@ -63,8 +61,8 @@ export function PlayerBar({
   audioTracks,
   audioTrack,
   subtitles,
-  hasPrev,
-  hasNext,
+  subtitleStyle,
+  hasEpisodes,
   activeMenu,
   onActiveMenuChange,
   onTogglePlay,
@@ -78,11 +76,10 @@ export function PlayerBar({
   onSelectSubtitle,
   onNudgeSubtitle,
   onResetSubtitle,
+  onSubtitleStyleChange,
   onToggleFill,
   onTogglePip,
   onToggleFullscreen,
-  onPrev,
-  onNext,
   onInteract,
 }: PlayerBarProps) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -97,6 +94,8 @@ export function PlayerBar({
   const bufferedPct = duration > 0 ? Math.min(100, Math.max(0, (bufferedEnd / duration) * 100)) : 0;
   const hoverTime = hoverRatio !== null && duration > 0 ? hoverRatio * duration : null;
   const activeSub = subtitles.tracks.find((t) => t.track_id === subtitles.activeTrackId) ?? null;
+  const displayedVol = muted ? 0 : volume;
+  const volPct = Math.round(displayedVol * 100);
 
   const ratioFromEvent = (e: PointerEvent<HTMLDivElement>): number => {
     const el = trackRef.current;
@@ -151,12 +150,14 @@ export function PlayerBar({
     }
   };
 
-  const volFromEvent = (e: PointerEvent<HTMLDivElement>) => {
+  // Vertical volume slider: bottom = 0, top = 1.
+  const volFromVerticalEvent = (e: PointerEvent<HTMLDivElement>) => {
     const el = volRef.current;
-    if (!el) return muted ? 0 : volume;
+    if (!el) return displayedVol;
     const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return 0;
-    return Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    if (rect.height <= 0) return 0;
+    const fromBottom = (rect.bottom - e.clientY) / rect.height;
+    return Math.min(1, Math.max(0, fromBottom));
   };
 
   const startVolDrag = (e: PointerEvent<HTMLDivElement>) => {
@@ -164,13 +165,13 @@ export function PlayerBar({
     onInteract();
     setVolDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
-    onVolume(Math.round(volFromEvent(e) * 20) / 20);
+    onVolume(Math.round(volFromVerticalEvent(e) * 20) / 20);
   };
 
   const moveVolDrag = (e: PointerEvent<HTMLDivElement>) => {
     if (!volDragging) return;
     onInteract();
-    onVolume(Math.round(volFromEvent(e) * 20) / 20);
+    onVolume(Math.round(volFromVerticalEvent(e) * 20) / 20);
   };
 
   const endVolDrag = (e: PointerEvent<HTMLDivElement>) => {
@@ -183,14 +184,20 @@ export function PlayerBar({
     }
   };
 
+  const onVolWheel = (e: WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const delta = e.deltaY < 0 ? 0.05 : -0.05;
+    onVolume(Math.min(1, Math.max(0, Math.round((displayedVol + delta) * 20) / 20)));
+  };
+
   const onVolKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const cur = muted ? 0 : volume;
-    if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+    if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
       e.preventDefault();
-      onVolume(Math.max(0, Math.round((cur - 0.05) * 20) / 20));
-    } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+      onVolume(Math.max(0, Math.round((displayedVol - 0.05) * 20) / 20));
+    } else if (e.key === "ArrowUp" || e.key === "ArrowRight") {
       e.preventDefault();
-      onVolume(Math.min(1, Math.round((cur + 0.05) * 20) / 20));
+      onVolume(Math.min(1, Math.round((displayedVol + 0.05) * 20) / 20));
     } else if (e.key === "Home") {
       e.preventDefault();
       onVolume(0);
@@ -200,15 +207,21 @@ export function PlayerBar({
     }
   };
 
-  const displayedVol = muted ? 0 : volume;
-
   const toggleMenu = (kind: Exclude<PlayerMenu, "none">) => {
     onInteract();
     onActiveMenuChange(activeMenu === kind ? "none" : kind);
   };
 
+  const ccLabel = activeSub
+    ? subtitles.offsetMs !== 0 || subtitles.dirty
+      ? `CC ${formatSubtitleOffset(subtitles.offsetMs)}`
+      : activeSub.language
+        ? `CC · ${activeSub.language.slice(0, 2).toUpperCase()}`
+        : "CC"
+    : "CC";
+
   return (
-    <div className={styles.bar} onClick={(e) => e.stopPropagation()} onPointerMove={onInteract}>
+    <div className={styles.bar} onClick={(e) => e.stopPropagation()}>
       <div
         ref={trackRef}
         className={cx(styles.scrub, scrubbing && styles.scrubbing)}
@@ -216,17 +229,23 @@ export function PlayerBar({
         tabIndex={0}
         aria-label="Seek timeline"
         aria-valuemin={0}
-        aria-valuemax={Math.floor(duration)}
-        aria-valuenow={Math.floor(shownTime)}
+        aria-valuemax={Math.round(duration)}
+        aria-valuenow={Math.round(shownTime)}
+        aria-valuetext={`${formatClock(shownTime)} of ${formatClock(duration)}`}
         onPointerDown={startScrub}
         onPointerMove={moveScrub}
         onPointerUp={endScrub}
         onPointerCancel={endScrub}
-        onPointerLeave={() => setHoverRatio(null)}
+        onPointerLeave={() => {
+          if (!scrubbing) setHoverRatio(null);
+        }}
         onKeyDown={onSeekKeyDown}
       >
         {hoverTime !== null && hoverRatio !== null && (
-          <div className={styles.tooltip} style={{ left: `${Math.min(95, Math.max(5, hoverRatio * 100))}%` }}>
+          <div
+            className={styles.tooltip}
+            style={{ left: `clamp(28px, ${hoverRatio * 100}%, calc(100% - 28px))` }}
+          >
             {formatClock(hoverTime)}
           </div>
         )}
@@ -243,19 +262,17 @@ export function PlayerBar({
             type="button"
             className={styles.iconBtn}
             aria-label={paused ? "Play" : "Pause"}
-            onClick={() => {
-              onInteract();
-              onTogglePlay();
-            }}
+            title={paused ? "Play (Space)" : "Pause (Space)"}
+            onClick={onTogglePlay}
           >
             {paused ? (
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
                 <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14z" />
               </svg>
             ) : (
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-                <rect x="6" y="5" width="4" height="14" rx="1" />
-                <rect x="14" y="5" width="4" height="14" rx="1" />
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="5" width="4.5" height="14" rx="1.2" />
+                <rect x="13.5" y="5" width="4.5" height="14" rx="1.2" />
               </svg>
             )}
           </button>
@@ -292,12 +309,12 @@ export function PlayerBar({
             </svg>
           </button>
 
-          <div className={styles.vol}>
+          <div className={cx(styles.vol, volDragging && styles.volOpen)} onWheel={onVolWheel}>
             <button
               type="button"
               className={styles.iconBtn}
               aria-label={muted || volume === 0 ? "Unmute" : "Mute"}
-              title="Mute (M)"
+              title={`Volume ${volPct}% (M to mute)`}
               onClick={onToggleMute}
             >
               {muted || volume === 0 ? (
@@ -314,25 +331,30 @@ export function PlayerBar({
                 </svg>
               )}
             </button>
-            <div
-              ref={volRef}
-              className={cx(styles.volSlider, volDragging && styles.volDragging)}
-              role="slider"
-              tabIndex={0}
-              aria-label="Volume"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(displayedVol * 100)}
-              aria-valuetext={`${Math.round(displayedVol * 100)}%`}
-              onPointerDown={startVolDrag}
-              onPointerMove={moveVolDrag}
-              onPointerUp={endVolDrag}
-              onPointerCancel={endVolDrag}
-              onKeyDown={onVolKeyDown}
-            >
-              <div className={styles.volTrack}>
-                <div className={styles.volFill} style={{ width: `${displayedVol * 100}%` }} />
-                <div className={styles.volThumb} style={{ left: `${displayedVol * 100}%` }} />
+
+            <div className={styles.volPop}>
+              <span className={styles.volPct}>{volPct}</span>
+              <div
+                ref={volRef}
+                className={cx(styles.volVertical, volDragging && styles.volDragging)}
+                role="slider"
+                tabIndex={0}
+                aria-label="Volume"
+                aria-orientation="vertical"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={volPct}
+                aria-valuetext={`${volPct}%`}
+                onPointerDown={startVolDrag}
+                onPointerMove={moveVolDrag}
+                onPointerUp={endVolDrag}
+                onPointerCancel={endVolDrag}
+                onKeyDown={onVolKeyDown}
+              >
+                <div className={styles.volTrackV}>
+                  <div className={styles.volFillV} style={{ height: `${volPct}%` }} />
+                  <div className={styles.volThumbV} style={{ bottom: `${volPct}%` }} />
+                </div>
               </div>
             </div>
           </div>
@@ -343,33 +365,17 @@ export function PlayerBar({
         </div>
 
         <div className={styles.right}>
-          {hasPrev && (
+          {hasEpisodes && (
             <button
               type="button"
-              className={styles.iconBtn}
-              aria-label="Previous episode"
-              title="Previous episode"
-              onClick={() => onPrev?.()}
+              className={cx(styles.pillBtn, activeMenu === "episodes" && styles.btnActive)}
+              aria-label="Episodes"
+              aria-expanded={activeMenu === "episodes"}
+              title="Episodes (E)"
+              onClick={() => toggleMenu("episodes")}
             >
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-                <rect x="4" y="5" width="2.5" height="14" rx="1" />
-                <path d="M19 5.5v13L9 12l10-6.5z" />
-              </svg>
-            </button>
-          )}
-
-          {hasNext && (
-            <button
-              type="button"
-              className={styles.iconBtn}
-              aria-label="Next episode"
-              title="Next episode (N)"
-              onClick={() => onNext?.()}
-            >
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-                <path d="M5 5.5v13L15 12 5 5.5z" />
-                <rect x="17.5" y="5" width="2.5" height="14" rx="1" />
-              </svg>
+              <ListVideo aria-hidden />
+              <span className={styles.hideSm}>Episodes</span>
             </button>
           )}
 
@@ -409,108 +415,41 @@ export function PlayerBar({
             </div>
           )}
 
-          {subtitles.tracks.length > 0 && (
-            <div className={styles.menuWrap}>
-              <button
-                type="button"
-                className={cx(
-                  styles.pillBtn,
-                  (activeMenu === "subtitles" || subtitles.activeTrackId !== null) && styles.btnActive,
-                )}
-                aria-label="Subtitles"
-                aria-expanded={activeMenu === "subtitles"}
-                title="Subtitles & timing (C)"
-                onClick={() => toggleMenu("subtitles")}
-              >
-                <Captions aria-hidden />
-                <span>
-                  {activeSub
-                    ? subtitles.offsetMs !== 0 || subtitles.dirty
-                      ? `CC ${formatSubtitleOffset(subtitles.offsetMs)}`
-                      : "CC"
-                    : "CC"}
-                </span>
-              </button>
-              {activeMenu === "subtitles" && (
-                <div className={cx(styles.popover, styles.subPopover)} role="menu" aria-label="Subtitles">
-                  <div className={styles.popTitle}>Subtitles</div>
-                  {subtitles.activeTrackId !== null && (
-                    <div className={styles.syncSection}>
-                      <span className={styles.syncLabel}>Timing (shared)</span>
-                      <div className={styles.subSync} role="group" aria-label="Subtitle timing">
-                        <button
-                          type="button"
-                          className={styles.syncButton}
-                          aria-label="Subtitles earlier"
-                          title="Earlier 0.1s (Shift-click: 0.5s)"
-                          onClick={(e) => {
-                            onInteract();
-                            onNudgeSubtitle(-(e.shiftKey ? SUB_BIG_STEP_MS : SUB_STEP_MS));
-                          }}
-                        >
-                          <Minus aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          className={cx(styles.syncOffset, subtitles.dirty && styles.syncDirty)}
-                          title="Click to reset timing to 0.0s"
-                          onClick={() => {
-                            onInteract();
-                            onResetSubtitle();
-                          }}
-                        >
-                          {formatSubtitleOffset(subtitles.offsetMs)}
-                        </button>
-                        <button
-                          type="button"
-                          className={styles.syncButton}
-                          aria-label="Subtitles later"
-                          title="Later 0.1s (Shift-click: 0.5s)"
-                          onClick={(e) => {
-                            onInteract();
-                            onNudgeSubtitle(e.shiftKey ? SUB_BIG_STEP_MS : SUB_STEP_MS);
-                          }}
-                        >
-                          <Plus aria-hidden />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className={styles.popList}>
-                    <button
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={subtitles.activeTrackId === null}
-                      className={cx(styles.popItem, subtitles.activeTrackId === null && styles.popSelected)}
-                      onClick={() => {
-                        onSelectSubtitle(null);
-                        onActiveMenuChange("none");
-                      }}
-                    >
-                      <span>Off</span>
-                      {subtitles.activeTrackId === null && <Check aria-hidden />}
-                    </button>
-                    {subtitles.tracks.map((track) => (
-                      <button
-                        key={track.track_id}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={subtitles.activeTrackId === track.track_id}
-                        className={cx(styles.popItem, subtitles.activeTrackId === track.track_id && styles.popSelected)}
-                        onClick={() => {
-                          onSelectSubtitle(track.track_id);
-                        }}
-                      >
-                        <span>{track.label}</span>
-                        {subtitles.activeTrackId === track.track_id && <Check aria-hidden />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+          <div className={styles.menuWrap}>
+            <button
+              type="button"
+              className={cx(
+                styles.pillBtn,
+                (activeMenu === "subtitles" || subtitles.activeTrackId !== null) && styles.btnActive,
               )}
-            </div>
-          )}
+              aria-label="Subtitles"
+              aria-expanded={activeMenu === "subtitles"}
+              title="Subtitles & appearance (C)"
+              onClick={() => toggleMenu("subtitles")}
+            >
+              <Captions aria-hidden />
+              <span>{ccLabel}</span>
+            </button>
+            {activeMenu === "subtitles" && (
+              <SubtitleSettingsPopover
+                subtitles={subtitles}
+                style={subtitleStyle}
+                onSelectSubtitle={onSelectSubtitle}
+                onNudgeSubtitle={(deltaMs) => {
+                  onInteract();
+                  onNudgeSubtitle(deltaMs);
+                }}
+                onResetSubtitle={() => {
+                  onInteract();
+                  onResetSubtitle();
+                }}
+                onStyleChange={(next) => {
+                  onInteract();
+                  onSubtitleStyleChange(next);
+                }}
+              />
+            )}
+          </div>
 
           <div className={styles.menuWrap}>
             <button

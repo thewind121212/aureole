@@ -1,10 +1,11 @@
-import { ArrowLeft, Check, Play, RotateCw, SkipForward } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Play, RotateCw, SkipForward, SlidersHorizontal } from "lucide-react";
 import { Link } from "react-router";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/lib/cx";
 import { formatClock } from "@/lib/format";
 import type { LibraryItem } from "@/lib/library";
 import type { Phase } from "./playback";
+import { QUALITY_OPTIONS, type QualityPreset } from "./playerPrefs";
 import styles from "./Player.module.scss";
 
 export interface ResolutionBadge {
@@ -27,7 +28,12 @@ interface PlayerOverlaysProps {
   buffering: boolean;
   savedAtSecs: number;
   resolution: ResolutionBadge | null;
+  sourceHeight: number;
   streamBadge: string | null;
+  quality: QualityPreset;
+  qualityOpen: boolean;
+  onToggleQuality: () => void;
+  onSelectQuality: (preset: QualityPreset) => void;
   seekFlash: SeekFlash | null;
   resumedAtSecs: number;
   subNotice: string | null;
@@ -51,7 +57,12 @@ export function PlayerOverlays({
   buffering,
   savedAtSecs,
   resolution,
+  sourceHeight,
   streamBadge,
+  quality,
+  qualityOpen,
+  onToggleQuality,
+  onSelectQuality,
   seekFlash,
   resumedAtSecs,
   subNotice,
@@ -67,6 +78,17 @@ export function PlayerOverlays({
 }: PlayerOverlaysProps) {
   const isError = phase.kind === "busy" || phase.kind === "failed";
   const isStarting = phase.kind === "starting";
+
+  const availableOptions = QUALITY_OPTIONS.filter(
+    (opt) => opt.minSourceHeight === 0 || sourceHeight === 0 || sourceHeight >= opt.minSourceHeight,
+  );
+  const selectedOpt = QUALITY_OPTIONS.find((opt) => opt.value === quality);
+  const triggerLabel =
+    quality === "auto"
+      ? resolution
+        ? `Auto · ${resolution.label}`
+        : "Auto"
+      : (selectedOpt?.shortLabel ?? "Auto");
 
   return (
     <>
@@ -88,12 +110,57 @@ export function PlayerOverlays({
               Saved {formatClock(savedAtSecs)}
             </span>
           )}
-          {resolution && (
-            <span className={cx(styles.badge, resolution.is4K && styles.badge4k)} title={streamBadge ?? undefined}>
-              {resolution.label}
-            </span>
-          )}
-          {streamBadge && !resolution && <span className={styles.badge}>{streamBadge}</span>}
+
+          <div className={styles.qualityWrap}>
+            <button
+              type="button"
+              className={cx(
+                styles.qualityBtn,
+                resolution?.is4K && styles.quality4k,
+                qualityOpen && styles.qualityBtnOpen,
+              )}
+              aria-label="Streaming quality"
+              aria-haspopup="menu"
+              aria-expanded={qualityOpen}
+              onClick={onToggleQuality}
+            >
+              <SlidersHorizontal className={styles.qualityIcon} aria-hidden />
+              <span>{triggerLabel}</span>
+              <ChevronDown className={cx(styles.qualityChev, qualityOpen && styles.qualityChevOpen)} aria-hidden />
+            </button>
+
+            {qualityOpen && (
+              <div className={styles.qualityPopover} role="menu" aria-label="Streaming quality">
+                <div className={styles.qualityHead}>
+                  <span>Streaming quality</span>
+                  {streamBadge && <span className={styles.qualityStreamTag}>{streamBadge}</span>}
+                </div>
+                <div className={styles.qualityList}>
+                  {availableOptions.map((opt) => {
+                    const active = opt.value === quality;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        className={cx(styles.qualityItem, active && styles.qualityItemActive)}
+                        onClick={() => onSelectQuality(opt.value)}
+                      >
+                        <span className={styles.qualityCopy}>
+                          <span className={styles.qualityLabel}>{opt.label}</span>
+                          <span className={styles.qualityDetail}>
+                            {opt.value === "auto" && resolution ? `Currently ${resolution.label}` : opt.detail}
+                          </span>
+                        </span>
+                        {active && <Check className={styles.qualityCheck} aria-hidden />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
