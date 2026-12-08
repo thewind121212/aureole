@@ -1,10 +1,6 @@
 .rail {
   min-width: 0;
-  animation: fade-up duration("slow") $ease-out both;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
+  @include enter(fade-up, "slow");
 }
 
 .counter {
@@ -24,6 +20,7 @@
 .track {
   padding: space(2) 2px space(4);
   margin: calc(-1 * #{space(2)}) -2px calc(-1 * #{space(4)});
+  @include stagger-children(40ms, 10, 50ms, scale-in, "slow");
 }
 
 .poster {

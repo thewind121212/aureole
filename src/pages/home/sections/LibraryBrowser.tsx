@@ -63,7 +63,7 @@ export function LibraryBrowser({ items, progressById }: LibraryBrowserProps) {
       }
     >
       {visible.map((item) => (
-        <MediaCard key={item.id} data={itemCard(item, progressById.get(item.id))} />
+        <MediaCard key={`${kind}:${quality}:${item.id}`} data={itemCard(item, progressById.get(item.id))} />
       ))}
     </MediaRail>
   );

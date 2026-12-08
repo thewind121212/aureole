@@ -50,6 +50,7 @@
 
 .hasBackdrop .backdrop img {
   opacity: 0.75;
+  @include enter(backdrop-settle, "enter");
 }
 
 .headerInner {
@@ -67,6 +68,7 @@
   width: min(180px, 46vw);
   border-radius: radius("lg");
   box-shadow: shadow("raised");
+  @include enter(scale-in, "enter", 40ms);
 
   @include respond("md") {
     width: 100%;
@@ -78,6 +80,7 @@
   gap: space(4);
   justify-items: start;
   text-shadow: 0 2px 20px rgba(0, 0, 0, 0.6);
+  @include stagger-children(50ms, 8, 70ms, fade-up, "enter");
 }
 
 .eyebrow {
@@ -182,6 +185,7 @@
   align-items: center;
   justify-content: space-between;
   gap: space(4);
+  @include enter(fade-up, "slow", 80ms);
 }
 
 .episodesTitle {
@@ -191,6 +195,7 @@
 .list {
   display: grid;
   gap: space(1);
+  @include stagger-children(40ms, 14, 60ms, fade-up, "slow");
 }
 
 .credit {

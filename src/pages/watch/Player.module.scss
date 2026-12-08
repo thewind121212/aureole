@@ -6,6 +6,7 @@
   z-index: z("overlay");
   background: #000;
   color: #fff;
+  @include enter(fade-in, "slow");
 }
 
 .video {
@@ -27,7 +28,7 @@
   gap: space(4);
   padding: space(4) space(4) space(12);
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.75), transparent);
-  @include transition(opacity);
+  @include transition(opacity, transform);
 
   @include respond("md") {
     padding: space(6) space(8) space(16);
@@ -38,9 +39,15 @@
 .idle {
   cursor: none;
 
-  .top,
+  .top {
+    opacity: 0;
+    transform: translateY(-10px);
+    pointer-events: none;
+  }
+
   .next {
     opacity: 0;
+    transform: translateY(8px);
     pointer-events: none;
   }
 }
@@ -168,7 +175,7 @@
   position: absolute;
   left: 50%;
   bottom: space(20);
-  transform: translateX(-50%);
+  translate: -50% 0;
   padding: space(2) space(4);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: radius("pill");
@@ -178,6 +185,7 @@
   white-space: nowrap;
   pointer-events: none;
   box-shadow: shadow("raised");
+  @include enter(scale-in, "base", 0ms, $ease-spring);
 }
 
 .spinner {
@@ -195,7 +203,7 @@
   border: 3px solid rgba(255, 255, 255, 0.15);
   border-top-color: color("accent");
   box-shadow: 0 0 40px rgba(149, 101, 248, 0.35);
-  animation: spin 900ms linear infinite;
+  animation: var(--kf-spin) 900ms linear infinite;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
@@ -209,6 +217,7 @@
   place-items: center;
   padding: space(4);
   background: rgba(0, 0, 0, 0.6);
+  @include enter(fade-in, "base");
 }
 
 .card {
@@ -218,6 +227,7 @@
   width: min(440px, 100%);
   padding: space(6);
   color: color("text");
+  @include enter(scale-in, "slow", 40ms, $ease-spring);
 }
 
 .cardTitle {
@@ -247,8 +257,8 @@
   padding: space(4);
   color: color("text");
   box-shadow: shadow("raised");
-  animation: fade-up duration("slow") $ease-out both;
-  @include transition(opacity);
+  @include enter(fade-up, "slow");
+  @include transition(opacity, transform);
 
   @include respond("md") {
     right: space(8);

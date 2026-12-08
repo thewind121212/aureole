@@ -38,7 +38,8 @@
   min-width: 200px;
   padding: space(2);
   box-shadow: shadow("raised");
-  animation: fade-up duration("fast") $ease-out both;
+  transform-origin: top right;
+  @include enter(pop-in, "fast", 0ms, $ease-spring);
 }
 
 .who {

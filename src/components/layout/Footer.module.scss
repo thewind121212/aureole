@@ -5,6 +5,7 @@
   padding-top: space(16);
   background: color("bg-deep");
   border-top: 1px solid color("border");
+  @include enter(fade-up, "slow", 120ms);
 }
 
 .tagline {

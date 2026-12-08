@@ -16,6 +16,15 @@
 
 .artWrap {
   position: relative;
+  overflow: hidden;
+
+  img {
+    @include transition(transform);
+  }
+}
+
+.card:hover .artWrap img {
+  transform: scale(1.04);
 }
 
 .play {
@@ -32,7 +41,7 @@
   background: color("scrim");
   border: 1px solid rgba(255, 255, 255, 0.25);
   backdrop-filter: blur(6px);
-  @include transition(background-color, border-color);
+  @include transition(background-color, border-color, transform);
 
   svg {
     width: 16px;
@@ -44,6 +53,7 @@
 .card:hover .play {
   background: color("accent");
   border-color: color("accent");
+  transform: scale(1.1);
 }
 
 .progress {

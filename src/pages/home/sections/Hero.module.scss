@@ -49,6 +49,7 @@
 .hasBackdrop {
   .backdropImage {
     opacity: 0.5;
+    @include enter(backdrop-settle, "enter", 0ms, $ease-out);
   }
 
   .halo,
@@ -95,7 +96,7 @@
       linear-gradient(#000 0 0) content-box,
       linear-gradient(#000 0 0);
     mask-composite: exclude;
-    animation: spin 30s linear infinite;
+    animation: var(--kf-spin) 30s linear infinite;
 
     @media (prefers-reduced-motion: reduce) {
       animation: none;
@@ -115,11 +116,7 @@
   justify-items: center;
   gap: space(4);
   text-align: center;
-  animation: fade-up duration("slow") $ease-out both;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
+  @include stagger-children(55ms, 8, 30ms, fade-up, "enter");
 }
 
 .eyebrow {
@@ -154,6 +151,8 @@
   border-radius: radius("pill");
   background: gradient("accent");
   box-shadow: 0 0 18px color("accent");
+  transform-origin: center;
+  @include enter(line-reveal, "enter", 180ms);
 }
 
 .meta {

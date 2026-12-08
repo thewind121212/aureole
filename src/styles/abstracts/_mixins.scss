@@ -103,7 +103,7 @@
   border-radius: radius($radius);
 }
 
-// The accent border and glow a hovered card gets in the design.
+// The accent border, subtle lift and glow a hovered card gets in the design.
 @mixin glow-on-hover {
   @include transition(border-color, box-shadow, transform);
 
@@ -111,6 +111,45 @@
   &:focus-within {
     border-color: color("accent");
     box-shadow: shadow("glow");
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-4px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:hover {
+      transform: none;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- motion
+
+@mixin enter($name: fade-up, $duration: "slow", $delay: 0ms, $ease: $ease-out) {
+  animation: var(--kf-#{$name}) duration($duration) $ease $delay both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+// Cascades direct children in on render, capping the delay so long lists stay snappy.
+@mixin stagger-children($step: 45ms, $max: 12, $base: 0ms, $name: fade-up, $duration: "slow") {
+  > * {
+    @include enter($name, $duration, $base);
+  }
+
+  @for $i from 1 through $max {
+    > *:nth-child(#{$i}) {
+      animation-delay: $base + ($i - 1) * $step;
+    }
+  }
+
+  > *:nth-child(n + #{$max + 1}) {
+    animation-delay: $base + $max * $step;
   }
 }
 
@@ -167,7 +206,7 @@
     )
     color("surface-raised");
   background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
+  animation: var(--kf-shimmer) 1.4s linear infinite;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;

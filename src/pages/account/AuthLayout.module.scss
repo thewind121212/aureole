@@ -10,6 +10,7 @@
     radial-gradient(55% 60% at 50% 30%, rgba(149, 101, 248, 0.22), transparent 70%),
     radial-gradient(35% 40% at 85% 85%, rgba(85, 230, 255, 0.1), transparent 70%),
     color("bg");
+  @include enter(fade-in, "slow");
 }
 
 .halo {
@@ -32,6 +33,7 @@
   width: min(420px, 100%);
   padding: space(8) space(6);
   box-shadow: shadow("raised");
+  @include enter(scale-in, "enter", 40ms, $ease-spring);
 
   @include respond("sm") {
     padding: space(10) space(8);

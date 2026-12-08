@@ -79,6 +79,8 @@
     border-radius: radius("pill");
     background: gradient("accent");
     box-shadow: 0 0 14px color("accent");
+    transform-origin: center;
+    @include enter(line-reveal, "base");
 
     @include respond("md") {
       bottom: space(3);

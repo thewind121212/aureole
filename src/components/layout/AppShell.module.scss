@@ -2,6 +2,10 @@
   flex: 1;
 }
 
+.pageStage {
+  @include enter(page-enter, "slow");
+}
+
 .skip {
   @include visually-hidden;
 

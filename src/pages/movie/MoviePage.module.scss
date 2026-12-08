@@ -48,6 +48,7 @@
 
 .hasBackdrop .backdrop img {
   opacity: 0.75;
+  @include enter(backdrop-settle, "enter");
 }
 
 .headerInner {
@@ -65,6 +66,7 @@
   width: min(180px, 46vw);
   border-radius: radius("lg");
   box-shadow: shadow("raised");
+  @include enter(scale-in, "enter", 40ms);
 
   @include respond("md") {
     width: 100%;
@@ -76,6 +78,7 @@
   gap: space(4);
   justify-items: start;
   text-shadow: 0 2px 20px rgba(0, 0, 0, 0.6);
+  @include stagger-children(50ms, 8, 70ms, fade-up, "enter");
 }
 
 .eyebrow {
@@ -193,6 +196,7 @@
   display: grid;
   gap: space(4);
   grid-template-columns: 1fr;
+  @include stagger-children(65ms, 4, 90ms, scale-in, "slow");
 
   @include respond("md") {
     grid-template-columns: repeat(2, 1fr);
@@ -298,6 +302,12 @@
   background: color("surface-raised");
   color: color("text");
   font-size: font-size("xs");
+  @include transition(border-color, background-color);
+
+  &:hover {
+    border-color: color("accent");
+    background: color("surface-hover");
+  }
 }
 
 .infoMuted {

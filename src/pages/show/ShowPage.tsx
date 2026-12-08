@@ -141,7 +141,7 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
             />
           )}
         </div>
-        <ol className={styles.list}>
+        <ol key={season} className={styles.list}>
           {episodes.map((episode) => (
             <li key={episode.id}>
               <EpisodeRow episode={episode} progress={progressById.get(episode.id)} />

@@ -5,6 +5,7 @@
   justify-content: space-between;
   gap: space(4);
   margin-bottom: space(5);
+  @include enter(fade-up, "slow");
 }
 
 // Wide enough to keep the title on one line; the controls wrap below it

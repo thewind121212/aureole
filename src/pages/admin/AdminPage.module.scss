@@ -7,6 +7,7 @@
 .layout {
   display: grid;
   gap: space(6);
+  @include stagger-children(70ms, 5, 40ms, fade-up, "slow");
 }
 
 .panel {
@@ -58,6 +59,7 @@
   display: grid;
   gap: space(3);
   padding: space(5) space(6);
+  @include enter(scale-in, "slow", 0ms, $ease-spring);
 }
 
 .secretHead {
@@ -136,6 +138,7 @@
   background: color-mix(in srgb, #{color("success")} 10%, #{color("surface")});
   color: color("text");
   font-size: font-size("sm");
+  @include enter(slide-down, "base");
 }
 
 // ----------------------------------------------------------------- user list
@@ -143,6 +146,7 @@
 .userList {
   display: grid;
   gap: space(3);
+  @include stagger-children(40ms, 12, 80ms, fade-up, "slow");
 }
 
 .userRow {
@@ -152,6 +156,11 @@
   border: 1px solid color("border");
   border-radius: radius("lg");
   background: color("surface-raised");
+  @include transition(border-color, background-color);
+
+  &:hover {
+    border-color: color("border-strong");
+  }
 
   @include respond("md") {
     grid-template-columns: 1fr auto;
@@ -199,6 +208,7 @@
   border: 1px solid color-mix(in srgb, #{color("warning")} 40%, transparent);
   border-radius: radius("md");
   background: color("bg-deep");
+  @include enter(slide-down, "base");
 }
 
 .confirmText {
@@ -248,6 +258,7 @@
 .sessionList {
   display: grid;
   gap: space(2);
+  @include stagger-children(40ms, 8, 60ms, fade-up, "slow");
 }
 
 .sessionRow {

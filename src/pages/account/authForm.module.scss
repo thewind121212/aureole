@@ -1,6 +1,7 @@
 .form {
   display: grid;
   gap: space(5);
+  @include stagger-children(55ms, 6, 80ms, fade-up, "slow");
 }
 
 .error {
@@ -10,6 +11,7 @@
   background: rgba(255, 107, 122, 0.08);
   color: color("danger");
   font-size: font-size("sm");
+  @include enter(slide-down, "base");
 }
 
 .linkButton {

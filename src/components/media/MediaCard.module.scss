@@ -10,6 +10,15 @@
 .artLink {
   position: relative;
   display: block;
+  overflow: hidden;
+
+  img {
+    @include transition(transform);
+  }
+}
+
+.card:hover .artLink img {
+  transform: scale(1.05);
 }
 
 .badges {
@@ -39,11 +48,17 @@
     background: color("accent");
     fill: currentColor;
     box-shadow: 0 0 30px color("accent");
+    transform: scale(0.84);
+    @include transition(transform);
   }
 }
 
 .card:hover .play {
   opacity: 1;
+
+  svg {
+    transform: scale(1);
+  }
 }
 
 .progress {

@@ -4,6 +4,7 @@
   align-items: center;
   gap: space(4);
   padding: space(5, 6);
+  @include enter(fade-up, "base");
 }
 
 .icon {
