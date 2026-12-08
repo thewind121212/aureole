@@ -1,6 +1,8 @@
 import { useId, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { Link } from "react-router";
 import type { PersonSummary } from "@/api";
+import { paths } from "@/app/paths";
 import { IconButton } from "@/components/ui/IconButton";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { useScrollRail } from "@/hooks/useScrollRail";
@@ -23,7 +25,7 @@ function initials(name: string): string {
   return `${parts[0]![0] ?? ""}${parts.at(-1)![0] ?? ""}`.toUpperCase();
 }
 
-/** Jellyfin-style Cast & Crew horizontal rail with circular avatars linking to IMDb. */
+/** Jellyfin-style Cast & Crew horizontal rail linking to each person's detail page. */
 export function CastRail({ people }: CastRailProps) {
   const titleId = useId();
   const trackRef = useRef<HTMLUListElement>(null);
@@ -35,7 +37,7 @@ export function CastRail({ people }: CastRailProps) {
     <section className={styles.section} aria-labelledby={titleId}>
       <SectionHeader
         title="Cast & Crew"
-        subtitle="Click a person to view on IMDb"
+        subtitle="Select a person for biography, credits and IMDb"
         titleId={titleId}
         actions={
           <>
@@ -61,14 +63,8 @@ function PersonCard({ person }: { person: PersonSummary }) {
   const photo = person.profile_url && !failed ? person.profile_url : null;
   const sub = person.character || (person.role && person.role !== "actor" ? person.role : null);
 
-  return (
-    <a
-      href={imdbPersonUrl(person.name)}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={styles.card}
-      aria-label={`${person.name}${sub ? `, ${sub}` : ""} — open on IMDb`}
-    >
+  const inner = (
+    <>
       <div className={cx(styles.avatar, photo && loaded && styles.hasPhoto)} style={artStyle(person.name)}>
         <span aria-hidden className={styles.initials}>
           {initials(person.name)}
@@ -83,10 +79,6 @@ function PersonCard({ person }: { person: PersonSummary }) {
             onError={() => setFailed(true)}
           />
         )}
-        <span aria-hidden className={styles.imdbPill}>
-          IMDb
-          <ExternalLink />
-        </span>
       </div>
       <span className={styles.name} title={person.name}>
         {person.name}
@@ -96,6 +88,30 @@ function PersonCard({ person }: { person: PersonSummary }) {
           {sub}
         </span>
       )}
+    </>
+  );
+
+  if (person.id) {
+    return (
+      <Link
+        to={paths.person(person.id)}
+        className={styles.card}
+        aria-label={`${person.name}${sub ? `, ${sub}` : ""}`}
+      >
+        {inner}
+      </Link>
+    );
+  }
+
+  return (
+    <a
+      href={imdbPersonUrl(person.name)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={styles.card}
+      aria-label={`${person.name}${sub ? `, ${sub}` : ""} — open on IMDb`}
+    >
+      {inner}
     </a>
   );
 }

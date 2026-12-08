@@ -5,6 +5,7 @@ import type {
   MediaId,
   MediaProbe,
   MovieSummary,
+  PersonDetailResponse,
   ProgressReport,
   ProgressResponse,
   RescanResponse,
@@ -41,6 +42,8 @@ export interface AureoleApi {
   listTitles(signal?: AbortSignal): Promise<TitleSummary[]>;
   /** GET /api/titles/{id}/trailer */
   getTrailer(titleId: number, signal?: AbortSignal): Promise<TrailerResponse>;
+  /** GET /api/people/{id} */
+  getPerson(personId: string, signal?: AbortSignal): Promise<PersonDetailResponse>;
   /** GET /api/movies/{id}/probe */
   probeMovie(movieId: MediaId, signal?: AbortSignal): Promise<MediaProbe>;
   /** GET /api/movies/{id}/subtitles */

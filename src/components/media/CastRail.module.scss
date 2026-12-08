@@ -96,37 +96,6 @@
   @include transition(opacity);
 }
 
-.imdbPill {
-  position: absolute;
-  inset: auto 50% space(2) auto;
-  translate: 50% 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 7px;
-  border-radius: radius("pill");
-  background: rgba(12, 13, 18, 0.9);
-  border: 1px solid color("warning");
-  color: color("warning");
-  font-size: 0.625rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  opacity: 0;
-  transform: translateY(4px);
-  @include transition(opacity, transform);
-
-  svg {
-    width: 9px;
-    height: 9px;
-  }
-
-  .card:hover &,
-  .card:focus-visible & {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 .name {
   @include line-clamp(2);
   font-size: font-size("sm");

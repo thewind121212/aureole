@@ -1,0 +1,301 @@
+.message {
+  padding-block: space(16);
+}
+
+.errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: calc(-1 * var(--nav-height));
+  padding-block: calc(var(--nav-height) + #{space(10)}) space(12);
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(55% 70% at 75% 20%, hsl(var(--h) 75% 42% / 0.3), transparent 70%),
+    radial-gradient(40% 50% at 15% 85%, hsl(var(--h2) 75% 42% / 0.22), transparent 70%);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+
+.headerInner {
+  display: grid;
+  gap: space(8);
+  align-items: start;
+
+  @include respond("md") {
+    grid-template-columns: 280px 1fr;
+    gap: space(10);
+  }
+
+  @include respond("xl") {
+    grid-template-columns: 320px 1fr;
+    gap: space(12);
+  }
+}
+
+.portraitCol {
+  display: grid;
+  gap: space(4);
+  justify-items: start;
+}
+
+.backBtn {
+  @include reset-button;
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  padding: space(2) space(3);
+  border-radius: radius("pill");
+  border: 1px solid color("border-strong");
+  background: color("surface");
+  color: color("text-muted");
+  font-size: font-size("xs");
+  font-weight: 600;
+  @include transition(color, border-color, background-color);
+
+  &:hover {
+    color: color("text");
+    border-color: color("accent");
+    background: color("surface-hover");
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.portrait {
+  position: relative;
+  width: min(240px, 62vw);
+  aspect-ratio: 2 / 3;
+  border-radius: radius("xl");
+  overflow: hidden;
+  border: 1px solid color("border-strong");
+  background:
+    radial-gradient(80% 70% at 35% 25%, hsl(var(--h) 70% 42% / 0.55), transparent 70%),
+    linear-gradient(155deg, hsl(var(--h) 45% 20%), hsl(var(--h2) 55% 10%));
+  box-shadow: shadow("raised");
+  @include enter(scale-in, "enter", 40ms);
+
+  @include respond("md") {
+    width: 100%;
+  }
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    opacity: 0;
+    @include transition(opacity);
+  }
+}
+
+.hasPhoto {
+  img {
+    opacity: 1;
+  }
+
+  .initials {
+    opacity: 0;
+  }
+}
+
+.initials {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: font("display");
+  font-size: clamp(3rem, 6vw, 4.5rem);
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.copy {
+  display: grid;
+  gap: space(4);
+  justify-items: start;
+  @include stagger-children(50ms, 8, 60ms, fade-up, "enter");
+}
+
+.eyebrow {
+  @include eyebrow;
+}
+
+.title {
+  @include heading("display", 700);
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2) space(5);
+  color: color("text-muted");
+  font-size: font-size("sm");
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: space(2);
+  }
+
+  svg {
+    width: 15px;
+    height: 15px;
+    color: color("glow");
+    flex: none;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(3);
+  margin-top: space(1);
+}
+
+.bioSection {
+  display: grid;
+  gap: space(3);
+  justify-items: start;
+  margin-top: space(2);
+  max-width: 78ch;
+}
+
+.bioHeading {
+  @include heading("lg", 700);
+}
+
+.bioText {
+  display: grid;
+  gap: space(3);
+  color: color("text");
+  opacity: 0.9;
+  font-size: font-size("md");
+  line-height: 1.68;
+}
+
+.muted {
+  @include muted("sm");
+}
+
+// ------------------------------------------------------------------ body
+
+.body {
+  display: grid;
+  gap: space(12);
+  padding-bottom: space(16);
+}
+
+.knownFor {
+  display: grid;
+  gap: space(5);
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  @include heading("xl", 700);
+
+  svg {
+    width: 20px;
+    height: 20px;
+    color: color("glow");
+  }
+}
+
+.creditGrid {
+  display: grid;
+  gap: space(3);
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  @include stagger-children(35ms, 12, 40ms, scale-in, "slow");
+}
+
+.creditCard {
+  @include surface("surface", "lg");
+  display: grid;
+  gap: space(1);
+  padding: space(4);
+  @include transition(border-color, background-color, transform);
+
+  &:hover {
+    border-color: color("accent");
+    background: color("surface-raised");
+    transform: translateY(-2px);
+  }
+}
+
+.creditTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+}
+
+.creditName {
+  font-weight: 600;
+  font-size: font-size("sm");
+  color: color("text");
+}
+
+.creditRole {
+  @include muted("xs");
+}
+
+.credit {
+  @include muted("2xs");
+}
+
+// -------------------------------------------------------------- skeleton
+
+.skeleton {
+  display: grid;
+  gap: space(8);
+  padding-block: space(16);
+
+  @include respond("md") {
+    grid-template-columns: 280px 1fr;
+  }
+}
+
+.skeletonPortrait {
+  aspect-ratio: 2 / 3;
+  width: min(240px, 62vw);
+
+  @include respond("md") {
+    width: 100%;
+  }
+}
+
+.skeletonCopy {
+  display: grid;
+  align-content: start;
+  gap: space(4);
+}
+
+.skeletonTitle {
+  height: 52px;
+  width: min(380px, 80%);
+}
+
+.skeletonLine {
+  height: 16px;
+  width: min(620px, 92%);
+}

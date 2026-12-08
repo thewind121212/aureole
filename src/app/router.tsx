@@ -7,6 +7,7 @@ import { AdminPage } from "@/pages/admin/AdminPage";
 import { BrowsePage } from "@/pages/browse/BrowsePage";
 import { HomePage } from "@/pages/home/HomePage";
 import { MoviePage } from "@/pages/movie/MoviePage";
+import { PersonPage } from "@/pages/person/PersonPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { ShowPage } from "@/pages/show/ShowPage";
 import { RequireAccount } from "./RequireAccount";
@@ -32,6 +33,7 @@ export const router = createBrowserRouter([
           { path: "movies/:movieId", element: <MoviePage /> },
           { path: "shows", element: <BrowsePage kind="shows" /> },
           { path: "shows/:show", element: <ShowPage /> },
+          { path: "people/:personId", element: <PersonPage /> },
           { path: "admin", element: <AdminPage /> },
           { path: "*", element: <PlaceholderPage title="Page not found" /> },
         ],

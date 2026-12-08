@@ -6,6 +6,7 @@ export const paths = {
   shows: "/shows",
   /** `key` is ShowGroup.key: the HolyArrs id, or the name from file names. */
   show: (key: string) => `/shows/${encodeURIComponent(key)}`,
+  person: (personId: string) => `/people/${encodeURIComponent(personId)}`,
   signIn: (next?: string) => (next && next !== "/" ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"),
   choosePassword: "/choose-password",
   watch: (movieId: string, options: { startOver?: boolean } = {}) =>

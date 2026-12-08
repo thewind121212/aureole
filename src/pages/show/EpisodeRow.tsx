@@ -39,6 +39,7 @@ export function EpisodeRow({ episode, progress }: { episode: LibraryItem; progre
             <span key={part}>{part}</span>
           ))}
         </p>
+        {episode.overview && <p className={styles.overview}>{episode.overview}</p>}
       </div>
       <div className={styles.badges}>
         {progress?.finished && (

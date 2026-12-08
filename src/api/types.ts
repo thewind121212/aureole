@@ -17,6 +17,7 @@ export interface MovieSummary {
   season?: number;
   episode?: number;
   episode_title?: string;
+  episode_overview?: string;
   /** YYYY-MM-DD */
   air_date?: string;
   runtime_mins?: number;
@@ -59,6 +60,24 @@ export interface TitleSummary {
 export interface TrailerResponse {
   hls_url: string | null;
   youtube_key: string | null;
+}
+
+export interface PersonCreditResponse {
+  name: string;
+  year: number | null;
+  roles: string[];
+  characters: string[];
+}
+
+export interface PersonDetailResponse {
+  id: string;
+  name: string;
+  department: string | null;
+  biography: string | null;
+  birthday: string | null;
+  birthplace: string | null;
+  profile_url: string | null;
+  known_for: PersonCreditResponse[];
 }
 
 export interface UserResponse {

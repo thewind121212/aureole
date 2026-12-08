@@ -25,6 +25,8 @@ export interface LibraryItem {
   title: TitleSummary | null;
   /** The episode's own picture. */
   still: string | null;
+  /** Brief synopsis for the episode (or movie). */
+  overview: string | null;
   /** YYYY-MM-DD */
   airDate: string | null;
   runtimeMins: number | null;
@@ -118,6 +120,7 @@ export function toLibraryItem(source: MovieSummary, titles: ReadonlyMap<number, 
       episodeCode: episodeCode(season, episode),
       year: title?.year ?? parsed.year,
       still: source.still_url ?? null,
+      overview: source.episode_overview ?? null,
     };
   }
   return {
@@ -130,6 +133,7 @@ export function toLibraryItem(source: MovieSummary, titles: ReadonlyMap<number, 
     episodeCode: null,
     year: title?.year ?? parsed.year,
     still: null,
+    overview: title?.overview ?? null,
   };
 }
 

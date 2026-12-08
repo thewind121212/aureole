@@ -119,6 +119,14 @@
   }
 }
 
+.overview {
+  @include line-clamp(2);
+  margin-top: space(1);
+  font-size: font-size("xs");
+  line-height: 1.45;
+  color: color("text-muted");
+}
+
 .badges {
   grid-area: badges;
   align-self: start;
