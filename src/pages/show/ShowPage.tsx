@@ -224,12 +224,6 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
           <CastRail people={title.cast} />
         </div>
       )}
-
-      {title && (
-        <div className={cx("container", styles.creditWrap)}>
-          <p className={styles.credit}>Show details and pictures from HolyArrs.</p>
-        </div>
-      )}
     </article>
   );
 }

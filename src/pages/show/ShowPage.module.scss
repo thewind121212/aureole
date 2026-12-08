@@ -287,15 +287,7 @@
 }
 
 .castWrap {
-  padding-bottom: space(10);
-}
-
-.creditWrap {
-  padding-bottom: space(12);
-}
-
-.credit {
-  @include muted("2xs");
+  padding-bottom: space(16);
 }
 
 // ------------------------------------------------------------- skeleton

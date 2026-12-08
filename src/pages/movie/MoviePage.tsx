@@ -423,8 +423,6 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
             </div>
           </div>
         )}
-
-        {title && <p className={styles.credit}>Movie details and pictures from HolyArrs.</p>}
       </section>
 
       {title && title.cast.length > 0 && (

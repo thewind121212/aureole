@@ -244,8 +244,6 @@ export function PersonPage() {
             </ul>
           </section>
         )}
-
-        <p className={styles.credit}>Person details and portrait from HolyArrs.</p>
       </div>
     </article>
   );
