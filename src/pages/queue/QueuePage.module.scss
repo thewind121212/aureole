@@ -1,0 +1,253 @@
+.page {
+  display: grid;
+  gap: space(6);
+  padding-block: space(10) space(16);
+}
+
+.panel {
+  @include surface("surface", "xl");
+  display: grid;
+  gap: space(5);
+  padding: space(6);
+}
+
+.panelPaused {
+  border-color: color-mix(in srgb, #{color("warning")} 40%, #{color("border")});
+}
+
+.panelHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+}
+
+.panelTitle {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+
+  h2 {
+    @include heading("lg", 700);
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+    color: color("glow");
+  }
+
+  .panelPaused & svg {
+    color: color("warning");
+  }
+}
+
+.summaryBlock {
+  display: grid;
+  gap: space(3);
+}
+
+.summaryStats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: space(2);
+  font-size: font-size("sm");
+  color: color("text-muted");
+  font-variant-numeric: tabular-nums;
+
+  strong {
+    color: color("text");
+    font-weight: 600;
+  }
+}
+
+.overallBar {
+  height: 8px;
+
+  > * {
+    transition: width 0.5s ease;
+  }
+}
+
+.episodeBar {
+  height: 5px;
+
+  > * {
+    transition: width 0.4s ease;
+  }
+}
+
+.barPaused > * {
+  background: color("warning");
+  box-shadow: none;
+}
+
+.pauseNote {
+  font-size: font-size("sm");
+  color: color("warning");
+}
+
+.activeCard {
+  @include surface("surface-raised", "lg");
+  display: grid;
+  gap: space(3);
+  padding: space(4) space(5);
+  border-color: color-mix(in srgb, #{color("accent")} 35%, #{color("border")});
+}
+
+.activeTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(4);
+}
+
+.activeInfo {
+  display: flex;
+  align-items: center;
+  gap: space(3);
+  min-width: 0;
+}
+
+.activeText {
+  display: grid;
+  gap: space(1);
+  min-width: 0;
+}
+
+.activeTitle {
+  font-size: font-size("md");
+  font-weight: 600;
+  @include line-clamp(1);
+}
+
+.activeStage {
+  @include muted("sm");
+}
+
+.activePct {
+  font-size: font-size("lg");
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: color("text");
+  flex-shrink: 0;
+}
+
+.epCode {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: space(1) space(2);
+  border-radius: radius("md");
+  background: color-mix(in srgb, #{color("accent")} 14%, transparent);
+  color: color("glow");
+  font-size: font-size("xs");
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.queueSection {
+  display: grid;
+  gap: space(3);
+}
+
+.queueHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+
+  h3 {
+    @include heading("sm", 600);
+    color: color("text");
+  }
+}
+
+.queueCount {
+  font-size: font-size("xs");
+  color: color("text-muted");
+  font-variant-numeric: tabular-nums;
+}
+
+.queueList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: space(2);
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.queueRow {
+  display: grid;
+  grid-template-columns: 28px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: space(3);
+  padding: space(3) space(4);
+  border-radius: radius("lg");
+  background: color-mix(in srgb, #{color("surface-raised")} 65%, transparent);
+  border: 1px solid color("border");
+}
+
+.queueIndex {
+  font-size: font-size("xs");
+  color: color("text-muted");
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.queueMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: space(1) space(2);
+  min-width: 0;
+}
+
+.queueShow {
+  font-size: font-size("sm");
+  font-weight: 600;
+  color: color("text");
+}
+
+.queueTitle {
+  font-size: font-size("sm");
+  color: color("text-muted");
+  @include line-clamp(1);
+}
+
+.queueError {
+  font-size: font-size("xs");
+  color: color("danger");
+  @include line-clamp(1);
+}
+
+.emptyNote {
+  @include muted("sm");
+}
+
+.idleBox {
+  display: grid;
+  gap: space(1);
+}
+
+.idleTitle {
+  font-size: font-size("md");
+  font-weight: 600;
+  color: color("text");
+}
+
+.idleCopy {
+  @include muted("sm");
+}
+
+.downloadGrid {
+  display: grid;
+  gap: space(4);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}

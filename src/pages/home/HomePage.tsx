@@ -17,6 +17,7 @@ import { groupDownloads, matchesQuery } from "@/lib/library";
 import { pickFeatured } from "./featured";
 import { SEARCH_SECTION_ID } from "./sectionIds";
 import { FeatureBanner } from "./sections/FeatureBanner";
+import { ChapterScanBanner } from "./sections/ChapterScanBanner";
 import { Hero } from "./sections/Hero";
 import { LibraryBrowser } from "./sections/LibraryBrowser";
 import styles from "./HomePage.module.scss";
@@ -24,7 +25,9 @@ import styles from "./HomePage.module.scss";
 export function HomePage() {
   const { status, error, reload, library, forgetProgress } = useLibrary();
   const { isSuperAdmin } = useCurrentUser();
-  const downloads = useActivity()?.downloads;
+  const activity = useActivity();
+  const downloads = activity?.downloads;
+  const chapterScan = activity?.chapter_scan;
   const downloadGroups = useMemo(() => groupDownloads(downloads ?? []), [downloads]);
   const [query, setQuery] = useState("");
   const search = useDeferredValue(query.trim());
@@ -126,6 +129,8 @@ export function HomePage() {
                 )}
               </div>
             )}
+
+            <ChapterScanBanner scan={chapterScan} />
 
             {downloadGroups.length > 0 && (
               <MediaRail

@@ -21,6 +21,7 @@ import type {
   TemporaryPasswordResponse,
   TitleSummary,
   TrailerResponse,
+  TranslateJobSnapshot,
   UserResponse,
 } from "./types";
 
@@ -46,6 +47,8 @@ export const httpApi: AureoleApi = {
   probeMovie: (movieId, signal) => apiFetch<MediaProbe>(`/api/movies/${id(movieId)}/probe`, { signal }),
   listSubtitles: (movieId, signal) =>
     apiFetch<SubtitleTrackResponse[]>(`/api/movies/${id(movieId)}/subtitles`, { signal }),
+  translateSubtitle: (movieId) =>
+    apiFetch<TranslateJobSnapshot>(`/api/movies/${id(movieId)}/subtitles/translate`, { method: "POST" }),
   saveSubtitleSync: (movieId, trackId, offsetMs, keepalive) =>
     apiFetch<SubtitleSyncResponse>(`/api/movies/${id(movieId)}/subtitles/${trackId}/sync`, {
       method: "PUT",

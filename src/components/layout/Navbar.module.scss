@@ -95,3 +95,50 @@
   align-items: center;
   gap: space(2);
 }
+
+.activityWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.actionActive {
+  border-color: color("accent");
+  color: color("text");
+  background: color-mix(in srgb, #{color("accent")} 18%, transparent);
+}
+
+.activityRunning {
+  border-color: color-mix(in srgb, #{color("accent")} 55%, transparent);
+  color: color("glow");
+}
+
+.activityPausedBtn {
+  border-color: color-mix(in srgb, #{color("warning")} 55%, transparent);
+  color: color("warning");
+}
+
+.activityBadge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 4px;
+  border-radius: radius("pill");
+  background: color("accent");
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-shadow: 0 0 0 2px color("bg-deep");
+  pointer-events: none;
+}
+
+.activityBadgePaused {
+  background: color("warning");
+  color: #11131a;
+}

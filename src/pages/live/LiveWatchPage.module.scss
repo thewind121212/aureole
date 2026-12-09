@@ -326,8 +326,7 @@
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color("border-strong") transparent;
+  @include hide-scrollbar;
 }
 
 .row {

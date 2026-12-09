@@ -1,6 +1,6 @@
-import { ArrowDownToLine, AudioLines, Check, Clock } from "lucide-react";
+import { ArrowDownToLine, AudioLines, Check, Clock, Languages } from "lucide-react";
 import { Link } from "react-router";
-import type { ProgressResponse } from "@/api";
+import type { ProgressResponse, TranslateJobSnapshot } from "@/api";
 import { paths } from "@/app/paths";
 import { PosterArt } from "@/components/media/PosterArt";
 import { Badge } from "@/components/ui/Badge";
@@ -28,10 +28,18 @@ interface EpisodeRowProps {
   current?: boolean;
   /** Swap the address instead of adding one, so Back leaves the player. */
   replace?: boolean;
+  /** Live Vietnamese subtitle translation status badge for this episode (when active). */
+  translateJob?: TranslateJobSnapshot | null;
 }
 
 /** One episode: its still, number, name, air date, length and how much was watched. */
-export function EpisodeRow({ episode, progress, current = false, replace = false }: EpisodeRowProps) {
+export function EpisodeRow({
+  episode,
+  progress,
+  current = false,
+  replace = false,
+  translateJob = null,
+}: EpisodeRowProps) {
   const started = progress && !progress.finished && progress.position_secs >= CONTINUE_MIN_SECS;
   const meta = [
     episode.airDate ? airDateFormat.format(new Date(`${episode.airDate}T00:00:00`)) : null,
@@ -74,6 +82,18 @@ export function EpisodeRow({ episode, progress, current = false, replace = false
             Watched
           </Badge>
         )}
+        {translateJob &&
+        (translateJob.status === "queued" ||
+          translateJob.status === "extracting" ||
+          translateJob.status === "running") ? (
+          <Badge tone="glow" icon={Languages}>
+            {translateJob.status === "queued" ? "VI queued" : `VI ${Math.round(translateJob.progress * 100)}%`}
+          </Badge>
+        ) : translateJob?.status === "done" ? (
+          <Badge tone="success" icon={Languages}>
+            VI ready
+          </Badge>
+        ) : null}
         {episode.quality && <Badge tone={episode.quality === "4K" ? "glow" : "neutral"}>{episode.quality}</Badge>}
       </div>
     </Link>

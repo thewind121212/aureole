@@ -238,6 +238,41 @@ export class Playback {
     void this.open(this.position());
   }
 
+  /** Reload subtitle tracks (e.g. after AI Vietnamese translation completes). */
+  async reloadSubtitles(autoSelectVi = false): Promise<void> {
+    try {
+      const tracks = await api.listSubtitles(this.options.movieId);
+      this.subtitles = tracks.filter((track) => track.is_text);
+      for (const track of this.subtitles) {
+        if (!this.loadedOffsets.has(track.track_id)) {
+          this.loadedOffsets.set(track.track_id, track.offset_ms);
+        }
+      }
+      if (autoSelectVi) {
+        const vi = [...this.subtitles]
+          .reverse()
+          .find((t) => {
+            const lang = t.language?.trim().toLowerCase() ?? "";
+            return lang === "vi" || lang === "vie" || lang.startsWith("vi-");
+          });
+        if (vi) {
+          this.subtitleChoice = vi.track_id;
+          this.subOffsetMs = vi.offset_ms;
+        }
+      }
+      if (this.session?.decision === "DirectPlay") {
+        this.attachDirectSubtitles();
+        this.applySubtitleChoice();
+      } else if (this.session) {
+        // Reload master playlist so newly created HLS subtitle tracks appear cleanly.
+        this.attach(this.session, this.position(), true);
+      }
+      this.emitSubtitles();
+    } catch {
+      // Keep current tracks if the refresh failed.
+    }
+  }
+
   async switchAudio(trackId: number): Promise<void> {
     const current = this.session;
     if (!current || trackId === this.audioTrack) return;
@@ -407,6 +442,11 @@ export class Playback {
         this.applyCueShift();
       });
       hls.on(Events.FRAG_LOADED, (_event, data) => this.onFragLoaded(data));
+      hls.on(Events.FRAG_BUFFERED, (_event, data) => {
+        if (data.frag.type === PlaylistLevelType.MAIN && data.frag.sn === 0) {
+          this.nudgeOverStartGap();
+        }
+      });
       hls.on(Events.ERROR, (_event, data) => this.onHlsError(data));
       hls.loadSource(url);
       hls.attachMedia(video);
@@ -448,7 +488,9 @@ export class Playback {
 
   private onHlsError(data: ErrorData): void {
     if (!data.fatal) {
-      if (data.details === ErrorDetails.BUFFER_STALLED_ERROR) this.watchForStall();
+      if (data.details === ErrorDetails.BUFFER_STALLED_ERROR && !this.nudgeOverBufferedHole()) {
+        this.watchForStall();
+      }
       return;
     }
     if (data.type === ErrorTypes.MEDIA_ERROR && isRemux(this.session) && !this.h264Only) {
@@ -464,6 +506,39 @@ export class Playback {
       return;
     }
     this.events.onPhase({ kind: "failed", message: `Playback stopped (${data.details}).` });
+  }
+
+  /**
+   * When a session starts mid-file, hls.js can keep a positive SourceBuffer timestampOffset
+   * (for a keyframe before its playlist slot). Seeking back to 0 then buffers segment 0
+   * after t=0, leaving [0..firstStart] permanently unbuffered beyond hls.js's 0.5s hole limit.
+   */
+  private nudgeOverStartGap(): void {
+    const { buffered, currentTime } = this.video;
+    if (buffered.length === 0) return;
+    const firstStart = buffered.start(0);
+    if (currentTime < firstStart - 0.05 && firstStart < 15) {
+      this.video.currentTime = firstStart + 0.01;
+    }
+  }
+
+  /** Jumps the playhead onto the next already-buffered range when stalled inside a seek gap. */
+  private nudgeOverBufferedHole(): boolean {
+    const { buffered, currentTime } = this.video;
+    if (buffered.length === 0) return false;
+    for (let i = 0; i < buffered.length; i += 1) {
+      if (currentTime >= buffered.start(i) - 0.05 && currentTime < buffered.end(i) - 0.05) {
+        return false;
+      }
+    }
+    for (let i = 0; i < buffered.length; i += 1) {
+      const start = buffered.start(i);
+      if (start > currentTime + 0.05 && start - currentTime < 12) {
+        this.video.currentTime = start + 0.01;
+        return true;
+      }
+    }
+    return false;
   }
 
   private mayRecover(): boolean {

@@ -3,6 +3,7 @@ import {
   ArrowDownToLine,
   Clapperboard,
   ExternalLink,
+  Languages,
   Play,
   RotateCw,
   Star,
@@ -11,8 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { useParams } from "react-router";
-import type { MediaId, ProgressResponse } from "@/api";
-import { useActivity } from "@/app/Activity";
+import { api, type MediaId, type ProgressResponse } from "@/api";
+import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { BannerTrailer } from "@/components/media/BannerTrailer";
@@ -26,6 +27,7 @@ import { artStyle } from "@/lib/art";
 import { cx } from "@/lib/cx";
 import { plural } from "@/lib/format";
 import { nextUp, pendingEpisodes, seasonsWithPending, type ShowGroup } from "@/lib/library";
+import { findTranslateJob } from "@/pages/queue/chapterScan";
 import { EpisodeRow, PendingEpisodeRow } from "./EpisodeRow";
 import styles from "./ShowPage.module.scss";
 
@@ -80,7 +82,43 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
   const [trailerMuted, setTrailerMuted] = useState(false);
   const [trailerUnavailable, setTrailerUnavailable] = useState(false);
   const canTrailer = Boolean(title && (title.trailer_key || title.tmdb_id) && !trailerUnavailable);
-  const downloads = useActivity()?.downloads ?? [];
+  const activity = useActivity();
+  const refreshActivity = useRefreshActivity();
+  const downloads = activity?.downloads ?? [];
+  const subtitleTranslate = activity?.subtitle_translate;
+  const translateConfigured = Boolean(subtitleTranslate?.configured);
+  const [translateNotice, setTranslateNotice] = useState<string | null>(null);
+  const [queueingSeason, setQueueingSeason] = useState(false);
+
+  const handleTranslateSeason = async () => {
+    const targets = seasonRows
+      .filter((row): row is Extract<typeof row, { kind: "available" }> => row.kind === "available")
+      .map((row) => row.episode)
+      .filter((ep) => {
+        const job = findTranslateJob(subtitleTranslate, ep.id);
+        return !job || job.status === "error";
+      });
+    if (targets.length === 0) return;
+    setQueueingSeason(true);
+    setTranslateNotice(null);
+    let queued = 0;
+    let skipped = 0;
+    for (const ep of targets) {
+      try {
+        await api.translateSubtitle(ep.id);
+        queued += 1;
+      } catch {
+        skipped += 1;
+      }
+    }
+    refreshActivity();
+    setQueueingSeason(false);
+    if (queued > 0 && skipped > 0) {
+      setTranslateNotice(`Queued ${plural(queued, "episode")} for Vietnamese translation (${skipped} skipped).`);
+    } else if (queued === 0 && skipped > 0) {
+      setTranslateNotice("No English text subtitles were found in this season.");
+    }
+  };
   const pending = pendingEpisodes(show, downloads);
   const downloadingCount = pending.filter((ep) => ep.status.kind === "download").length;
   const allSeasons = seasonsWithPending(show, pending);
@@ -99,7 +137,15 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
       <header className={cx(styles.header, (backdropLoaded || trailerOn) && styles.hasBackdrop)}>
         <div aria-hidden className={styles.backdrop}>
           {backdrop && (
-            <img src={backdrop} alt="" fetchPriority="high" onLoad={() => setBackdropLoaded(true)} />
+            <img
+              ref={(node) => {
+                if (node && node.complete && node.naturalWidth > 0 && !backdropLoaded) setBackdropLoaded(true);
+              }}
+              src={backdrop}
+              alt=""
+              fetchPriority="high"
+              onLoad={() => setBackdropLoaded(true)}
+            />
           )}
           {title && trailerOn && (
             <BannerTrailer
@@ -225,6 +271,17 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
           <h2 id="episodes-title" className={styles.episodesTitle}>
             Episodes
           </h2>
+          {translateConfigured && (
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={Languages}
+              disabled={queueingSeason}
+              onClick={() => void handleTranslateSeason()}
+            >
+              {queueingSeason ? "Queueing…" : "Translate season VI"}
+            </Button>
+          )}
           {allSeasons.length > 1 && (
             <ChoiceGroup
               label="Season"
@@ -240,11 +297,16 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
             />
           )}
         </div>
+        {translateNotice && <p className={styles.overview}>{translateNotice}</p>}
         <ol key={season} className={styles.list}>
           {seasonRows.map((row) =>
             row.kind === "available" ? (
               <li key={row.episode.id}>
-                <EpisodeRow episode={row.episode} progress={progressById.get(row.episode.id)} />
+                <EpisodeRow
+                  episode={row.episode}
+                  progress={progressById.get(row.episode.id)}
+                  translateJob={findTranslateJob(subtitleTranslate, row.episode.id)}
+                />
               </li>
             ) : (
               <li key={`pending:${row.episode.season}:${row.episode.episode}`}>

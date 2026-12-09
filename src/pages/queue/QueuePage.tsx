@@ -1,0 +1,273 @@
+import { useMemo } from "react";
+import { AlertCircle, AudioWaveform, CheckCircle2, Clock, Languages, PauseCircle, Play } from "lucide-react";
+import { useActivity } from "@/app/Activity";
+import { paths } from "@/app/paths";
+import { DownloadCard } from "@/components/media/DownloadCard";
+import { Badge } from "@/components/ui/Badge";
+import { ButtonLink } from "@/components/ui/Button";
+import { ProgressBar } from "@/components/ui/ProgressBar";
+import { SectionHeader } from "@/components/ui/SectionHeader";
+import { cx } from "@/lib/cx";
+import { plural } from "@/lib/format";
+import { groupDownloads } from "@/lib/library";
+import {
+  episodeKey,
+  formatEpisodeCode,
+  hasChapterScanActivity,
+  overallScanProgress,
+  stageLabel,
+  translateStageLabel,
+} from "./chapterScan";
+import styles from "./QueuePage.module.scss";
+
+export function QueuePage() {
+  const activity = useActivity();
+  const scan = activity?.chapter_scan;
+  const translate = activity?.subtitle_translate;
+  const downloads = activity?.downloads;
+  const downloadGroups = useMemo(() => groupDownloads(downloads ?? []), [downloads]);
+
+  const activeWork = hasChapterScanActivity(scan);
+  const paused = Boolean(scan && (scan.paused_for_playback || scan.phase === "paused"));
+  const overall = scan ? overallScanProgress(scan) : 0;
+  const hasTranslateWork = Boolean(
+    translate && (translate.active || translate.queue.length > 0 || translate.recent.length > 0),
+  );
+
+  return (
+    <div className={cx("container", styles.page)}>
+      <SectionHeader
+        title="Activity"
+        subtitle="Subtitle translations, downloads, and automatic intro & credits detection."
+      />
+
+      {translate?.configured && (
+        <section className={styles.panel}>
+          <div className={styles.panelHead}>
+            <div className={styles.panelTitle}>
+              <Languages />
+              <h2>Vietnamese Subtitle Translations</h2>
+            </div>
+            <Badge tone={translate.active ? "glow" : translate.queue.length > 0 ? "accent" : "success"}>
+              {translate.active
+                ? "Translating"
+                : translate.queue.length > 0
+                  ? `${plural(translate.queue.length, "job")} queued`
+                  : "Ready"}
+            </Badge>
+          </div>
+
+          {hasTranslateWork ? (
+            <>
+              {translate.active && (
+                <div className={styles.activeCard}>
+                  <div className={styles.activeTop}>
+                    <div className={styles.activeInfo}>
+                      <span className={styles.epCode}>VI</span>
+                      <div className={styles.activeText}>
+                        <h3 className={styles.activeTitle}>{translate.active.title}</h3>
+                        <p className={styles.activeStage}>
+                          {translateStageLabel(translate.active.stage, translate.active.progress_text)}
+                          {translate.active.elapsed_secs > 0 ? ` · ${Math.round(translate.active.elapsed_secs)}s` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <span className={styles.activePct}>{Math.round(translate.active.progress * 100)}%</span>
+                  </div>
+                  <ProgressBar
+                    value={translate.active.progress * 100}
+                    label={`Translating ${translate.active.title}`}
+                    className={styles.episodeBar}
+                  />
+                </div>
+              )}
+
+              {translate.queue.length > 0 && (
+                <div className={styles.queueSection}>
+                  <div className={styles.queueHead}>
+                    <h3>Waiting to translate</h3>
+                    <span className={styles.queueCount}>{plural(translate.queue.length, "title")} queued</span>
+                  </div>
+                  <ol className={styles.queueList}>
+                    {translate.queue.map((job, idx) => (
+                      <li key={job.job_id} className={styles.queueRow}>
+                        <span className={styles.queueIndex}>{idx + 1}</span>
+                        <span className={styles.epCode}>VI</span>
+                        <div className={styles.queueMeta}>
+                          <span className={styles.queueShow}>{job.title}</span>
+                        </div>
+                        <Badge tone="neutral" icon={Clock}>
+                          Queued
+                        </Badge>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              {translate.recent.length > 0 && (
+                <div className={styles.queueSection}>
+                  <div className={styles.queueHead}>
+                    <h3>Recent</h3>
+                  </div>
+                  <ol className={styles.queueList}>
+                    {translate.recent.map((job) => (
+                      <li key={job.job_id} className={styles.queueRow}>
+                        <span className={styles.queueIndex}>
+                          {job.status === "done" ? "✓" : "!"}
+                        </span>
+                        <span className={styles.epCode}>VI</span>
+                        <div className={styles.queueMeta}>
+                          <span className={styles.queueShow}>{job.title}</span>
+                          {job.status === "done" ? (
+                            <span className={styles.queueTitle}>
+                              Done in {Math.round(job.elapsed_secs)}s
+                            </span>
+                          ) : (
+                            <span className={styles.queueError}>{job.error ?? "Failed"}</span>
+                          )}
+                        </div>
+                        {job.status === "done" ? (
+                          <ButtonLink to={paths.watch(job.movie_id)} variant="secondary" size="sm" icon={Play}>
+                            Watch
+                          </ButtonLink>
+                        ) : (
+                          <Badge tone="danger" icon={AlertCircle}>
+                            Error
+                          </Badge>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className={styles.idleBox}>
+              <p className={styles.idleTitle}>No active translations.</p>
+              <p className={styles.idleCopy}>
+                Open the Subtitles (CC) menu in the player or click Translate VI on any movie or episode missing
+                Vietnamese subtitles.
+              </p>
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className={cx(styles.panel, paused && styles.panelPaused)}>
+        <div className={styles.panelHead}>
+          <div className={styles.panelTitle}>
+            {paused ? <PauseCircle /> : activeWork ? <AudioWaveform /> : <CheckCircle2 />}
+            <h2>Intro &amp; Credits Scanner</h2>
+          </div>
+          <Badge tone={paused ? "warning" : activeWork ? "glow" : "success"}>
+            {paused ? "Paused for playback" : activeWork ? "Scanning" : "All caught up"}
+          </Badge>
+        </div>
+
+        {activeWork && scan ? (
+          <>
+            <div className={styles.summaryBlock}>
+              <div className={styles.summaryStats}>
+                <span>
+                  <strong>
+                    {scan.completed_episodes} / {scan.total_episodes}
+                  </strong>{" "}
+                  {scan.total_episodes === 1 ? "episode" : "episodes"} processed ({Math.round(overall)}%)
+                </span>
+                <span>
+                  {plural(scan.detected_intros, "intro")} · {plural(scan.detected_credits, "credit")} found
+                </span>
+              </div>
+              <ProgressBar
+                value={overall}
+                label="Overall scan progress"
+                className={cx(styles.overallBar, paused && styles.barPaused)}
+              />
+              {paused && (
+                <p className={styles.pauseNote}>
+                  A video stream is currently active. Scanning stopped immediately to keep playback smooth and will
+                  resume automatically once streaming ends.
+                </p>
+              )}
+            </div>
+
+            {scan.active && (
+              <div className={styles.activeCard}>
+                <div className={styles.activeTop}>
+                  <div className={styles.activeInfo}>
+                    <span className={styles.epCode}>
+                      {formatEpisodeCode(scan.active.season, scan.active.episode)}
+                    </span>
+                    <div className={styles.activeText}>
+                      <h3 className={styles.activeTitle}>
+                        {scan.active.show} — {scan.active.title}
+                      </h3>
+                      <p className={styles.activeStage}>{stageLabel(scan.active.stage)}</p>
+                    </div>
+                  </div>
+                  <span className={styles.activePct}>{Math.round(scan.active.progress * 100)}%</span>
+                </div>
+                <ProgressBar
+                  value={scan.active.progress * 100}
+                  label={`${scan.active.show} ${formatEpisodeCode(scan.active.season, scan.active.episode)}`}
+                  className={cx(styles.episodeBar, paused && styles.barPaused)}
+                />
+              </div>
+            )}
+
+            <div className={styles.queueSection}>
+              <div className={styles.queueHead}>
+                <h3>Up next</h3>
+                <span className={styles.queueCount}>{plural(scan.queue.length, "episode")} waiting</span>
+              </div>
+              {scan.queue.length > 0 ? (
+                <ol className={styles.queueList}>
+                  {scan.queue.map((item, idx) => (
+                    <li key={episodeKey(item)} className={styles.queueRow}>
+                      <span className={styles.queueIndex}>{idx + 1}</span>
+                      <span className={styles.epCode}>{formatEpisodeCode(item.season, item.episode)}</span>
+                      <div className={styles.queueMeta}>
+                        <span className={styles.queueShow}>{item.show}</span>
+                        <span className={styles.queueTitle}>{item.title}</span>
+                      </div>
+                      <Badge tone="neutral" icon={Clock}>
+                        Queued
+                      </Badge>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className={styles.emptyNote}>Finishing the final episode in the queue.</p>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className={styles.idleBox}>
+            <p className={styles.idleTitle}>Every TV season in your library is up to date.</p>
+            <p className={styles.idleCopy}>
+              New episodes are discovered and queued automatically when they arrive, and scanning always pauses while
+              anyone is watching.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {downloadGroups.length > 0 && (
+        <section className={styles.panel}>
+          <div className={styles.panelHead}>
+            <div className={styles.panelTitle}>
+              <h2>Downloading now</h2>
+            </div>
+            <Badge tone="accent">{plural(downloadGroups.length, "title")}</Badge>
+          </div>
+          <div className={styles.downloadGrid}>
+            {downloadGroups.map((group) => (
+              <DownloadCard key={group.titleId} group={group} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

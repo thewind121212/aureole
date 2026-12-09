@@ -1,11 +1,13 @@
 import { useEffect, useRef } from "react";
-import { Search, ShieldCheck } from "lucide-react";
-import { Link, NavLink, useNavigate } from "react-router";
+import { Activity, Search, ShieldCheck } from "lucide-react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { useActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { paths } from "@/app/paths";
 import { Logo } from "@/components/brand/Logo";
 import { IconButton } from "@/components/ui/IconButton";
 import { cx } from "@/lib/cx";
+import { remainingScanCount, remainingTranslateCount } from "@/pages/queue/chapterScan";
 import { AccountMenu } from "./AccountMenu";
 import styles from "./Navbar.module.scss";
 
@@ -18,7 +20,21 @@ const links = [
 
 export function Navbar() {
   const { user, isSuperAdmin } = useCurrentUser();
+  const activity = useActivity();
+  const location = useLocation();
   const navigate = useNavigate();
+  const scanRemaining = remainingScanCount(activity?.chapter_scan);
+  const translateRemaining = remainingTranslateCount(activity?.subtitle_translate);
+  const activityCount = scanRemaining + translateRemaining + (activity?.downloads?.length ?? 0);
+  const activityPaused = Boolean(
+    activity?.chapter_scan?.paused_for_playback && scanRemaining > 0 && translateRemaining === 0,
+  );
+  const onActivityPage = location.pathname === paths.activity;
+  const activityLabel = activityPaused
+    ? `Activity · ${activityCount} queued (paused while watching)`
+    : activityCount > 0
+      ? `Activity · ${activityCount} in progress`
+      : "Activity";
 
   const headerRef = useRef<HTMLElement>(null);
 
@@ -64,6 +80,26 @@ export function Navbar() {
             label="Search the library"
             onClick={() => navigate(paths.home, { state: { focusSearch: Date.now() } })}
           />
+          <div className={styles.activityWrap}>
+            <IconButton
+              icon={Activity}
+              label={activityLabel}
+              className={cx(
+                onActivityPage && styles.actionActive,
+                activityCount > 0 && !activityPaused && styles.activityRunning,
+                activityPaused && styles.activityPausedBtn,
+              )}
+              onClick={() => navigate(paths.activity)}
+            />
+            {activityCount > 0 && (
+              <span
+                className={cx(styles.activityBadge, activityPaused && styles.activityBadgePaused)}
+                aria-hidden
+              >
+                {activityCount > 99 ? "99+" : activityCount}
+              </span>
+            )}
+          </div>
           {isSuperAdmin && (
             <IconButton icon={ShieldCheck} label="Manage accounts" onClick={() => navigate(paths.admin)} />
           )}

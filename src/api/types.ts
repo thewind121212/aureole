@@ -172,6 +172,15 @@ export interface AudioTrackResponse {
 /** `"DirectPlay"`, or an object with one key such as `{ "Transcode": {...} }`. */
 export type PlaybackDecision = "DirectPlay" | { DirectStreamRemux: unknown } | { Transcode: { tier_name: string } };
 
+export type ChapterKind = "intro" | "recap" | "credits" | "chapter";
+
+export interface ChapterResponse {
+  title: string;
+  start_secs: number;
+  end_secs: number;
+  kind: ChapterKind;
+}
+
 export interface SessionResponse {
   session_id: string;
   decision: PlaybackDecision;
@@ -182,6 +191,7 @@ export interface SessionResponse {
   direct_url: string | null;
   audio_track: number | null;
   audio_tracks: AudioTrackResponse[];
+  chapters?: ChapterResponse[];
 }
 
 export interface SubtitleTrackResponse {
@@ -239,6 +249,7 @@ export interface MediaProbe {
   resolution: { width: number; height: number };
   fps: number;
   subtitles: MediaProbeSubtitleTrack[];
+  chapters?: ChapterResponse[];
 }
 
 export interface TemporaryPasswordResponse {
@@ -295,6 +306,51 @@ export interface DownloadSummary {
   episodes: DownloadEpisodeSummary[];
 }
 
+export type ChapterScanPhase = "idle" | "scanning" | "paused";
+
+export interface ChapterScanItem {
+  show: string;
+  season: number;
+  episode: number;
+  title: string;
+  stage: string;
+  /** From 0 to 1. */
+  progress: number;
+}
+
+export interface ChapterScanSnapshot {
+  phase: ChapterScanPhase;
+  total_episodes: number;
+  completed_episodes: number;
+  active: ChapterScanItem | null;
+  queue: ChapterScanItem[];
+  detected_intros: number;
+  detected_credits: number;
+  paused_for_playback: boolean;
+}
+
+export type TranslateJobStatus = "queued" | "extracting" | "running" | "done" | "error";
+
+export interface TranslateJobSnapshot {
+  job_id: string;
+  movie_id: MediaId;
+  title: string;
+  status: TranslateJobStatus;
+  stage: string;
+  progress_text: string;
+  /** From 0 to 1. */
+  progress: number;
+  elapsed_secs: number;
+  error: string | null;
+}
+
+export interface SubtitleTranslateSnapshot {
+  configured: boolean;
+  active: TranslateJobSnapshot | null;
+  queue: TranslateJobSnapshot[];
+  recent: TranslateJobSnapshot[];
+}
+
 export interface ActivityResponse {
   /** Changes whenever files or titles change; load the library again when it does. */
   revision: number;
@@ -302,6 +358,8 @@ export interface ActivityResponse {
   checked_at: number | null;
   error: string | null;
   downloads: DownloadSummary[];
+  chapter_scan?: ChapterScanSnapshot;
+  subtitle_translate?: SubtitleTranslateSnapshot;
 }
 
 export interface CatalogStatusResponse {

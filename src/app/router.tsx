@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, Navigate } from "react-router";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { AppShell } from "@/components/layout/AppShell";
 import { ChoosePasswordPage } from "@/pages/account/ChoosePasswordPage";
@@ -10,6 +10,7 @@ import { LivePage } from "@/pages/live/LivePage";
 import { MoviePage } from "@/pages/movie/MoviePage";
 import { PersonPage } from "@/pages/person/PersonPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
+import { QueuePage } from "@/pages/queue/QueuePage";
 import { ShowPage } from "@/pages/show/ShowPage";
 import { RequireAccount } from "./RequireAccount";
 
@@ -42,6 +43,8 @@ export const router = createBrowserRouter([
             lazy: async () => ({ Component: (await import("@/pages/live/LiveWatchPage")).LiveWatchPage }),
           },
           { path: "people/:personId", element: <PersonPage /> },
+          { path: "activity", element: <QueuePage /> },
+          { path: "queue", element: <Navigate to="/activity" replace /> },
           { path: "admin", element: <AdminPage /> },
           { path: "*", element: <PlaceholderPage title="Page not found" /> },
         ],

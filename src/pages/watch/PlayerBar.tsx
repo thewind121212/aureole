@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
 import { Captions, Check, ListVideo, RectangleHorizontal, Volume2 } from "lucide-react";
-import type { AudioTrackResponse } from "@/api";
+import type { AudioTrackResponse, ChapterResponse, TranslateJobSnapshot } from "@/api";
 import { cx } from "@/lib/cx";
 import { formatClock } from "@/lib/format";
 import { formatSubtitleOffset, type SubtitleState } from "./playback";
@@ -25,6 +25,7 @@ interface PlayerBarProps {
   pipSupported: boolean;
   audioTracks: AudioTrackResponse[];
   audioTrack: number | null;
+  chapters: readonly ChapterResponse[];
   subtitles: SubtitleState;
   subtitleStyle: SubtitleStyle;
   hasEpisodes: boolean;
@@ -44,6 +45,11 @@ interface PlayerBarProps {
   onNudgeSubtitle: (deltaMs: number) => void;
   onResetSubtitle: () => void;
   onSubtitleStyleChange: (next: SubtitleStyle) => void;
+  translateConfigured?: boolean;
+  translateJob?: TranslateJobSnapshot | null;
+  translateSubmitting?: boolean;
+  translateError?: string | null;
+  onTranslateSubtitle?: () => void;
   onToggleFill: () => void;
   onTogglePip: () => void;
   onToggleFullscreen: () => void;
@@ -69,6 +75,7 @@ export function PlayerBar({
   pipSupported,
   audioTracks,
   audioTrack,
+  chapters,
   subtitles,
   subtitleStyle,
   hasEpisodes,
@@ -87,6 +94,11 @@ export function PlayerBar({
   onNudgeSubtitle,
   onResetSubtitle,
   onSubtitleStyleChange,
+  translateConfigured,
+  translateJob,
+  translateSubmitting,
+  translateError,
+  onTranslateSubtitle,
   onToggleFill,
   onTogglePip,
   onToggleFullscreen,
@@ -98,6 +110,7 @@ export function PlayerBar({
 }: PlayerBarProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const volRef = useRef<HTMLDivElement>(null);
+  const scrubTimeRef = useRef(0);
   const [scrubbing, setScrubbing] = useState(false);
   const [scrubTime, setScrubTime] = useState(0);
   const [hoverRatio, setHoverRatio] = useState<number | null>(null);
@@ -107,7 +120,31 @@ export function PlayerBar({
   const playedPct = duration > 0 ? Math.min(100, Math.max(0, (shownTime / duration) * 100)) : 0;
   const bufferedPct = duration > 0 ? Math.min(100, Math.max(0, (bufferedEnd / duration) * 100)) : 0;
   const hoverTime = hoverRatio !== null && duration > 0 ? hoverRatio * duration : null;
+  const hoverChapter =
+    hoverTime !== null && chapters.length > 0
+      ? (chapters.find((ch) => hoverTime >= ch.start_secs && hoverTime < ch.end_secs) ??
+        chapters.find((ch) => hoverTime >= ch.start_secs && hoverTime <= ch.end_secs + 0.5) ??
+        null)
+      : null;
   const activeSub = subtitles.tracks.find((t) => t.track_id === subtitles.activeTrackId) ?? null;
+  const chapterTicks = (() => {
+    if (duration <= 0 || chapters.length === 0) return [];
+    const raw: number[] = [];
+    for (const ch of chapters) {
+      if (ch.start_secs > 1 && ch.start_secs < duration - 1) raw.push(ch.start_secs);
+      if (ch.kind !== "chapter" && ch.end_secs > 1 && ch.end_secs < duration - 1) {
+        raw.push(ch.end_secs);
+      }
+    }
+    raw.sort((a, b) => a - b);
+    const deduped: number[] = [];
+    for (const t of raw) {
+      if (deduped.length === 0 || t - deduped[deduped.length - 1]! > 0.75) {
+        deduped.push(t);
+      }
+    }
+    return deduped;
+  })();
   const displayedVol = muted ? 0 : volume;
   const volPct = Math.round(displayedVol * 100);
 
@@ -129,8 +166,9 @@ export function PlayerBar({
     e.currentTarget.setPointerCapture(e.pointerId);
     const ratio = ratioFromEvent(e);
     const nextTime = ratio * duration;
+    scrubTimeRef.current = nextTime;
     setScrubTime(nextTime);
-    onSeek(nextTime);
+    setHoverRatio(ratio);
   };
 
   const moveScrub = (e: PointerEvent<HTMLDivElement>) => {
@@ -139,18 +177,22 @@ export function PlayerBar({
     if (!scrubbing || duration <= 0) return;
     onInteract();
     const nextTime = ratio * duration;
+    scrubTimeRef.current = nextTime;
     setScrubTime(nextTime);
-    onSeek(nextTime);
   };
 
-  const endScrub = (e: PointerEvent<HTMLDivElement>) => {
+  const endScrub = (e: PointerEvent<HTMLDivElement>, commit: boolean) => {
     if (!scrubbing) return;
+    const target = scrubTimeRef.current;
     setScrubbing(false);
     onScrubbingChange(false);
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
       // Ignore if pointer capture already ended.
+    }
+    if (commit && duration > 0) {
+      onSeek(target);
     }
   };
 
@@ -164,14 +206,14 @@ export function PlayerBar({
     }
   };
 
-  // Vertical volume slider: bottom = 0, top = 1.
-  const volFromVerticalEvent = (e: PointerEvent<HTMLDivElement>) => {
+  // Horizontal volume slider: left = 0, right = 1.
+  const volFromHorizontalEvent = (e: PointerEvent<HTMLDivElement>) => {
     const el = volRef.current;
     if (!el) return displayedVol;
     const rect = el.getBoundingClientRect();
-    if (rect.height <= 0) return 0;
-    const fromBottom = (rect.bottom - e.clientY) / rect.height;
-    return Math.min(1, Math.max(0, fromBottom));
+    if (rect.width <= 0) return 0;
+    const fromLeft = (e.clientX - rect.left) / rect.width;
+    return Math.min(1, Math.max(0, fromLeft));
   };
 
   const startVolDrag = (e: PointerEvent<HTMLDivElement>) => {
@@ -179,13 +221,13 @@ export function PlayerBar({
     onInteract();
     setVolDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
-    onVolume(Math.round(volFromVerticalEvent(e) * 20) / 20);
+    onVolume(Math.round(volFromHorizontalEvent(e) * 20) / 20);
   };
 
   const moveVolDrag = (e: PointerEvent<HTMLDivElement>) => {
     if (!volDragging) return;
     onInteract();
-    onVolume(Math.round(volFromVerticalEvent(e) * 20) / 20);
+    onVolume(Math.round(volFromHorizontalEvent(e) * 20) / 20);
   };
 
   const endVolDrag = (e: PointerEvent<HTMLDivElement>) => {
@@ -284,8 +326,8 @@ export function PlayerBar({
         aria-valuetext={`${formatClock(shownTime)} of ${formatClock(duration)}`}
         onPointerDown={startScrub}
         onPointerMove={moveScrub}
-        onPointerUp={endScrub}
-        onPointerCancel={endScrub}
+        onPointerUp={(e) => endScrub(e, true)}
+        onPointerCancel={(e) => endScrub(e, false)}
         onPointerLeave={() => {
           if (!scrubbing) setHoverRatio(null);
         }}
@@ -293,15 +335,43 @@ export function PlayerBar({
       >
         {hoverTime !== null && hoverRatio !== null && (
           <div
-            className={styles.tooltip}
-            style={{ left: `clamp(28px, ${hoverRatio * 100}%, calc(100% - 28px))` }}
+            className={cx(styles.tooltip, hoverChapter && styles.tooltipChapter)}
+            style={{
+              left: hoverChapter
+                ? `clamp(68px, ${hoverRatio * 100}%, calc(100% - 68px))`
+                : `clamp(28px, ${hoverRatio * 100}%, calc(100% - 28px))`,
+            }}
           >
-            {formatClock(hoverTime)}
+            {hoverChapter && <span className={styles.tooltipTitle}>{hoverChapter.title}</span>}
+            <span className={styles.tooltipTime}>{formatClock(hoverTime)}</span>
           </div>
         )}
         <div className={styles.track}>
           <div className={styles.buffered} style={{ width: `${bufferedPct}%` }} />
           <div className={styles.filled} style={{ width: `${playedPct}%` }} />
+          {duration > 0 &&
+            chapters.map((ch, i) => {
+              if (ch.kind === "chapter") return null;
+              const leftPct = Math.min(100, Math.max(0, (ch.start_secs / duration) * 100));
+              const rightPct = Math.min(100, Math.max(leftPct, (ch.end_secs / duration) * 100));
+              const widthPct = rightPct - leftPct;
+              if (widthPct <= 0) return null;
+              return (
+                <div
+                  key={`band-${i}-${ch.start_secs}`}
+                  className={cx(
+                    styles.chapterBand,
+                    ch.kind === "intro" && styles.chapterIntro,
+                    ch.kind === "recap" && styles.chapterRecap,
+                    ch.kind === "credits" && styles.chapterCredits,
+                  )}
+                  style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                />
+              );
+            })}
+          {chapterTicks.map((t) => (
+            <div key={`tick-${t}`} className={styles.chapterTick} style={{ left: `${(t / duration) * 100}%` }} />
+          ))}
           <div className={styles.thumb} style={{ left: `${playedPct}%` }} />
         </div>
       </div>
@@ -359,7 +429,7 @@ export function PlayerBar({
             </svg>
           </button>
 
-          <div className={cx(styles.vol, volDragging && styles.volOpen)} onWheel={onVolWheel}>
+          <div className={cx(styles.vol, volDragging && styles.volDragging)} onWheel={onVolWheel}>
             <button
               type="button"
               className={styles.iconBtn}
@@ -382,29 +452,27 @@ export function PlayerBar({
               )}
             </button>
 
-            <div className={styles.volPop}>
-              <span className={styles.volPct}>{volPct}</span>
-              <div
-                ref={volRef}
-                className={cx(styles.volVertical, volDragging && styles.volDragging)}
-                role="slider"
-                tabIndex={0}
-                aria-label="Volume"
-                aria-orientation="vertical"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={volPct}
-                aria-valuetext={`${volPct}%`}
-                onPointerDown={startVolDrag}
-                onPointerMove={moveVolDrag}
-                onPointerUp={endVolDrag}
-                onPointerCancel={endVolDrag}
-                onKeyDown={onVolKeyDown}
-              >
-                <div className={styles.volTrackV}>
-                  <div className={styles.volFillV} style={{ height: `${volPct}%` }} />
-                  <div className={styles.volThumbV} style={{ bottom: `${volPct}%` }} />
-                </div>
+            <div
+              ref={volRef}
+              className={styles.volHorizontal}
+              role="slider"
+              tabIndex={0}
+              aria-label="Volume"
+              aria-orientation="horizontal"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={volPct}
+              aria-valuetext={`${volPct}%`}
+              title={`Volume ${volPct}%`}
+              onPointerDown={startVolDrag}
+              onPointerMove={moveVolDrag}
+              onPointerUp={endVolDrag}
+              onPointerCancel={endVolDrag}
+              onKeyDown={onVolKeyDown}
+            >
+              <div className={styles.volTrackH}>
+                <div className={styles.volFillH} style={{ width: `${volPct}%` }} />
+                <div className={styles.volThumbH} style={{ left: `${volPct}%` }} />
               </div>
             </div>
           </div>
@@ -493,6 +561,11 @@ export function PlayerBar({
                       onInteract();
                       onSubtitleStyleChange(next);
                     }}
+                    translateConfigured={translateConfigured}
+                    translateJob={translateJob}
+                    translateSubmitting={translateSubmitting}
+                    translateError={translateError}
+                    onTranslateSubtitle={onTranslateSubtitle}
                   />
                 </PlayerSheet>
               ) : (
@@ -512,6 +585,11 @@ export function PlayerBar({
                     onInteract();
                     onSubtitleStyleChange(next);
                   }}
+                  translateConfigured={translateConfigured}
+                  translateJob={translateJob}
+                  translateSubmitting={translateSubmitting}
+                  translateError={translateError}
+                  onTranslateSubtitle={onTranslateSubtitle}
                 />
               ))}
           </div>

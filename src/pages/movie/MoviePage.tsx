@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Film,
   HardDrive,
+  Languages,
   Play,
   RotateCcw,
   RotateCw,
@@ -16,6 +17,7 @@ import {
 } from "lucide-react";
 import { useParams } from "react-router";
 import { api, type MediaProbe, type ProgressResponse, type SubtitleTrackResponse } from "@/api";
+import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { BannerTrailer } from "@/components/media/BannerTrailer";
@@ -33,6 +35,12 @@ import { artStyle } from "@/lib/art";
 import { cx } from "@/lib/cx";
 import { formatBytes, formatClock, formatDuration } from "@/lib/format";
 import { CONTINUE_MIN_SECS, watchedPercent, type LibraryItem } from "@/lib/library";
+import {
+  findTranslateJob,
+  hasEnglishTrack,
+  hasVietnameseTrack,
+  translateStageLabel,
+} from "@/pages/queue/chapterScan";
 import styles from "./MoviePage.module.scss";
 
 export function MoviePage() {
@@ -113,6 +121,39 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
   const [probeLoading, setProbeLoading] = useState(true);
   const [clearing, setClearing] = useState(false);
   const [clearError, setClearError] = useState<string | null>(null);
+  const [translateSubmitting, setTranslateSubmitting] = useState(false);
+  const [translateError, setTranslateError] = useState<string | null>(null);
+  const activity = useActivity();
+  const refreshActivity = useRefreshActivity();
+  const translateConfigured = Boolean(activity?.subtitle_translate?.configured);
+  const translateJob = findTranslateJob(activity?.subtitle_translate, item.id);
+  const translateRunning = Boolean(
+    translateJob &&
+      (translateJob.status === "queued" || translateJob.status === "extracting" || translateJob.status === "running"),
+  );
+  const canTranslateVi =
+    translateConfigured &&
+    subtitles !== null &&
+    !hasVietnameseTrack(subtitles) &&
+    hasEnglishTrack(subtitles);
+
+  useEffect(() => {
+    if (translateJob?.status !== "done") return;
+    api.listSubtitles(item.id).then(setSubtitles, () => undefined);
+  }, [item.id, translateJob?.job_id, translateJob?.status]);
+
+  const handleTranslateVi = async () => {
+    setTranslateSubmitting(true);
+    setTranslateError(null);
+    try {
+      await api.translateSubtitle(item.id);
+      refreshActivity();
+    } catch (cause) {
+      setTranslateError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setTranslateSubmitting(false);
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -294,6 +335,22 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
                   {trailerOn ? "Stop trailer" : "Watch trailer"}
                 </Button>
               )}
+              {translateRunning && translateJob ? (
+                <ButtonLink to={paths.activity} size="lg" variant="secondary" icon={Languages}>
+                  {translateStageLabel(translateJob.stage, translateJob.progress_text)} ·{" "}
+                  {Math.round(translateJob.progress * 100)}%
+                </ButtonLink>
+              ) : canTranslateVi ? (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  icon={Languages}
+                  disabled={translateSubmitting}
+                  onClick={() => void handleTranslateVi()}
+                >
+                  {translateSubmitting ? "Queueing…" : "Translate VI"}
+                </Button>
+              ) : null}
               {progress && (
                 <Button
                   variant="ghost"
@@ -307,6 +364,7 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
               )}
             </div>
             {clearError && <p className={styles.inlineError}>{clearError}</p>}
+            {translateError && <p className={styles.inlineError}>{translateError}</p>}
           </div>
         </div>
       </header>

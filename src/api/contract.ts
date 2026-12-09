@@ -23,6 +23,7 @@ import type {
   TemporaryPasswordResponse,
   TitleSummary,
   TrailerResponse,
+  TranslateJobSnapshot,
   UserId,
   UserResponse,
 } from "./types";
@@ -62,6 +63,8 @@ export interface AureoleApi {
   probeMovie(movieId: MediaId, signal?: AbortSignal): Promise<MediaProbe>;
   /** GET /api/movies/{id}/subtitles */
   listSubtitles(movieId: MediaId, signal?: AbortSignal): Promise<SubtitleTrackResponse[]>;
+  /** POST /api/movies/{id}/subtitles/translate */
+  translateSubtitle(movieId: MediaId): Promise<TranslateJobSnapshot>;
   /** PUT /api/movies/{id}/subtitles/{track_id}/sync */
   saveSubtitleSync(
     movieId: MediaId,

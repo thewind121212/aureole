@@ -9,6 +9,7 @@ export const paths = {
   live: "/live",
   /** `channelId` is the channel's number, as LiveChannel.id. */
   liveChannel: (channelId: string) => `/live/${encodeURIComponent(channelId)}`,
+  activity: "/activity",
   person: (personId: string) => `/people/${encodeURIComponent(personId)}`,
   signIn: (next?: string) => (next && next !== "/" ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"),
   choosePassword: "/choose-password",

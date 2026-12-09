@@ -1,6 +1,8 @@
 import { useRef, useState, type PointerEvent } from "react";
-import { Check, Minus, Plus, RotateCcw } from "lucide-react";
+import { Check, Languages, Minus, Plus, RotateCcw } from "lucide-react";
+import type { TranslateJobSnapshot } from "@/api";
 import { cx } from "@/lib/cx";
+import { hasEnglishTrack, hasVietnameseTrack, translateStageLabel } from "@/pages/queue/chapterScan";
 import { formatSubtitleOffset, type SubtitleState } from "./playback";
 import {
   DEFAULT_SUBTITLE_STYLE,
@@ -29,6 +31,11 @@ interface SubtitleSettingsPopoverProps {
   onNudgeSubtitle: (deltaMs: number) => void;
   onResetSubtitle: () => void;
   onStyleChange: (next: SubtitleStyle) => void;
+  translateConfigured?: boolean;
+  translateJob?: TranslateJobSnapshot | null;
+  translateSubmitting?: boolean;
+  translateError?: string | null;
+  onTranslateSubtitle?: () => void;
   /** Inside a sheet on a small player, which gives the frame and the size. */
   inSheet?: boolean;
 }
@@ -40,6 +47,11 @@ export function SubtitleSettingsPopover({
   onNudgeSubtitle,
   onResetSubtitle,
   onStyleChange,
+  translateConfigured = false,
+  translateJob = null,
+  translateSubmitting = false,
+  translateError = null,
+  onTranslateSubtitle,
   inSheet = false,
 }: SubtitleSettingsPopoverProps) {
   const [tab, setTab] = useState<"tracks" | "style">("tracks");
@@ -50,6 +62,16 @@ export function SubtitleSettingsPopover({
 
   const manyTracks = subtitles.tracks.length > 6;
   const wideLayout = tab === "style" || manyTracks;
+  const hasVi = hasVietnameseTrack(subtitles.tracks);
+  const hasEn = hasEnglishTrack(subtitles.tracks);
+  const jobRunning = Boolean(
+    translateJob &&
+      (translateJob.status === "queued" || translateJob.status === "extracting" || translateJob.status === "running"),
+  );
+  const showTranslateBox =
+    translateConfigured &&
+    Boolean(onTranslateSubtitle) &&
+    (jobRunning || translateSubmitting || (!hasVi && hasEn) || translateJob?.status === "error" || Boolean(translateError));
 
   return (
     <div
@@ -111,6 +133,43 @@ export function SubtitleSettingsPopover({
             })}
             {subtitles.tracks.length === 0 && <p className={styles.empty}>No text subtitles in this file.</p>}
           </div>
+
+          {showTranslateBox && (
+            <div className={styles.translateSection}>
+              {jobRunning && translateJob ? (
+                <div className={styles.translateProgress}>
+                  <div className={styles.translateHead}>
+                    <span className={styles.translateLabel}>
+                      <Languages aria-hidden />
+                      {translateStageLabel(translateJob.stage, translateJob.progress_text)}
+                    </span>
+                    <span className={styles.translatePct}>{Math.round(translateJob.progress * 100)}%</span>
+                  </div>
+                  <div className={styles.translateBar}>
+                    <div
+                      className={styles.translateFill}
+                      style={{ width: `${Math.max(4, Math.round(translateJob.progress * 100))}%` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className={styles.translateBtn}
+                    disabled={translateSubmitting}
+                    onClick={onTranslateSubtitle}
+                  >
+                    <Languages aria-hidden />
+                    <span>{translateSubmitting ? "Starting translation…" : "Translate to Vietnamese (AI)"}</span>
+                  </button>
+                  {(translateError || translateJob?.error) && (
+                    <p className={styles.translateErr}>{translateError ?? translateJob?.error}</p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           {subtitles.activeTrackId !== null && (
             <div className={styles.syncSection}>

@@ -1,5 +1,6 @@
 import { ArrowLeft, Check, ChevronDown, Play, RotateCw, SkipForward, SlidersHorizontal } from "lucide-react";
 import { Link } from "react-router";
+import type { ChapterResponse } from "@/api";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/lib/cx";
 import { formatClock } from "@/lib/format";
@@ -40,11 +41,13 @@ interface PlayerOverlaysProps {
   seekFlash: SeekFlash | null;
   resumedAtSecs: number;
   subNotice: string | null;
+  skipChapter: ChapterResponse | null;
   next: LibraryItem | null;
   showUpNext: boolean;
   nextCountdown: number | null;
   onTogglePlay: () => void;
   onSkip: (deltaSecs: number) => void;
+  onSkipChapter: (chapter: ChapterResponse) => void;
   onStartOver: () => void;
   onRetry: () => void;
   onPlayNext: () => void;
@@ -70,11 +73,13 @@ export function PlayerOverlays({
   seekFlash,
   resumedAtSecs,
   subNotice,
+  skipChapter,
   next,
   showUpNext,
   nextCountdown,
   onTogglePlay,
   onSkip,
+  onSkipChapter,
   onStartOver,
   onRetry,
   onPlayNext,
@@ -290,6 +295,27 @@ export function PlayerOverlays({
             </div>
           </div>
         </div>
+      )}
+
+      {skipChapter && !isError && !(next && showUpNext) && (
+        <button
+          type="button"
+          className={styles.skipBtn}
+          title={`${skipChapter.kind === "intro" ? "Skip Intro" : skipChapter.kind === "recap" ? "Skip Recap" : "Skip Credits"} (S)`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSkipChapter(skipChapter);
+          }}
+        >
+          <span>
+            {skipChapter.kind === "intro"
+              ? "Skip Intro"
+              : skipChapter.kind === "recap"
+                ? "Skip Recap"
+                : "Skip Credits"}
+          </span>
+          <SkipForward aria-hidden />
+        </button>
       )}
 
       {next && showUpNext && !isError && (

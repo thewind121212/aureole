@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { useNavigate } from "react-router";
-import type { AudioTrackResponse, MediaId, ProgressResponse, SessionResponse } from "@/api";
+import { api, type AudioTrackResponse, type ChapterResponse, type MediaId, type ProgressResponse, type SessionResponse } from "@/api";
+import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { useMiniWindow } from "@/components/player/NowPlaying";
 import { paths } from "@/app/paths";
 import { cx } from "@/lib/cx";
 import { headline, type LibraryItem, type ShowGroup } from "@/lib/library";
+import { findTranslateJob } from "@/pages/queue/chapterScan";
 import { EpisodeSwitch } from "./EpisodeSwitch";
 import { EpisodesDrawer } from "./EpisodesDrawer";
 import { Playback, type Phase, type SubtitleState } from "./playback";
@@ -71,6 +73,8 @@ const emptySubtitles: SubtitleState = {
   notice: null,
 };
 
+const EMPTY_CHAPTERS: readonly ChapterResponse[] = [];
+
 function formatResolution(width: number, height: number): ResolutionBadge | null {
   if (height <= 0 || width <= 0) return null;
   if (height >= 2000 || width >= 3600) return { label: "4K", is4K: true };
@@ -116,6 +120,13 @@ export function Player({
 }: PlayerProps) {
   const navigate = useNavigate();
   const { user } = useCurrentUser();
+  const activity = useActivity();
+  const refreshActivity = useRefreshActivity();
+  const [translateSubmitting, setTranslateSubmitting] = useState(false);
+  const [translateError, setTranslateError] = useState<string | null>(null);
+  const lastTranslatedJobId = useRef<string | null>(null);
+  const translateConfigured = Boolean(activity?.subtitle_translate?.configured);
+  const translateJob = findTranslateJob(activity?.subtitle_translate, item.id);
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const playbackRef = useRef<Playback | null>(null);
@@ -171,6 +182,16 @@ export function Player({
   const seekSeq = useRef(0);
   const lastTap = useRef<{ time: number; side: "left" | "right" | "center" }>({ time: 0, side: "center" });
 
+  const chapters = session?.chapters ?? EMPTY_CHAPTERS;
+  const activeSkippable = useMemo(() => {
+    if (chapters.length === 0 || duration <= 0) return null;
+    return (
+      chapters.find(
+        (ch) => ch.kind !== "chapter" && currentTime >= ch.start_secs && currentTime < ch.end_secs - 0.5,
+      ) ?? null
+    );
+  }, [chapters, currentTime, duration]);
+
   // Refs for latest state inside timers/event listeners without re-binding.
   const stateRef = useRef({
     paused,
@@ -185,6 +206,7 @@ export function Player({
     expanded,
     mini,
     pendingEpisode,
+    activeSkippable,
   });
   stateRef.current = {
     paused,
@@ -199,7 +221,29 @@ export function Player({
     expanded,
     mini,
     pendingEpisode,
+    activeSkippable,
   };
+
+  // Auto-reload subtitle tracks and switch to Vietnamese the moment AI translation completes.
+  useEffect(() => {
+    if (translateJob?.status !== "done") return;
+    if (lastTranslatedJobId.current === translateJob.job_id) return;
+    lastTranslatedJobId.current = translateJob.job_id;
+    void playbackRef.current?.reloadSubtitles(true);
+  }, [translateJob?.job_id, translateJob?.status]);
+
+  const handleTranslateSubtitle = useCallback(async () => {
+    setTranslateSubmitting(true);
+    setTranslateError(null);
+    try {
+      await api.translateSubtitle(item.id);
+      refreshActivity();
+    } catch (cause) {
+      setTranslateError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setTranslateSubmitting(false);
+    }
+  }, [item.id, refreshActivity]);
 
   const clearCountdown = useCallback(() => {
     window.clearInterval(countdownTimer.current);
@@ -289,6 +333,23 @@ export function Player({
       flashTimer.current = window.setTimeout(() => setSeekFlash(null), 650);
     },
     [bumpHud, seekTo],
+  );
+
+  const skipChapter = useCallback(
+    (chapter: ChapterResponse) => {
+      if (
+        chapter.kind === "credits" &&
+        next &&
+        stateRef.current.duration > 0 &&
+        chapter.end_secs >= stateRef.current.duration - 15
+      ) {
+        goNext();
+        return;
+      }
+      seekTo(chapter.end_secs);
+      bumpHud();
+    },
+    [bumpHud, goNext, next, seekTo],
   );
 
   const setVolume = useCallback(
@@ -578,6 +639,13 @@ export function Player({
             goNext();
           }
           break;
+        case "s":
+        case "S":
+          if (stateRef.current.activeSkippable) {
+            e.preventDefault();
+            skipChapter(stateRef.current.activeSkippable);
+          }
+          break;
         case "[": {
           const idx = PLAYBACK_SPEEDS.indexOf(stateRef.current.playbackRate as (typeof PLAYBACK_SPEEDS)[number]);
           const slower = idx > 0 ? PLAYBACK_SPEEDS[idx - 1] : undefined;
@@ -614,6 +682,7 @@ export function Player({
     setVolume,
     show,
     skipBy,
+    skipChapter,
     toggleFullscreen,
     toggleMute,
     togglePip,
@@ -812,10 +881,16 @@ export function Player({
   const isError = phase.kind === "busy" || phase.kind === "failed";
   const showHud =
     hudVisible || paused || scrubbing || activeMenu !== "none" || asking || subtitles.dirty || isError;
+  const inFinalCredits =
+    activeSkippable?.kind === "credits" &&
+    duration > 60 &&
+    activeSkippable.end_secs >= duration - 15;
   const showUpNext =
     Boolean(next) &&
     !nextDismissed &&
-    (nextCountdown !== null || (duration > 60 && currentTime > 0 && duration - currentTime <= UP_NEXT_LEAD_SECS));
+    (inFinalCredits ||
+      nextCountdown !== null ||
+      (duration > 60 && currentTime > 0 && duration - currentTime <= UP_NEXT_LEAD_SECS));
 
   return (
     <SheetHostsContext value={sheetHosts}>
@@ -877,7 +952,9 @@ export function Player({
           }}
           onSeeked={() => {
             const video = videoRef.current;
-            if (video) setCurrentTime(video.currentTime);
+            if (!video) return;
+            setCurrentTime(video.currentTime);
+            if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) setBuffering(false);
           }}
           onEnded={() => {
             setPaused(true);
@@ -917,11 +994,13 @@ export function Player({
             seekFlash={seekFlash}
             resumedAtSecs={resumedAtSecs}
             subNotice={subtitles.notice}
+            skipChapter={activeMenu !== "none" || asking ? null : activeSkippable}
             next={next}
             showUpNext={showUpNext}
             nextCountdown={nextCountdown}
             onTogglePlay={togglePlay}
             onSkip={skipBy}
+            onSkipChapter={skipChapter}
             onStartOver={() => {
               setResumedAtSecs(0);
               seekTo(0);
@@ -967,6 +1046,7 @@ export function Player({
             pipSupported={pipSupported}
             audioTracks={audioTracks}
             audioTrack={audioTrack}
+            chapters={chapters}
             subtitles={subtitles}
             subtitleStyle={subtitleStyle}
             hasEpisodes={Boolean(show)}
@@ -995,6 +1075,11 @@ export function Player({
             onNudgeSubtitle={(deltaMs) => playbackRef.current?.nudgeSubtitleOffset(deltaMs)}
             onResetSubtitle={() => playbackRef.current?.setSubtitleOffset(0)}
             onSubtitleStyleChange={setSubtitleStyle}
+            translateConfigured={translateConfigured}
+            translateJob={translateJob}
+            translateSubmitting={translateSubmitting}
+            translateError={translateError}
+            onTranslateSubtitle={() => void handleTranslateSubtitle()}
             onToggleFill={() => {
               setFillMode((prevFill) => !prevFill);
               bumpHud();

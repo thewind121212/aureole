@@ -93,6 +93,10 @@
     transform: translateY(10px);
     pointer-events: none;
   }
+
+  .skipBtn {
+    bottom: 24px;
+  }
 }
 
 // ------------------------------------------------------------------ top HUD
@@ -627,9 +631,41 @@
   pointer-events: none;
 }
 
+.chapterBand {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.chapterIntro {
+  background: rgba(255, 206, 92, 0.78);
+}
+
+.chapterRecap {
+  background: rgba(85, 230, 255, 0.72);
+}
+
+.chapterCredits {
+  background: rgba(255, 138, 101, 0.78);
+}
+
+.chapterTick {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  z-index: 2;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(7, 8, 12, 0.95);
+  pointer-events: none;
+}
+
 .thumb {
   position: absolute;
   top: 50%;
+  z-index: 3;
   width: 14px;
   height: 14px;
   border-radius: 50%;
@@ -658,6 +694,28 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
+}
+
+.tooltipChapter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 10px;
+  max-width: 220px;
+}
+
+.tooltipTitle {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.82);
+  line-height: 1.2;
+}
+
+.tooltipTime {
+  line-height: 1.2;
 }
 
 .row {
@@ -717,121 +775,73 @@
 }
 
 .vol {
-  position: relative;
   display: inline-flex;
   align-items: center;
-
-  // Invisible hover bridge so moving mouse up from the speaker icon into the vertical slider never closes it.
-  &::before {
-    content: "";
-    position: absolute;
-    left: -4px;
-    right: -4px;
-    bottom: 100%;
-    height: 14px;
-    pointer-events: none;
-  }
-
-  &:hover::before,
-  &:focus-within::before,
-  &.volOpen::before {
-    pointer-events: auto;
-  }
+  gap: space(1);
 }
 
-.volPop {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 10px);
-  z-index: 25;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: space(3);
-  width: 44px;
-  padding: space(3) space(2) space(4);
-  border-radius: radius("pill");
-  background: rgba(16, 17, 24, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-50%, 8px) scale(0.94);
-  transform-origin: bottom center;
-  transition:
-    opacity 180ms $ease-out,
-    transform 200ms $ease-spring;
-
-  .vol:hover &,
-  .vol:focus-within &,
-  .vol.volOpen & {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translate(-50%, 0) scale(1);
-  }
-
-  @include respond-below("sm") {
-    display: none;
-  }
-}
-
-.volPct {
-  font-size: 0.625rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: color("glow");
-  line-height: 1;
-  padding-bottom: 2px;
-}
-
-.volVertical {
+.volHorizontal {
   position: relative;
   display: flex;
-  justify-content: center;
-  width: 24px;
-  height: 104px;
+  align-items: center;
+  width: 84px;
+  height: 28px;
+  margin-right: space(1);
   cursor: pointer;
   touch-action: none;
   outline: none;
 
-  &:focus-visible .volTrackV {
+  &:focus-visible .volTrackH {
     outline: 2px solid color("glow");
     outline-offset: 4px;
   }
+
+  @media (pointer: coarse) {
+    display: none;
+  }
+
+  @container (max-width: 479.98px) {
+    display: none;
+  }
 }
 
-.volTrackV {
+.volTrackH {
   position: relative;
-  width: 5px;
-  height: 100%;
+  width: 100%;
+  height: 4px;
   border-radius: radius("pill");
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
+  @include transition(height);
+
+  .volHorizontal:hover &,
+  .volDragging & {
+    height: 5px;
+  }
 }
 
-.volFillV {
+.volFillH {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0 auto 0 0;
   border-radius: radius("pill");
-  background: linear-gradient(to top, color("accent"), color("glow"));
+  background: linear-gradient(to right, color("accent"), color("glow"));
+  pointer-events: none;
 }
 
-.volThumbV {
+.volThumbH {
   position: absolute;
-  left: 50%;
-  width: 13px;
-  height: 13px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 10px color("accent");
-  transform: translate(-50%, 50%) scale(0.92);
+  box-shadow: 0 0 0 3px rgba(149, 101, 248, 0.5);
+  transform: translate(-50%, -50%) scale(0.92);
+  pointer-events: none;
   @include transition(transform);
 
-  .volVertical:hover &,
+  .volHorizontal:hover &,
   .volDragging & {
-    transform: translate(-50%, 50%) scale(1.15);
+    transform: translate(-50%, -50%) scale(1.18);
   }
 }
 
@@ -1067,6 +1077,52 @@
   margin-top: space(2);
 }
 
+.skipBtn {
+  @include reset-button;
+  @include focus-ring;
+  position: absolute;
+  right: space(4);
+  bottom: 108px;
+  z-index: 21;
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  height: 40px;
+  padding: 0 space(4);
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(14, 15, 22, 0.88);
+  backdrop-filter: blur(14px);
+  color: #fff;
+  font-size: font-size("sm");
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  transition:
+    bottom 260ms $ease-out,
+    background-color 160ms $ease-out,
+    border-color 160ms $ease-out,
+    box-shadow 160ms $ease-out;
+  @include enter(fade-in, "base");
+
+  svg {
+    width: 16px;
+    height: 16px;
+    color: color("glow");
+  }
+
+  &:hover {
+    background: rgba(24, 26, 38, 0.96);
+    border-color: color("accent");
+    box-shadow: 0 12px 36px rgba(149, 101, 248, 0.32);
+  }
+
+  @include respond("md") {
+    right: space(8);
+  }
+}
+
 .upNext {
   position: absolute;
   right: space(4);
@@ -1182,6 +1238,14 @@
 
   .savedBadge {
     display: none;
+  }
+
+  .skipBtn {
+    right: space(2);
+    bottom: 74px;
+    height: 34px;
+    padding: 0 space(3);
+    font-size: font-size("xs");
   }
 
   // Up in the corner, clear of the centre buttons on a short player.
