@@ -6,6 +6,7 @@ import { formatClock } from "@/lib/format";
 import type { LibraryItem } from "@/lib/library";
 import type { Phase } from "./playback";
 import { QUALITY_OPTIONS, type QualityPreset } from "./playerPrefs";
+import { PlayerSheet, type SheetPlacement } from "./PlayerSheet";
 import styles from "./Player.module.scss";
 
 export interface ResolutionBadge {
@@ -34,6 +35,8 @@ interface PlayerOverlaysProps {
   qualityOpen: boolean;
   onToggleQuality: () => void;
   onSelectQuality: (preset: QualityPreset) => void;
+  /** Set when the player is too small for pop-ups: the quality list opens as a sheet. */
+  sheet: SheetPlacement | null;
   seekFlash: SeekFlash | null;
   resumedAtSecs: number;
   subNotice: string | null;
@@ -63,6 +66,7 @@ export function PlayerOverlays({
   qualityOpen,
   onToggleQuality,
   onSelectQuality,
+  sheet,
   seekFlash,
   resumedAtSecs,
   subNotice,
@@ -129,37 +133,69 @@ export function PlayerOverlays({
               <ChevronDown className={cx(styles.qualityChev, qualityOpen && styles.qualityChevOpen)} aria-hidden />
             </button>
 
-            {qualityOpen && (
-              <div className={styles.qualityPopover} role="menu" aria-label="Streaming quality">
-                <div className={styles.qualityHead}>
-                  <span>Streaming quality</span>
-                  {streamBadge && <span className={styles.qualityStreamTag}>{streamBadge}</span>}
-                </div>
-                <div className={styles.qualityList}>
-                  {availableOptions.map((opt) => {
-                    const active = opt.value === quality;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={active}
-                        className={cx(styles.qualityItem, active && styles.qualityItemActive)}
-                        onClick={() => onSelectQuality(opt.value)}
-                      >
-                        <span className={styles.qualityCopy}>
-                          <span className={styles.qualityLabel}>{opt.label}</span>
-                          <span className={styles.qualityDetail}>
-                            {opt.value === "auto" && resolution ? `Currently ${resolution.label}` : opt.detail}
+            {qualityOpen &&
+              (sheet ? (
+                <PlayerSheet
+                  placement={sheet}
+                  title="Streaming quality"
+                  aside={streamBadge}
+                  onClose={onToggleQuality}
+                >
+                  <div className={styles.qualityList} role="menu" aria-label="Streaming quality">
+                    {availableOptions.map((opt) => {
+                      const active = opt.value === quality;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          className={cx(styles.qualityItem, active && styles.qualityItemActive)}
+                          onClick={() => onSelectQuality(opt.value)}
+                        >
+                          <span className={styles.qualityCopy}>
+                            <span className={styles.qualityLabel}>{opt.label}</span>
+                            <span className={styles.qualityDetail}>
+                              {opt.value === "auto" && resolution ? `Currently ${resolution.label}` : opt.detail}
+                            </span>
                           </span>
-                        </span>
-                        {active && <Check className={styles.qualityCheck} aria-hidden />}
-                      </button>
-                    );
-                  })}
+                          {active && <Check className={styles.qualityCheck} aria-hidden />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </PlayerSheet>
+              ) : (
+                <div className={styles.qualityPopover} role="menu" aria-label="Streaming quality">
+                  <div className={styles.qualityHead}>
+                    <span>Streaming quality</span>
+                    {streamBadge && <span className={styles.qualityStreamTag}>{streamBadge}</span>}
+                  </div>
+                  <div className={styles.qualityList}>
+                    {availableOptions.map((opt) => {
+                      const active = opt.value === quality;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          className={cx(styles.qualityItem, active && styles.qualityItemActive)}
+                          onClick={() => onSelectQuality(opt.value)}
+                        >
+                          <span className={styles.qualityCopy}>
+                            <span className={styles.qualityLabel}>{opt.label}</span>
+                            <span className={styles.qualityDetail}>
+                              {opt.value === "auto" && resolution ? `Currently ${resolution.label}` : opt.detail}
+                            </span>
+                          </span>
+                          {active && <Check className={styles.qualityCheck} aria-hidden />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
+              ))}
           </div>
         </div>
       </header>

@@ -1,10 +1,11 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
-import { Captions, Check, ListVideo, Volume2 } from "lucide-react";
+import { Captions, Check, ListVideo, RectangleHorizontal, Volume2 } from "lucide-react";
 import type { AudioTrackResponse } from "@/api";
 import { cx } from "@/lib/cx";
 import { formatClock } from "@/lib/format";
 import { formatSubtitleOffset, type SubtitleState } from "./playback";
 import type { SubtitleStyle } from "./playerPrefs";
+import { PlayerSheet, type SheetPlacement } from "./PlayerSheet";
 import { SubtitleSettingsPopover } from "./SubtitleSettingsPopover";
 import styles from "./Player.module.scss";
 
@@ -45,6 +46,12 @@ interface PlayerBarProps {
   onTogglePip: () => void;
   onToggleFullscreen: () => void;
   onInteract: () => void;
+  /** Set when the player is too small for pop-ups: the menus open as a sheet instead. */
+  sheet: SheetPlacement | null;
+  theater: boolean;
+  /** Theater mode only means something inline on a wide enough screen. */
+  showTheater: boolean;
+  onToggleTheater: () => void;
 }
 
 export function PlayerBar({
@@ -81,6 +88,10 @@ export function PlayerBar({
   onTogglePip,
   onToggleFullscreen,
   onInteract,
+  sheet,
+  theater,
+  showTheater,
+  onToggleTheater,
 }: PlayerBarProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const volRef = useRef<HTMLDivElement>(null);
@@ -211,6 +222,41 @@ export function PlayerBar({
     onInteract();
     onActiveMenuChange(activeMenu === kind ? "none" : kind);
   };
+  const closeMenu = () => onActiveMenuChange("none");
+
+  const audioItems = audioTracks.map((track) => (
+                    <button
+                      key={track.track_id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={audioTrack === track.track_id}
+                      className={cx(styles.popItem, audioTrack === track.track_id && styles.popSelected)}
+                      onClick={() => {
+                        onSelectAudio(track.track_id);
+                        onActiveMenuChange("none");
+                      }}
+                    >
+                      <span>{track.label}</span>
+                      {audioTrack === track.track_id && <Check aria-hidden />}
+                    </button>
+                  ));
+
+  const speedItems = PLAYBACK_SPEEDS.map((rate) => (
+                  <button
+                    key={rate}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={playbackRate === rate}
+                    className={cx(styles.popItem, playbackRate === rate && styles.popSelected)}
+                    onClick={() => {
+                      onSpeed(rate);
+                      onActiveMenuChange("none");
+                    }}
+                  >
+                    <span>{rate === 1 ? "Normal" : `${rate}x`}</span>
+                    {playbackRate === rate && <Check aria-hidden />}
+                  </button>
+                ));
 
   const ccLabel = activeSub
     ? subtitles.offsetMs !== 0 || subtitles.dirty
@@ -391,27 +437,19 @@ export function PlayerBar({
                 <Volume2 aria-hidden />
                 <span className={styles.hideSm}>Audio</span>
               </button>
-              {activeMenu === "audio" && (
-                <div className={styles.popover} role="menu" aria-label="Audio tracks">
-                  <div className={styles.popTitle}>Audio</div>
-                  {audioTracks.map((track) => (
-                    <button
-                      key={track.track_id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={audioTrack === track.track_id}
-                      className={cx(styles.popItem, audioTrack === track.track_id && styles.popSelected)}
-                      onClick={() => {
-                        onSelectAudio(track.track_id);
-                        onActiveMenuChange("none");
-                      }}
-                    >
-                      <span>{track.label}</span>
-                      {audioTrack === track.track_id && <Check aria-hidden />}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {activeMenu === "audio" &&
+                (sheet ? (
+                  <PlayerSheet placement={sheet} title="Audio" onClose={closeMenu}>
+                    <div className={styles.sheetList} role="menu" aria-label="Audio tracks">
+                      {audioItems}
+                    </div>
+                  </PlayerSheet>
+                ) : (
+                  <div className={styles.popover} role="menu" aria-label="Audio tracks">
+                    <div className={styles.popTitle}>Audio</div>
+                    {audioItems}
+                  </div>
+                ))}
             </div>
           )}
 
@@ -430,25 +468,47 @@ export function PlayerBar({
               <Captions aria-hidden />
               <span>{ccLabel}</span>
             </button>
-            {activeMenu === "subtitles" && (
-              <SubtitleSettingsPopover
-                subtitles={subtitles}
-                style={subtitleStyle}
-                onSelectSubtitle={onSelectSubtitle}
-                onNudgeSubtitle={(deltaMs) => {
-                  onInteract();
-                  onNudgeSubtitle(deltaMs);
-                }}
-                onResetSubtitle={() => {
-                  onInteract();
-                  onResetSubtitle();
-                }}
-                onStyleChange={(next) => {
-                  onInteract();
-                  onSubtitleStyleChange(next);
-                }}
-              />
-            )}
+            {activeMenu === "subtitles" &&
+              (sheet ? (
+                <PlayerSheet placement={sheet} title="Subtitles" onClose={closeMenu}>
+                  <SubtitleSettingsPopover
+                    inSheet
+                    subtitles={subtitles}
+                    style={subtitleStyle}
+                    onSelectSubtitle={onSelectSubtitle}
+                    onNudgeSubtitle={(deltaMs) => {
+                      onInteract();
+                      onNudgeSubtitle(deltaMs);
+                    }}
+                    onResetSubtitle={() => {
+                      onInteract();
+                      onResetSubtitle();
+                    }}
+                    onStyleChange={(next) => {
+                      onInteract();
+                      onSubtitleStyleChange(next);
+                    }}
+                  />
+                </PlayerSheet>
+              ) : (
+                <SubtitleSettingsPopover
+                  subtitles={subtitles}
+                  style={subtitleStyle}
+                  onSelectSubtitle={onSelectSubtitle}
+                  onNudgeSubtitle={(deltaMs) => {
+                    onInteract();
+                    onNudgeSubtitle(deltaMs);
+                  }}
+                  onResetSubtitle={() => {
+                    onInteract();
+                    onResetSubtitle();
+                  }}
+                  onStyleChange={(next) => {
+                    onInteract();
+                    onSubtitleStyleChange(next);
+                  }}
+                />
+              ))}
           </div>
 
           <div className={cx(styles.menuWrap, styles.hideCompact)}>
@@ -462,27 +522,19 @@ export function PlayerBar({
             >
               {playbackRate}x
             </button>
-            {activeMenu === "speed" && (
-              <div className={styles.popover} role="menu" aria-label="Playback speed">
-                <div className={styles.popTitle}>Speed</div>
-                {PLAYBACK_SPEEDS.map((rate) => (
-                  <button
-                    key={rate}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={playbackRate === rate}
-                    className={cx(styles.popItem, playbackRate === rate && styles.popSelected)}
-                    onClick={() => {
-                      onSpeed(rate);
-                      onActiveMenuChange("none");
-                    }}
-                  >
-                    <span>{rate === 1 ? "Normal" : `${rate}x`}</span>
-                    {playbackRate === rate && <Check aria-hidden />}
-                  </button>
-                ))}
-              </div>
-            )}
+            {activeMenu === "speed" &&
+              (sheet ? (
+                <PlayerSheet placement={sheet} title="Speed" onClose={closeMenu}>
+                  <div className={styles.sheetList} role="menu" aria-label="Playback speed">
+                    {speedItems}
+                  </div>
+                </PlayerSheet>
+              ) : (
+                <div className={styles.popover} role="menu" aria-label="Playback speed">
+                  <div className={styles.popTitle}>Speed</div>
+                  {speedItems}
+                </div>
+              ))}
           </div>
 
           <button
@@ -510,6 +562,19 @@ export function PlayerBar({
                 <rect x="3" y="5" width="18" height="14" rx="2" />
                 <rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" />
               </svg>
+            </button>
+          )}
+
+          {showTheater && (
+            <button
+              type="button"
+              className={cx(styles.iconBtn, styles.hideXs, theater && styles.btnActive)}
+              aria-label={theater ? "Default view" : "Theater mode"}
+              aria-pressed={theater}
+              title={theater ? "Default view (T)" : "Theater mode (T)"}
+              onClick={onToggleTheater}
+            >
+              <RectangleHorizontal aria-hidden />
             </button>
           )}
 

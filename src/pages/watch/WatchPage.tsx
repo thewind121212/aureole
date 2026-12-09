@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCw } from "lucide-react";
 import { useParams, useSearchParams } from "react-router";
 import { paths } from "@/app/paths";
@@ -11,6 +11,20 @@ import { episodeAfter, episodeBefore, showKey, type LibraryItem } from "@/lib/li
 import { Player } from "./Player";
 import { WatchDetails } from "./WatchDetails";
 import styles from "./WatchPage.module.scss";
+
+const THEATER_KEY = "aureole.player.theater";
+
+// A phone turned on its side: the player fills the screen, and goes back to
+// the page when it is turned upright again.
+const SIDEWAYS_PHONE = "(orientation: landscape) and (pointer: coarse) and (max-height: 540px)";
+
+function readTheater(): boolean {
+  try {
+    return localStorage.getItem(THEATER_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The player sits at the top of the page, under the navbar, with what is
@@ -26,6 +40,37 @@ export function WatchPage() {
   const opened = useRef<LibraryItem | null>(null);
   // Outlives each episode's player, so fullscreen carries on to the next one.
   const frameRef = useRef<HTMLDivElement>(null);
+  const [theater, setTheater] = useState(readTheater);
+  const [expanded, setExpanded] = useState(() => window.matchMedia(SIDEWAYS_PHONE).matches);
+
+  const toggleTheater = useCallback(() => {
+    setTheater((current) => {
+      try {
+        localStorage.setItem(THEATER_KEY, current ? "0" : "1");
+      } catch {
+        // Private windows may refuse storage; theater mode still works for this visit.
+      }
+      return !current;
+    });
+  }, []);
+
+  useEffect(() => {
+    const sideways = window.matchMedia(SIDEWAYS_PHONE);
+    const follow = () => setExpanded(sideways.matches);
+    sideways.addEventListener("change", follow);
+    return () => sideways.removeEventListener("change", follow);
+  }, []);
+
+  // While the player fills the window, the page behind it must not scroll.
+  useEffect(() => {
+    if (!expanded) return;
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = before;
+    };
+  }, [expanded]);
 
   if (status === "loading") {
     return (
@@ -71,7 +116,7 @@ export function WatchPage() {
   const next = episodeAfter(library.items, item);
   return (
     <article style={artStyle(show?.name ?? item.name)}>
-      <div className={styles.stage}>
+      <div className={cx(styles.stage, expanded ? styles.expanded : theater && styles.theater)}>
         <div ref={frameRef} className={styles.frame}>
           <Player
             // A new file is a new player: its own session, progress and tracks.
@@ -86,6 +131,10 @@ export function WatchPage() {
             next={next}
             backTo={key ? paths.show(key) : item.kind === "movie" ? paths.movie(item.id) : paths.home}
             frameRef={frameRef}
+            theater={theater}
+            onToggleTheater={toggleTheater}
+            expanded={expanded}
+            onExpandedChange={setExpanded}
           />
         </div>
       </div>

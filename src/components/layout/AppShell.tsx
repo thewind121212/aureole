@@ -1,4 +1,5 @@
 import { Outlet, ScrollRestoration, useLocation } from "react-router";
+import { cx } from "@/lib/cx";
 import { Footer } from "./Footer";
 import { Navbar } from "./Navbar";
 import styles from "./AppShell.module.scss";
@@ -17,7 +18,7 @@ export function AppShell() {
       <Navbar />
       <main id="main" className={styles.main}>
         {/* Keyed by route so every page change runs its entrance choreography on render. */}
-        <div key={stageKey} className={styles.pageStage}>
+        <div key={stageKey} className={cx(styles.pageStage, stageKey === "/watch" && styles.pageStageStill)}>
           <Outlet />
         </div>
       </main>

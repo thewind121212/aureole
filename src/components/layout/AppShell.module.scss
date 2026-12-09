@@ -4,6 +4,16 @@
 
 .pageStage {
   @include enter(page-enter, "slow");
+  // Not "both": a transform kept after the entrance, even one that moves
+  // nothing, pins position: fixed inside the page to the page instead of
+  // the screen, which breaks the player's sheets and full-window mode.
+  animation-fill-mode: backwards;
+}
+
+// The watch page has its own entrance, and a phone opened on its side
+// fills the screen from the first frame.
+.pageStageStill {
+  animation: none;
 }
 
 .skip {

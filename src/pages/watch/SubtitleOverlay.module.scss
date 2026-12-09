@@ -45,6 +45,18 @@
   }
 }
 
+// Matches the side panel's width in PlayerSheet.module.scss.
+.sideOpen {
+  padding-right: calc(min(400px, 62cqw) + #{space(4)});
+}
+
+// A short player has a shorter bar, so captions lift less to clear it.
+@container (max-height: 479.98px) {
+  .lifted {
+    transform: translateY(-64px);
+  }
+}
+
 .stack {
   display: flex;
   flex-direction: column;

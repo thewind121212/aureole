@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { useNavigate } from "react-router";
 import type { AudioTrackResponse, MediaId, ProgressResponse, SessionResponse } from "@/api";
 import { useCurrentUser } from "@/app/CurrentUser";
@@ -9,6 +9,7 @@ import { EpisodesDrawer } from "./EpisodesDrawer";
 import { Playback, type Phase, type SubtitleState } from "./playback";
 import { PLAYBACK_SPEEDS, PlayerBar, type PlayerMenu } from "./PlayerBar";
 import { PlayerOverlays, type ResolutionBadge, type SeekFlash } from "./PlayerOverlays";
+import { PlayerSheet, SheetHostsContext, sheetPlacementFor, type SheetPlacement } from "./PlayerSheet";
 import {
   readPlayerPrefs,
   readSubtitleStyle,
@@ -35,6 +36,16 @@ interface PlayerProps {
    * so the next episode starts in fullscreen when this one ended there.
    */
   frameRef: RefObject<HTMLDivElement | null>;
+  /** Wide under the navbar, chosen with the theater button or T. */
+  theater: boolean;
+  onToggleTheater: () => void;
+  /**
+   * Filling the window without the browser's fullscreen: on an iPhone, which
+   * only offers its own player (no subtitles or menus of ours), and on a phone
+   * turned on its side.
+   */
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
 }
 
 const HUD_IDLE_MS = 2_800;
@@ -59,6 +70,13 @@ function formatResolution(width: number, height: number): ResolutionBadge | null
   return { label: `${height}p`, is4K: false };
 }
 
+type NativeFullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+
+/** An iPhone: no fullscreen for the page, only for a video in the iPhone's own player. */
+const videoOnlyFullscreen =
+  typeof document.documentElement.requestFullscreen !== "function" &&
+  typeof (HTMLVideoElement.prototype as NativeFullscreenVideo).webkitEnterFullscreen === "function";
+
 function describeStream(session: SessionResponse | null): string | null {
   if (!session) return null;
   if (session.decision === "DirectPlay") return "Direct Play";
@@ -80,6 +98,10 @@ export function Player({
   next,
   backTo,
   frameRef,
+  theater,
+  onToggleTheater,
+  expanded,
+  onExpandedChange,
 }: PlayerProps) {
   const navigate = useNavigate();
   const { user } = useCurrentUser();
@@ -107,6 +129,9 @@ export function Player({
   const [playbackRate, setPlaybackRateState] = useState(initialPrefs.rate);
   const [fillMode, setFillMode] = useState(false);
   const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
+  const immersive = fullscreen || expanded;
+  const [sheet, setSheet] = useState<SheetPlacement | null>(null);
+  const sheetHosts = useMemo(() => ({ frame: frameRef, player: stageRef }), [frameRef]);
   const [pipSupported, setPipSupported] = useState(false);
   const [resolution, setResolution] = useState<ResolutionBadge | null>(null);
   const [savedAtSecs, setSavedAtSecs] = useState(0);
@@ -114,6 +139,7 @@ export function Player({
   const [hudVisible, setHudVisible] = useState(true);
   const [scrubbing, setScrubbing] = useState(false);
   const [activeMenu, setActiveMenu] = useState<PlayerMenu>("none");
+  const sidePanelOpen = sheet === "side" && activeMenu !== "none";
   const [seekFlash, setSeekFlash] = useState<SeekFlash | null>(null);
   const [resumedAtSecs, setResumedAtSecs] = useState(startSecs > 5 ? Math.floor(startSecs) : 0);
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
@@ -137,6 +163,7 @@ export function Player({
     quality,
     duration,
     currentTime,
+    expanded,
   });
   stateRef.current = {
     paused,
@@ -148,6 +175,7 @@ export function Player({
     quality,
     duration,
     currentTime,
+    expanded,
   };
 
   const clearCountdown = useCallback(() => {
@@ -321,14 +349,30 @@ export function Player({
       await document.exitFullscreen().catch(() => undefined);
       return;
     }
-    const target = frameRef.current ?? stageRef.current;
-    if (target?.requestFullscreen) {
-      await target.requestFullscreen().catch(() => undefined);
+    // An iPhone cannot put the page fullscreen, only the video in its own
+    // player, which hides Safari's bars. The playback engine hands it the
+    // subtitles while it is open. This runs before any await, while the tap
+    // still counts, because iOS opens that player only in response to one.
+    if (videoOnlyFullscreen) {
+      try {
+        (videoRef.current as NativeFullscreenVideo | null)?.webkitEnterFullscreen?.();
+        setActiveMenu("none");
+      } catch {
+        // Still loading: iOS opens its player only once the video has a picture.
+      }
       return;
     }
-    const webkitVideo = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
-    webkitVideo?.webkitEnterFullscreen?.();
-  }, [bumpHud, frameRef]);
+    if (stateRef.current.expanded) {
+      onExpandedChange(false);
+      return;
+    }
+    const target = frameRef.current ?? stageRef.current;
+    if (target && typeof target.requestFullscreen === "function") {
+      await target.requestFullscreen().catch(() => onExpandedChange(true));
+      return;
+    }
+    onExpandedChange(true);
+  }, [bumpHud, frameRef, onExpandedChange]);
 
   const togglePip = useCallback(async () => {
     const video = videoRef.current;
@@ -408,6 +452,11 @@ export function Player({
         setActiveMenu("none");
         return;
       }
+      if (e.key === "Escape" && stateRef.current.expanded) {
+        e.preventDefault();
+        onExpandedChange(false);
+        return;
+      }
       // A slider or menu that already used the key (the seek bar's arrows) keeps it.
       if (e.defaultPrevented) return;
       // A focused button or link keeps Space and Enter; the other shortcuts still work.
@@ -472,6 +521,13 @@ export function Player({
           e.preventDefault();
           void toggleFullscreen();
           break;
+        case "t":
+        case "T":
+          if (!document.fullscreenElement && !stateRef.current.expanded) {
+            e.preventDefault();
+            onToggleTheater();
+          }
+          break;
         case "p":
         case "P":
           if (document.pictureInPictureEnabled) {
@@ -511,7 +567,34 @@ export function Player({
       window.clearTimeout(tapTimer.current);
       clearCountdown();
     };
-  }, [bumpHud, clearCountdown, goNext, next, setSpeed, setVolume, skipBy, toggleFullscreen, toggleMute, togglePip, togglePlay]);
+  }, [
+    bumpHud,
+    clearCountdown,
+    goNext,
+    next,
+    onExpandedChange,
+    onToggleTheater,
+    setSpeed,
+    setVolume,
+    show,
+    skipBy,
+    toggleFullscreen,
+    toggleMute,
+    togglePip,
+    togglePlay,
+  ]);
+
+  // The menus open as pop-ups on a big player and as sheets on a small one.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      setSheet(sheetPlacementFor(entry.contentRect.width, entry.contentRect.height));
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
 
   const syncBuffer = () => {
     const video = videoRef.current;
@@ -561,6 +644,26 @@ export function Player({
     void toggleFullscreen();
   };
 
+  const episodesDrawer = (inSheet: boolean) =>
+    show && (
+      <EpisodesDrawer
+        show={show}
+        currentId={item.id}
+        progressById={progressById}
+        prev={prev}
+        next={next}
+        onPrev={goPrev}
+        onNext={goNext}
+        onSelectEpisode={(id) => {
+          clearCountdown();
+          setActiveMenu("none");
+          navigate(paths.watch(id), { replace: true });
+        }}
+        onClose={() => setActiveMenu("none")}
+        inSheet={inSheet}
+      />
+    );
+
   const title = headline(item);
   const subtitle = item.kind === "episode" ? `${item.episodeCode} · ${item.name}` : item.year ? String(item.year) : null;
   const isError = phase.kind === "busy" || phase.kind === "failed";
@@ -571,172 +674,180 @@ export function Player({
     (nextCountdown !== null || (duration > 60 && currentTime > 0 && duration - currentTime <= UP_NEXT_LEAD_SECS));
 
   return (
-    <div
-      ref={stageRef}
-      className={cx(styles.player, !showHud && styles.idle, fullscreen ? styles.fullscreen : styles.inline)}
-      onPointerMove={bumpHud}
-      onMouseLeave={() => {
-        if (!paused && !scrubbing && activeMenu === "none" && !subtitles.dirty) setHudVisible(false);
-      }}
-      onDoubleClick={handleStageDoubleClick}
-    >
-      <video
-        ref={videoRef}
-        className={cx(styles.video, fillMode && styles.videoFill)}
-        playsInline
-        preload="auto"
-        poster={item.still ?? item.title?.backdrop_url ?? undefined}
-        onPointerUp={handleVideoPointerUp}
-        onWaiting={() => setBuffering(true)}
-        onPlaying={() => {
-          setBuffering(false);
-          setPaused(false);
-          syncResolution();
+    <SheetHostsContext value={sheetHosts}>
+      <div
+        ref={stageRef}
+        className={cx(
+          styles.player,
+          !showHud && styles.idle,
+          immersive ? styles.fullscreen : styles.inline,
+          sidePanelOpen && styles.sidePanelOpen,
+        )}
+        onPointerMove={bumpHud}
+        onMouseLeave={() => {
+          if (!paused && !scrubbing && activeMenu === "none" && !subtitles.dirty) setHudVisible(false);
         }}
-        onCanPlay={() => setBuffering(false)}
-        onPlay={() => {
-          setPaused(false);
-          bumpHud();
-        }}
-        onPause={() => {
-          setPaused(true);
-          setHudVisible(true);
-        }}
-        onLoadedMetadata={() => {
-          const video = videoRef.current;
-          if (!video) return;
-          if (Number.isFinite(video.duration) && video.duration > 0) setDuration(video.duration);
-          video.playbackRate = stateRef.current.playbackRate;
-          syncResolution();
-        }}
-        onDurationChange={() => {
-          const video = videoRef.current;
-          if (video && Number.isFinite(video.duration) && video.duration > 0) setDuration(video.duration);
-        }}
-        onProgress={syncBuffer}
-        onTimeUpdate={() => {
-          const video = videoRef.current;
-          if (!video) return;
-          if (!scrubbing) setCurrentTime(video.currentTime);
-          syncBuffer();
-        }}
-        onSeeked={() => {
-          const video = videoRef.current;
-          if (video) setCurrentTime(video.currentTime);
-        }}
-        onEnded={() => {
-          setPaused(true);
-          setHudVisible(true);
-          startAutoNextCountdown();
-        }}
-      />
-
-      <SubtitleOverlay
-        cues={activeCues}
-        style={subtitleStyle}
-        lifted={showHud && !isError}
-        drawerOpen={activeMenu === "episodes"}
-      />
-
-      <PlayerOverlays
-        title={title}
-        subtitle={subtitle}
-        backTo={backTo}
-        phase={phase}
-        paused={paused}
-        buffering={buffering}
-        savedAtSecs={savedAtSecs}
-        resolution={resolution}
-        sourceHeight={session?.source_height ?? 0}
-        streamBadge={describeStream(session)}
-        quality={quality}
-        qualityOpen={activeMenu === "quality"}
-        onToggleQuality={() => {
-          bumpHud();
-          setActiveMenu((prevMenu) => (prevMenu === "quality" ? "none" : "quality"));
-        }}
-        onSelectQuality={setQuality}
-        seekFlash={seekFlash}
-        resumedAtSecs={resumedAtSecs}
-        subNotice={subtitles.notice}
-        next={next}
-        showUpNext={showUpNext}
-        nextCountdown={nextCountdown}
-        onTogglePlay={togglePlay}
-        onSkip={skipBy}
-        onStartOver={() => {
-          setResumedAtSecs(0);
-          seekTo(0);
-        }}
-        onRetry={() => playbackRef.current?.retry()}
-        onPlayNext={goNext}
-        onCancelNext={() => {
-          clearCountdown();
-          setNextDismissed(true);
-        }}
-      />
-
-      {activeMenu === "episodes" && show && (
-        <EpisodesDrawer
-          show={show}
-          currentId={item.id}
-          progressById={progressById}
-          prev={prev}
-          next={next}
-          onPrev={goPrev}
-          onNext={goNext}
-          onSelectEpisode={(id) => {
-            clearCountdown();
-            setActiveMenu("none");
-            navigate(paths.watch(id), { replace: true });
+        onDoubleClick={handleStageDoubleClick}
+      >
+        <video
+          ref={videoRef}
+          className={cx(styles.video, fillMode && styles.videoFill)}
+          playsInline
+          preload="auto"
+          poster={item.still ?? item.title?.backdrop_url ?? undefined}
+          onPointerUp={handleVideoPointerUp}
+          onWaiting={() => setBuffering(true)}
+          onPlaying={() => {
+            setBuffering(false);
+            setPaused(false);
+            syncResolution();
           }}
-          onClose={() => setActiveMenu("none")}
+          onCanPlay={() => setBuffering(false)}
+          onPlay={() => {
+            setPaused(false);
+            bumpHud();
+          }}
+          onPause={() => {
+            setPaused(true);
+            setHudVisible(true);
+          }}
+          onLoadedMetadata={() => {
+            const video = videoRef.current;
+            if (!video) return;
+            if (Number.isFinite(video.duration) && video.duration > 0) setDuration(video.duration);
+            video.playbackRate = stateRef.current.playbackRate;
+            syncResolution();
+          }}
+          onDurationChange={() => {
+            const video = videoRef.current;
+            if (video && Number.isFinite(video.duration) && video.duration > 0) setDuration(video.duration);
+          }}
+          onProgress={syncBuffer}
+          onTimeUpdate={() => {
+            const video = videoRef.current;
+            if (!video) return;
+            if (!scrubbing) setCurrentTime(video.currentTime);
+            syncBuffer();
+          }}
+          onSeeked={() => {
+            const video = videoRef.current;
+            if (video) setCurrentTime(video.currentTime);
+          }}
+          onEnded={() => {
+            setPaused(true);
+            setHudVisible(true);
+            startAutoNextCountdown();
+          }}
         />
-      )}
 
-      {!isError && (
-        <PlayerBar
+        <SubtitleOverlay
+          cues={activeCues}
+          style={subtitleStyle}
+          lifted={showHud && !isError && !sidePanelOpen}
+          drawerOpen={activeMenu === "episodes" && !sheet}
+          sideOpen={sidePanelOpen}
+        />
+
+        <PlayerOverlays
+          title={title}
+          subtitle={subtitle}
+          backTo={backTo}
+          phase={phase}
           paused={paused}
-          currentTime={currentTime}
-          duration={duration}
-          bufferedEnd={bufferedEnd}
-          volume={volume}
-          muted={muted}
-          playbackRate={playbackRate}
-          fillMode={fillMode}
-          fullscreen={fullscreen}
-          pipSupported={pipSupported}
-          audioTracks={audioTracks}
-          audioTrack={audioTrack}
-          subtitles={subtitles}
-          subtitleStyle={subtitleStyle}
-          hasEpisodes={Boolean(show)}
-          activeMenu={activeMenu}
-          onActiveMenuChange={setActiveMenu}
+          buffering={buffering}
+          savedAtSecs={savedAtSecs}
+          resolution={resolution}
+          sourceHeight={session?.source_height ?? 0}
+          streamBadge={describeStream(session)}
+          quality={quality}
+          qualityOpen={activeMenu === "quality"}
+          onToggleQuality={() => {
+            bumpHud();
+            setActiveMenu((prevMenu) => (prevMenu === "quality" ? "none" : "quality"));
+          }}
+          onSelectQuality={setQuality}
+          sheet={sheet}
+          seekFlash={seekFlash}
+          resumedAtSecs={resumedAtSecs}
+          subNotice={subtitles.notice}
+          next={next}
+          showUpNext={showUpNext}
+          nextCountdown={nextCountdown}
           onTogglePlay={togglePlay}
-          onSeek={seekTo}
-          onScrubbingChange={(active) => {
-            setScrubbing(active);
-            bumpHud();
-          }}
           onSkip={skipBy}
-          onVolume={setVolume}
-          onToggleMute={toggleMute}
-          onSpeed={setSpeed}
-          onSelectAudio={(trackId) => void playbackRef.current?.switchAudio(trackId)}
-          onSelectSubtitle={(trackId) => playbackRef.current?.selectSubtitleTrack(trackId)}
-          onNudgeSubtitle={(deltaMs) => playbackRef.current?.nudgeSubtitleOffset(deltaMs)}
-          onResetSubtitle={() => playbackRef.current?.setSubtitleOffset(0)}
-          onSubtitleStyleChange={setSubtitleStyle}
-          onToggleFill={() => {
-            setFillMode((prevFill) => !prevFill);
-            bumpHud();
+          onStartOver={() => {
+            setResumedAtSecs(0);
+            seekTo(0);
           }}
-          onTogglePip={() => void togglePip()}
-          onToggleFullscreen={() => void toggleFullscreen()}
-          onInteract={bumpHud}
+          onRetry={() => playbackRef.current?.retry()}
+          onPlayNext={goNext}
+          onCancelNext={() => {
+            clearCountdown();
+            setNextDismissed(true);
+          }}
         />
-      )}
-    </div>
+
+        {activeMenu === "episodes" && show && (sheet ? (
+          <PlayerSheet placement={sheet} title="Episodes" aside={show.name} fill onClose={() => setActiveMenu("none")}>
+            {episodesDrawer(true)}
+          </PlayerSheet>
+        ) : (
+          episodesDrawer(false)
+        ))}
+
+        {!isError && (
+          <PlayerBar
+            paused={paused}
+            currentTime={currentTime}
+            duration={duration}
+            bufferedEnd={bufferedEnd}
+            volume={volume}
+            muted={muted}
+            playbackRate={playbackRate}
+            fillMode={fillMode}
+            // Filling the window on an iPhone is not fullscreen yet: the button
+            // still offers the iPhone's own player.
+            fullscreen={fullscreen || (expanded && !videoOnlyFullscreen)}
+            pipSupported={pipSupported}
+            audioTracks={audioTracks}
+            audioTrack={audioTrack}
+            subtitles={subtitles}
+            subtitleStyle={subtitleStyle}
+            hasEpisodes={Boolean(show)}
+            activeMenu={activeMenu}
+            onActiveMenuChange={setActiveMenu}
+            onTogglePlay={togglePlay}
+            onSeek={seekTo}
+            onScrubbingChange={(active) => {
+              setScrubbing(active);
+              bumpHud();
+            }}
+            onSkip={skipBy}
+            onVolume={setVolume}
+            onToggleMute={toggleMute}
+            onSpeed={setSpeed}
+            onSelectAudio={(trackId) => void playbackRef.current?.switchAudio(trackId)}
+            onSelectSubtitle={(trackId) => playbackRef.current?.selectSubtitleTrack(trackId)}
+            onNudgeSubtitle={(deltaMs) => playbackRef.current?.nudgeSubtitleOffset(deltaMs)}
+            onResetSubtitle={() => playbackRef.current?.setSubtitleOffset(0)}
+            onSubtitleStyleChange={setSubtitleStyle}
+            onToggleFill={() => {
+              setFillMode((prevFill) => !prevFill);
+              bumpHud();
+            }}
+            onTogglePip={() => void togglePip()}
+            onToggleFullscreen={() => void toggleFullscreen()}
+            onInteract={bumpHud}
+            sheet={sheet}
+            theater={theater}
+            showTheater={!immersive}
+            onToggleTheater={() => {
+              bumpHud();
+              onToggleTheater();
+            }}
+          />
+        )}
+      </div>
+    </SheetHostsContext>
   );
 }

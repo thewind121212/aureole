@@ -1,0 +1,166 @@
+// The player's menus on a small player: a bottom sheet or a side panel.
+
+.scrim {
+  background: rgba(0, 0, 0, 0.45);
+  @include enter(fade-in, "fast");
+}
+
+// Over the whole screen, navbar and page included.
+.scrimBottom {
+  position: fixed;
+  inset: 0;
+  z-index: z("sheet");
+}
+
+// Over the picture only; the panel sits on its right.
+.scrimSide {
+  position: absolute;
+  inset: 0;
+  z-index: 36;
+  // Light, so the picture and subtitles stay clear while their settings change.
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: rgba(16, 17, 24, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(20px);
+  color: #fff;
+  user-select: none;
+}
+
+.bottom {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: z("sheet");
+  width: min(100%, 640px);
+  max-height: min(78dvh, calc(100dvh - #{space(16)}));
+  margin-inline: auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-bottom: 0;
+  border-radius: radius("xl") radius("xl") 0 0;
+  box-shadow: 0 -24px 64px rgba(0, 0, 0, 0.6);
+  animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  &.fill {
+    height: min(78dvh, calc(100dvh - #{space(16)}));
+  }
+}
+
+.side {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 37;
+  width: min(400px, 62%);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+  border-width: 0 0 0 1px;
+  box-shadow: -24px 0 64px rgba(0, 0, 0, 0.6);
+  animation: sheet-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.grip {
+  flex: none;
+  width: 40px;
+  height: 4px;
+  margin: space(2) auto 0;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: space(2);
+  min-width: 0;
+  padding: space(2) space(2) space(2) space(4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.title {
+  font-size: font-size("sm");
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.aside {
+  @include line-clamp(1);
+  flex: 1;
+  min-width: 0;
+  color: color("text-muted");
+  font-size: font-size("xs");
+}
+
+.close {
+  @include reset-button;
+  @include focus-ring;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: auto;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.8);
+  @include transition(background-color, color);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+// A container, so the menus inside lay out for the sheet's width rather
+// than the player's or the window's.
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+}
+
+.fill .body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom,
+  .side {
+    animation: none;
+  }
+}

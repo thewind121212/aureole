@@ -61,6 +61,14 @@ const STALL_HEADROOM = 0.65;
 /** A stream that keeps failing is reported instead of being retried forever. */
 const MAX_RECOVERIES = 3;
 const RECOVERY_WINDOW_MS = 2 * 60 * 1000;
+/**
+ * Paused in the iPhone's own player, the stream is kept alive with a playlist
+ * request this often, so playing on needs no new stream. That player cannot
+ * follow a change of source; it stops until the viewer closes and reopens it.
+ */
+const NATIVE_KEEPALIVE_MS = 15_000;
+/** A forgotten pause does not hold a stream on the server for ever. */
+const NATIVE_KEEPALIVE_MAX_MS = 15 * 60_000;
 const SUB_SAVE_DELAY_MS = 1_500;
 const SUB_MAX_OFFSET_MS = 600_000;
 const SUB_NOTICE_MS = 3_000;
@@ -104,6 +112,12 @@ export class Playback {
   private subNoticeTimer: number | undefined;
   /** Text track changes are only the viewer's once the saved choice was applied. */
   private subtitlesApplied = false;
+  /** The iPhone's own player is open; it draws only text tracks set to showing. */
+  private nativeFullscreen = false;
+  /** Playback stalled while the iPhone's own player was open; checked again once it closes. */
+  private stalledInNative = false;
+  private keepAliveTimer: number | undefined;
+  private keptAliveAt = 0;
   private pausedAt: number | null = null;
   private recoveries: number[] = [];
   private saveTimer: number | undefined;
@@ -135,6 +149,8 @@ export class Playback {
     video.addEventListener("canplay", this.onCanPlay);
     video.textTracks.addEventListener("change", this.onTextTracksChange);
     video.textTracks.addEventListener("addtrack", this.onAddTextTrack);
+    video.addEventListener("webkitbeginfullscreen", this.onNativeFullscreenBegin);
+    video.addEventListener("webkitendfullscreen", this.onNativeFullscreenEnd);
     window.addEventListener("pagehide", this.onPageHide);
     window.addEventListener("pageshow", this.onPageShow);
     this.saveTimer = window.setInterval(() => {
@@ -185,6 +201,8 @@ export class Playback {
     video.removeEventListener("canplay", this.onCanPlay);
     video.textTracks.removeEventListener("change", this.onTextTracksChange);
     video.textTracks.removeEventListener("addtrack", this.onAddTextTrack);
+    video.removeEventListener("webkitbeginfullscreen", this.onNativeFullscreenBegin);
+    video.removeEventListener("webkitendfullscreen", this.onNativeFullscreenEnd);
     window.removeEventListener("pagehide", this.onPageHide);
     window.removeEventListener("pageshow", this.onPageShow);
     window.clearInterval(this.saveTimer);
@@ -192,6 +210,7 @@ export class Playback {
     window.clearTimeout(this.stallTimer);
     window.clearTimeout(this.subSaveTimer);
     window.clearTimeout(this.subNoticeTimer);
+    this.stopKeepAlive();
     video.removeAttribute("src");
     video.load();
   }
@@ -465,6 +484,12 @@ export class Playback {
     if (this.quality !== "auto") return;
     if (!current || current.decision === "DirectPlay" || this.adapting) return;
     if (now - this.startedAt < STALL_GRACE_MS || now - this.adaptedAt < ADAPT_COOLDOWN_MS) return;
+    // A lower quality is a new stream, which the iPhone's own player cannot
+    // follow. It buffers instead, and the stall is looked at again once it closes.
+    if (this.nativeFullscreen) {
+      this.stalledInNative = true;
+      return;
+    }
     this.adapting = true;
     const generation = this.generation;
     try {
@@ -575,7 +600,8 @@ export class Playback {
 
   private applySubtitleChoice(): void {
     const wanted = this.activeSubtitle();
-    const useCustomOverlay = !this.usesNativeHls();
+    // Our overlay is not seen over the iPhone's own player, so the browser draws the cues there.
+    const useCustomOverlay = !this.usesNativeHls() && !this.nativeFullscreen;
     if (this.hls) {
       const tracks = this.hls.subtitleTracks;
       if (tracks.length === 0) {
@@ -710,7 +736,7 @@ export class Playback {
 
   /** The viewer picked subtitles in native fullscreen controls (Safari iOS): remember it. */
   private readonly onTextTracksChange = () => {
-    if (!this.subtitlesApplied || !this.usesNativeHls()) return;
+    if (!this.subtitlesApplied || !(this.usesNativeHls() || this.nativeFullscreen)) return;
     const showing = [...this.video.textTracks].find(
       (track) => track.mode === "showing" && (track.kind === "subtitles" || track.kind === "captions"),
     );
@@ -720,6 +746,48 @@ export class Playback {
       this.selectSubtitleTrack(choice);
     }
   };
+
+  private readonly onNativeFullscreenBegin = () => {
+    this.nativeFullscreen = true;
+    this.applySubtitleChoice();
+    if (this.video.paused) this.startKeepAlive();
+  };
+
+  private readonly onNativeFullscreenEnd = () => {
+    this.nativeFullscreen = false;
+    this.applySubtitleChoice();
+    // Our own player can restart the stream, so it no longer needs keeping alive.
+    this.stopKeepAlive();
+    if (this.stalledInNative) {
+      this.stalledInNative = false;
+      this.watchForStall();
+    }
+  };
+
+  private startKeepAlive(): void {
+    this.stopKeepAlive();
+    const url = this.session?.playlist_url;
+    if (!url || this.session?.decision === "DirectPlay") return;
+    const startedAt = Date.now();
+    const ping = () => {
+      if (!this.video.paused || Date.now() - startedAt > NATIVE_KEEPALIVE_MAX_MS) {
+        this.stopKeepAlive();
+        return;
+      }
+      void fetch(url, { cache: "no-store" })
+        .then((response) => {
+          if (response.ok) this.keptAliveAt = Date.now();
+        })
+        .catch(() => undefined);
+    };
+    ping();
+    this.keepAliveTimer = window.setInterval(ping, NATIVE_KEEPALIVE_MS);
+  }
+
+  private stopKeepAlive(): void {
+    window.clearInterval(this.keepAliveTimer);
+    this.keepAliveTimer = undefined;
+  }
 
   // --------------------------------------------------------------- progress
 
@@ -760,11 +828,15 @@ export class Playback {
   private readonly onPause = () => {
     this.pausedAt = Date.now();
     this.save();
+    if (this.nativeFullscreen) this.startKeepAlive();
   };
 
   private readonly onPlay = () => {
-    const pausedFor = this.pausedAt === null ? 0 : Date.now() - this.pausedAt;
+    // A playlist request while paused kept the stream alive, so idle time counts from it.
+    const idleSince = this.pausedAt === null ? null : Math.max(this.pausedAt, this.keptAliveAt);
+    const pausedFor = idleSince === null ? 0 : Date.now() - idleSince;
     this.pausedAt = null;
+    this.stopKeepAlive();
     const direct = this.session?.decision === "DirectPlay";
     // The idle session is gone by now; a fresh one avoids an error on the next segment.
     if (pausedFor > IDLE_RESTART_MS && !direct) void this.open(this.position());

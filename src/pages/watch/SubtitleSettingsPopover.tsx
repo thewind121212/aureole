@@ -29,6 +29,8 @@ interface SubtitleSettingsPopoverProps {
   onNudgeSubtitle: (deltaMs: number) => void;
   onResetSubtitle: () => void;
   onStyleChange: (next: SubtitleStyle) => void;
+  /** Inside a sheet on a small player, which gives the frame and the size. */
+  inSheet?: boolean;
 }
 
 export function SubtitleSettingsPopover({
@@ -38,6 +40,7 @@ export function SubtitleSettingsPopover({
   onNudgeSubtitle,
   onResetSubtitle,
   onStyleChange,
+  inSheet = false,
 }: SubtitleSettingsPopoverProps) {
   const [tab, setTab] = useState<"tracks" | "style">("tracks");
 
@@ -50,9 +53,9 @@ export function SubtitleSettingsPopover({
 
   return (
     <div
-      className={cx(styles.popover, wideLayout && styles.popoverWide)}
-      role="dialog"
-      aria-label="Subtitle settings"
+      className={cx(styles.popover, wideLayout && styles.popoverWide, inSheet && styles.inSheet)}
+      role={inSheet ? undefined : "dialog"}
+      aria-label={inSheet ? undefined : "Subtitle settings"}
       onClick={(e) => e.stopPropagation()}
     >
       <div className={styles.tabs} role="tablist" aria-label="Subtitle tabs">

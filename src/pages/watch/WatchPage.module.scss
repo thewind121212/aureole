@@ -61,6 +61,39 @@
   }
 }
 
+// Theater: the full width under the navbar, as tall as the window allows
+// with a strip of the page below. The picture keeps its shape inside.
+.theater {
+  padding: 0;
+
+  .frame {
+    width: 100%;
+    max-width: none;
+    height: min(56.25vw, calc(100dvh - var(--nav-height) - #{space(10)}));
+    aspect-ratio: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+// Filling the window without the browser's fullscreen (an iPhone, or a
+// phone on its side), above the navbar.
+.expanded {
+  z-index: z("overlay");
+
+  .frame {
+    position: fixed;
+    inset: 0;
+    z-index: z("overlay");
+    width: auto;
+    max-width: none;
+    height: auto;
+    aspect-ratio: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
 .frameLoading {
   overflow: hidden;
 

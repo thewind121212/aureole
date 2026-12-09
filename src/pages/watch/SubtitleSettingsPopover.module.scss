@@ -18,6 +18,26 @@
   width: min(620px, calc(100cqw - #{space(6)}));
 }
 
+// In a sheet, the sheet is the frame: no pop-up box, and as wide as the sheet.
+.inSheet {
+  position: static;
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  animation: none;
+
+  .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    border-radius: 0;
+    background: rgba(16, 17, 24, 0.97);
+  }
+}
+
 .tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -64,8 +84,11 @@
 .trackGridMulti {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
+}
 
-  @include respond("md") {
+// These follow the box the panel is in (the player, or a sheet), not the window.
+@container (min-width: 768px) {
+  .trackGridMulti {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -271,8 +294,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: space(4);
+}
 
-  @include respond("sm") {
+@container (min-width: 560px) {
+  .styleColumns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: space(5);
   }

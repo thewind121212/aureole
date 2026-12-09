@@ -32,6 +32,8 @@ interface EpisodesDrawerProps {
   onNext: () => void;
   onSelectEpisode: (id: MediaId) => void;
   onClose: () => void;
+  /** Inside a sheet on a small player, which brings its own title and close button. */
+  inSheet?: boolean;
 }
 
 type DrawerRow =
@@ -49,6 +51,7 @@ export function EpisodesDrawer({
   onNext,
   onSelectEpisode,
   onClose,
+  inSheet = false,
 }: EpisodesDrawerProps) {
   const currentEpisode = show.episodes.find((ep) => ep.id === currentId);
   const initialSeason = currentEpisode?.season ?? show.seasons[0] ?? 1;
@@ -107,20 +110,22 @@ export function EpisodesDrawer({
 
   return (
     <aside
-      className={styles.drawer}
-      role="dialog"
+      className={cx(styles.drawer, inSheet && styles.inSheet)}
+      role={inSheet ? undefined : "dialog"}
       aria-label={`Episodes of ${show.name}`}
       onClick={(e) => e.stopPropagation()}
     >
-      <header className={styles.head}>
-        <div className={styles.headCopy}>
-          <span className={styles.eyebrow}>Episodes</span>
-          <h2 className={styles.showName}>{show.name}</h2>
-        </div>
-        <button type="button" className={styles.closeBtn} aria-label="Close episodes" onClick={onClose}>
-          <X aria-hidden />
-        </button>
-      </header>
+      {!inSheet && (
+        <header className={styles.head}>
+          <div className={styles.headCopy}>
+            <span className={styles.eyebrow}>Episodes</span>
+            <h2 className={styles.showName}>{show.name}</h2>
+          </div>
+          <button type="button" className={styles.closeBtn} aria-label="Close episodes" onClick={onClose}>
+            <X aria-hidden />
+          </button>
+        </header>
+      )}
 
       <div className={styles.controls}>
         <div className={styles.stepBtns}>

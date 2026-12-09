@@ -99,9 +99,11 @@ interface SubtitleOverlayProps {
   lifted: boolean;
   /** Shifts captions slightly left when the right-side Episodes drawer is open. */
   drawerOpen?: boolean;
+  /** Keeps captions clear of a menu panel on the right of a small player, so changes can be seen. */
+  sideOpen?: boolean;
 }
 
-export function SubtitleOverlay({ cues, style, lifted, drawerOpen = false }: SubtitleOverlayProps) {
+export function SubtitleOverlay({ cues, style, lifted, drawerOpen = false, sideOpen = false }: SubtitleOverlayProps) {
   if (cues.length === 0) return null;
 
   const lines = cues.flatMap((cue) => cue.split(/\r?\n/).filter((l) => l.trim().length > 0));
@@ -123,6 +125,7 @@ export function SubtitleOverlay({ cues, style, lifted, drawerOpen = false }: Sub
         posClass,
         lifted && styles.lifted,
         drawerOpen && styles.drawerOpen,
+        sideOpen && styles.sideOpen,
       )}
       style={vars}
       aria-live="off"
