@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes } from "react";
+import { useId, type InputHTMLAttributes, type Ref } from "react";
 import { cx } from "@/lib/cx";
 import styles from "./TextField.module.scss";
 
@@ -7,9 +7,10 @@ interface TextFieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "id
   /** Shown under the field; replaced by `error` when there is one. */
   hint?: string;
   error?: string | null;
+  ref?: Ref<HTMLInputElement>;
 }
 
-export function TextField({ label, hint, error, className, ...input }: TextFieldProps) {
+export function TextField({ label, hint, error, className, ref, ...input }: TextFieldProps) {
   const id = useId();
   const noteId = `${id}-note`;
   const note = error || hint;
@@ -20,6 +21,7 @@ export function TextField({ label, hint, error, className, ...input }: TextField
       </label>
       <input
         {...input}
+        ref={ref}
         id={id}
         className={cx(styles.input, error && styles.invalid)}
         aria-invalid={error ? true : undefined}

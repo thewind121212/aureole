@@ -10,6 +10,7 @@ import type {
   ProgressResponse,
   RescanResponse,
   SessionResponse,
+  ShowcaseTitle,
   SignInResponse,
   StatsResponse,
   SubtitleSyncResponse,
@@ -24,8 +25,9 @@ const id = encodeURIComponent;
 
 export const httpApi: AureoleApi = {
   me: (signal) => apiFetch<UserResponse>("/api/me", { signal }),
-  signIn: (name, password) =>
-    apiFetch<SignInResponse>("/api/auth/login", { method: "POST", json: { name, password } }),
+  signIn: (name, password, code) =>
+    apiFetch<SignInResponse>("/api/auth/login", { method: "POST", json: { name, password, code } }),
+  showcase: (signal) => apiFetch<ShowcaseTitle[]>("/api/showcase", { signal }),
   signOut: () => apiFetch<void>("/api/auth/logout", { method: "POST" }),
   changePassword: (currentPassword, newPassword) =>
     apiFetch<SignInResponse>("/api/me/password", {

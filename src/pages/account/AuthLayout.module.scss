@@ -5,6 +5,7 @@
   display: grid;
   place-items: center;
   min-height: 100vh;
+  min-height: 100dvh;
   padding: space(6) space(4);
   background:
     radial-gradient(55% 60% at 50% 30%, rgba(149, 101, 248, 0.22), transparent 70%),
@@ -26,6 +27,139 @@
   box-shadow: 0 0 160px 20px rgba(149, 101, 248, 0.14);
 }
 
+// ------------------------------------------------------------ the library
+
+.backdrops {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color("bg");
+}
+
+// Each new title fades in over the last one and settles from a slight zoom.
+.slide {
+  position: absolute;
+  inset: 0;
+  background-position: center 30%;
+  background-size: cover;
+  animation:
+    showcase-in 1.6s ease-out both,
+    showcase-settle 14s ease-out both;
+}
+
+// Dark where the words sit: the details on the left, the card on the right,
+// and the bottom edge, with a little of the brand's colour.
+.scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(5, 6, 10, 0.88) 0%, rgba(5, 6, 10, 0.45) 45%, rgba(5, 6, 10, 0.72) 100%),
+    linear-gradient(0deg, rgba(5, 6, 10, 0.95) 0%, rgba(5, 6, 10, 0) 45%),
+    radial-gradient(60% 60% at 85% 50%, rgba(149, 101, 248, 0.16), transparent 70%);
+}
+
+.feature {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + #{space(6)});
+  left: space(5);
+  right: space(5);
+  display: grid;
+  justify-items: start;
+  gap: space(2);
+  @include enter(fade-up, "slow");
+
+  @include respond("md") {
+    top: auto;
+    right: auto;
+    left: clamp(#{space(8)}, 6vw, 96px);
+    bottom: clamp(#{space(8)}, 9vh, 96px);
+    width: min(560px, calc(100vw - 420px - 20vw));
+    gap: space(3);
+  }
+}
+
+.eyebrow {
+  @include eyebrow;
+}
+
+.featureLogo {
+  max-width: min(320px, 70vw);
+  max-height: 64px;
+  object-fit: contain;
+  object-position: left center;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.6));
+
+  @include respond("md") {
+    max-width: min(420px, 100%);
+    max-height: 120px;
+  }
+}
+
+.featureName {
+  @include heading("xl", 700);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6);
+
+  @include respond("md") {
+    font-size: clamp(2rem, 3.4vw, 3.4rem);
+    line-height: 1.05;
+  }
+}
+
+.featureMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(3);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: font-size("sm");
+  white-space: pre-wrap;
+}
+
+.score {
+  color: #ffd166;
+  font-weight: 600;
+}
+
+// Phones keep the picture and the name; the story would crowd the card.
+.overview {
+  display: none;
+
+  @include respond("md") {
+    display: block;
+    max-width: 52ch;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: font-size("md");
+    line-height: 1.6;
+    @include line-clamp(3);
+  }
+}
+
+.dots {
+  display: none;
+
+  @include respond("md") {
+    display: flex;
+    gap: space(2);
+    margin-top: space(3);
+  }
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  transition: width 400ms ease;
+}
+
+.dotActive {
+  width: 22px;
+  background: color("glow");
+}
+
+// ------------------------------------------------------------ the card
+
 .card {
   @include surface("surface", "xl");
   display: grid;
@@ -37,6 +171,26 @@
 
   @include respond("sm") {
     padding: space(10) space(8);
+  }
+}
+
+// Over a picture the card turns to glass, and sits beside the details.
+.withShowcase {
+  @include respond-below("md") {
+    align-items: end;
+    padding-top: calc(env(safe-area-inset-top) + #{space(20)} + #{space(20)});
+  }
+
+  @include respond("md") {
+    justify-items: end;
+    padding-right: clamp(#{space(8)}, 7vw, 120px);
+  }
+
+  .card {
+    background: rgba(14, 15, 22, 0.72);
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    border-color: rgba(255, 255, 255, 0.1);
   }
 }
 
@@ -57,4 +211,30 @@
   @include muted("xs");
   padding-top: space(4);
   border-top: 1px solid color("border");
+}
+
+@keyframes showcase-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes showcase-settle {
+  from {
+    transform: scale(1.08);
+  }
+
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide {
+    animation: showcase-in 1.2s ease-out both;
+  }
 }

@@ -11,6 +11,7 @@ import type {
   ProgressResponse,
   RescanResponse,
   SessionResponse,
+  ShowcaseTitle,
   SignInResponse,
   StartSessionRequest,
   StatsResponse,
@@ -31,8 +32,13 @@ import type {
 export interface AureoleApi {
   /** GET /api/me */
   me(signal?: AbortSignal): Promise<UserResponse>;
-  /** POST /api/auth/login */
-  signIn(name: string, password: string): Promise<SignInResponse>;
+  /**
+   * POST /api/auth/login. An account with two-step sign-in answers
+   * two_factor_required until `code` holds its authenticator's code.
+   */
+  signIn(name: string, password: string, code?: string): Promise<SignInResponse>;
+  /** GET /api/showcase: library titles for behind the sign-in form, no account needed. */
+  showcase(signal?: AbortSignal): Promise<ShowcaseTitle[]>;
   /** POST /api/auth/logout */
   signOut(): Promise<void>;
   /** POST /api/me/password; signs out every other device. */

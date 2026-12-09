@@ -14,8 +14,22 @@
   @include enter(slide-down, "base");
 }
 
+// Six digits, spaced so they read like the authenticator shows them.
+.code input {
+  font-size: font-size("2xl");
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.45em;
+  text-align: center;
+  text-indent: 0.45em;
+}
+
 .linkButton {
   @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: space(2);
+  font-size: font-size("sm");
   color: color("text");
   text-decoration: underline;
   text-underline-offset: 3px;

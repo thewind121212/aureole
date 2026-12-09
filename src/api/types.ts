@@ -45,6 +45,20 @@ export interface UpcomingEpisodeSummary {
   still_url: string | null;
 }
 
+/** A library title shown behind the sign-in form; needs no account. */
+export interface ShowcaseTitle {
+  id: number;
+  kind: TitleKind;
+  name: string;
+  year: number | null;
+  overview: string | null;
+  genres: string[];
+  score: number | null;
+  runtime_mins: number | null;
+  backdrop_url: string;
+  logo_url: string | null;
+}
+
 /** A HolyArrs movie or show that has files in the library. */
 export interface TitleSummary {
   id: number;
@@ -320,6 +334,8 @@ export type ErrorCode =
   | "locked"
   | "account_disabled"
   | "password_change_required"
+  | "two_factor_required"
+  | "invalid_code"
   | "forbidden"
   | "super_admin_protected"
   | "user_not_found"
