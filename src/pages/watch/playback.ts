@@ -1,4 +1,4 @@
-import Hls, { ErrorDetails, ErrorTypes, Events, type ErrorData, type FragLoadedData } from "hls.js";
+import Hls, { ErrorDetails, ErrorTypes, Events, PlaylistLevelType, type ErrorData, type FragLoadedData } from "hls.js";
 import {
   api,
   ApiError,
@@ -105,6 +105,15 @@ export class Playback {
   private loadedOffsets = new Map<number, number>();
   /** Original start/end times per cue, so repeated nudges never add up. */
   private cueBase = new WeakMap<TextTrackCue, { start: number; end: number; delta: number }>();
+  /**
+   * Per-discontinuity initPTS lead (decodeTime - playlistSlot) in seconds.
+   * hls.js shifts BOTH the video SourceBuffer (`timestampOffset = -lead`) and
+   * parsed WebVTT cues by `-lead`, so cues must stay at `movieTime - lead + deltaSecs`.
+   * Tracking `lead` lets us recover movieTime for deduplication and rebase existing
+   * cues if `initPTS` changes after a far seek.
+   */
+  private hlsCueLead: (number | undefined)[] = [];
+  private hlsCueCc = 0;
   private subOffsetMs = 0;
   private subSaving = false;
   private subNotice: string | null = null;
@@ -352,6 +361,8 @@ export class Playback {
     this.subtitlesApplied = false;
     this.streamBps = 0;
     this.startedAt = Date.now();
+    this.hlsCueLead = [];
+    this.hlsCueCc = 0;
     // Fresh playlists and DirectPlay tracks serve cues at the latest saved offset.
     for (const track of this.subtitles) this.loadedOffsets.set(track.track_id, track.offset_ms);
     const { video } = this;
@@ -385,7 +396,13 @@ export class Playback {
         this.applySubtitleChoice();
         this.applyCueShift();
       });
-      hls.on(Events.SUBTITLE_FRAG_PROCESSED, () => {
+      hls.on(Events.INIT_PTS_FOUND, (_event, data) => {
+        if (data.id !== PlaylistLevelType.MAIN) return;
+        this.hlsCueLead = data.timestampOffsets.map((offset) => (offset ? offset.baseTime / offset.timescale : undefined));
+        this.applyCueShift();
+      });
+      hls.on(Events.SUBTITLE_FRAG_PROCESSED, (_event, data) => {
+        this.hlsCueCc = data.frag.cc;
         if (!this.boundCueTrack && this.subtitleChoice !== null) this.applySubtitleChoice();
         this.applyCueShift();
       });
@@ -584,9 +601,13 @@ export class Playback {
       return;
     }
     const lines: string[] = [];
+    const seen = new Set<string>();
     for (const cue of Array.from(active)) {
-      const text = "text" in cue && typeof (cue as VTTCue).text === "string" ? (cue as VTTCue).text.trim() : "";
-      if (text) lines.push(text);
+      const text = cueText(cue);
+      if (text && !seen.has(text)) {
+        seen.add(text);
+        lines.push(text);
+      }
     }
     this.emitActiveCues(lines);
   }
@@ -654,19 +675,56 @@ export class Playback {
     if (!track || this.usesNativeHls()) return;
     const loaded = this.loadedOffsets.get(track.track_id) ?? track.offset_ms;
     const deltaSecs = (this.subOffsetMs - loaded) / 1000;
+    const lead = this.hls ? this.hlsCueLead[this.hlsCueCc] : 0;
+    if (lead === undefined) return;
+    const effectiveDelta = deltaSecs - lead;
     for (const textTrack of Array.from(this.video.textTracks)) {
       if ((textTrack.mode !== "showing" && textTrack.mode !== "hidden") || !textTrack.cues) continue;
-      for (const cue of Array.from(textTrack.cues)) {
-        let base = this.cueBase.get(cue);
+      const cues = Array.from(textTrack.cues);
+      // Track base movie timings by text so re-fetched chunks parsed under a new initPTS
+      // do not leave duplicate copies of the same cue on the track.
+      const seen = new Map<string, Array<{ start: number; end: number }>>();
+      const hasDuplicate = (text: string, start: number, end: number) =>
+        seen.get(text)?.some((item) => Math.abs(item.start - start) < 0.02 && Math.abs(item.end - end) < 0.02) ?? false;
+      const recordSeen = (text: string, start: number, end: number) => {
+        const list = seen.get(text);
+        if (list) list.push({ start, end });
+        else seen.set(text, [{ start, end }]);
+      };
+      const pending: TextTrackCue[] = [];
+      for (const cue of cues) {
+        const base = this.cueBase.get(cue);
         if (!base) {
-          base = { start: cue.startTime, end: cue.endTime, delta: 0 };
-          this.cueBase.set(cue, base);
+          pending.push(cue);
+          continue;
         }
-        if (base.delta === deltaSecs) continue;
-        const start = Math.max(0, base.start + deltaSecs);
+        const text = cueText(cue);
+        if (text) recordSeen(text, base.start, base.end);
+        if (base.delta === effectiveDelta) continue;
+        const start = Math.max(0, base.start + effectiveDelta);
         cue.startTime = start;
-        cue.endTime = Math.max(start, base.end + deltaSecs);
-        base.delta = deltaSecs;
+        cue.endTime = Math.max(start, base.end + effectiveDelta);
+        base.delta = effectiveDelta;
+      }
+      for (const cue of pending) {
+        // hls.js already shifted newly parsed cues by `-lead` (matching SourceBuffer.timestampOffset).
+        const base = { start: cue.startTime + lead, end: cue.endTime + lead, delta: -lead };
+        const text = cueText(cue);
+        if (text && hasDuplicate(text, base.start, base.end)) {
+          try {
+            textTrack.removeCue(cue);
+          } catch {
+            // Ignore if the cue was already removed by the browser.
+          }
+          continue;
+        }
+        if (text) recordSeen(text, base.start, base.end);
+        this.cueBase.set(cue, base);
+        if (base.delta === effectiveDelta) continue;
+        const start = Math.max(0, base.start + effectiveDelta);
+        cue.startTime = start;
+        cue.endTime = Math.max(start, base.end + effectiveDelta);
+        base.delta = effectiveDelta;
       }
     }
     this.readActiveCues();
@@ -861,6 +919,10 @@ export class Playback {
   private readonly onPageShow = (event: PageTransitionEvent) => {
     if (event.persisted) void this.open(this.position());
   };
+}
+
+function cueText(cue: TextTrackCue): string {
+  return "text" in cue && typeof (cue as VTTCue).text === "string" ? (cue as VTTCue).text.trim() : "";
 }
 
 function describe(error: unknown, fallback: string): string {
