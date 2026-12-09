@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { api, type LiveChannel } from "@/api";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
+import { PlayerSlot } from "@/components/player/NowPlaying";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { useAsync } from "@/hooks/useAsync";
@@ -19,11 +20,13 @@ import {
   timeRange,
 } from "@/lib/live";
 import { ChannelLogo } from "./ChannelLogo";
-import { LivePlayer } from "./LivePlayer";
 import { useLiveChannels } from "./useLiveChannels";
 import styles from "./LiveWatchPage.module.scss";
 
 const UP_NEXT_HOURS = 12;
+
+// The player plays from the app's frame, not this page; fetch it with the page.
+void import("./LivePlayer");
 
 /** One channel playing under the navbar, with its guide and the other channels beside it. */
 export function LiveWatchPage() {
@@ -93,7 +96,13 @@ export function LiveWatchPage() {
     <>
       <div className={styles.stage}>
         <div className={styles.frame}>
-          <LivePlayer channel={channel} programme={onAir.now} now={now} onStep={step} onNumber={pickNumber} />
+          <PlayerSlot
+            spec={{
+              kind: "live",
+              path: paths.liveChannel(channel.id),
+              props: { channel, programme: onAir.now, onStep: step, onNumber: pickNumber },
+            }}
+          />
         </div>
       </div>
 

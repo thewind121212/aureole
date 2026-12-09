@@ -187,21 +187,6 @@
 }
 
 // How far the programme has run; not a scrubber.
-.programmeTrack {
-  position: relative;
-  height: 4px;
-  border-radius: radius("pill");
-  background: rgba(255, 255, 255, 0.2);
-  overflow: hidden;
-
-  > span {
-    position: absolute;
-    inset: 0 auto 0 0;
-    border-radius: inherit;
-    background: gradient("accent");
-    @include transition(width);
-  }
-}
 
 .row {
   display: flex;

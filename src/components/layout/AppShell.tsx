@@ -1,4 +1,5 @@
 import { Outlet, ScrollRestoration, useLocation } from "react-router";
+import { NowPlayingProvider } from "@/components/player/NowPlaying";
 import { cx } from "@/lib/cx";
 import { Footer } from "./Footer";
 import { Navbar } from "./Navbar";
@@ -7,11 +8,12 @@ import styles from "./AppShell.module.scss";
 export function AppShell() {
   const { pathname } = useLocation();
   // Moving to the next episode keeps the watch page, so the player's frame
-  // stays put and fullscreen carries on into the next episode.
-  const stageKey = pathname.startsWith("/watch/") ? "/watch" : pathname;
+  // stays put and fullscreen carries on into the next episode. Flipping
+  // channels keeps the channel page the same way.
+  const stageKey = pathname.startsWith("/watch/") ? "/watch" : pathname.startsWith("/live/") ? "/live/" : pathname;
 
   return (
-    <>
+    <NowPlayingProvider>
       <a href="#main" className={styles.skip}>
         Skip to content
       </a>
@@ -24,6 +26,6 @@ export function AppShell() {
       </main>
       <Footer />
       <ScrollRestoration />
-    </>
+    </NowPlayingProvider>
   );
 }

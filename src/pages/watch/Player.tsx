@@ -21,7 +21,7 @@ import {
 import { SubtitleOverlay } from "./SubtitleOverlay";
 import styles from "./Player.module.scss";
 
-interface PlayerProps {
+export interface PlayerProps {
   item: LibraryItem;
   show: ShowGroup | null;
   progressById: ReadonlyMap<MediaId, ProgressResponse>;
@@ -46,6 +46,12 @@ interface PlayerProps {
    */
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
+  /**
+   * Playing on in the small window in the corner: only the picture and its
+   * subtitles, no controls, no keyboard shortcuts and no jump to the next
+   * episode, which would pull the viewer back to this page.
+   */
+  mini?: boolean;
 }
 
 const HUD_IDLE_MS = 2_800;
@@ -102,6 +108,7 @@ export function Player({
   onToggleTheater,
   expanded,
   onExpandedChange,
+  mini = false,
 }: PlayerProps) {
   const navigate = useNavigate();
   const { user } = useCurrentUser();
@@ -164,6 +171,7 @@ export function Player({
     duration,
     currentTime,
     expanded,
+    mini,
   });
   stateRef.current = {
     paused,
@@ -176,6 +184,7 @@ export function Player({
     duration,
     currentTime,
     expanded,
+    mini,
   };
 
   const clearCountdown = useCallback(() => {
@@ -183,6 +192,13 @@ export function Player({
     countdownTimer.current = undefined;
     setNextCountdown(null);
   }, []);
+
+  // The corner window has no menus, and the next episode waits for the page.
+  useEffect(() => {
+    if (!mini) return;
+    setActiveMenu("none");
+    clearCountdown();
+  }, [mini, clearCountdown]);
 
   const bumpHud = useCallback(() => {
     setHudVisible(true);
@@ -445,6 +461,7 @@ export function Player({
       return visible >= rect.height / 2;
     };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (stateRef.current.mini) return;
       const target = e.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (e.key === "Escape" && stateRef.current.activeMenu !== "none") {
@@ -679,7 +696,7 @@ export function Player({
         ref={stageRef}
         className={cx(
           styles.player,
-          !showHud && styles.idle,
+          !showHud && !mini && styles.idle,
           immersive ? styles.fullscreen : styles.inline,
           sidePanelOpen && styles.sidePanelOpen,
         )}
@@ -687,7 +704,7 @@ export function Player({
         onMouseLeave={() => {
           if (!paused && !scrubbing && activeMenu === "none" && !subtitles.dirty) setHudVisible(false);
         }}
-        onDoubleClick={handleStageDoubleClick}
+        onDoubleClick={mini ? undefined : handleStageDoubleClick}
       >
         <video
           ref={videoRef}
@@ -695,7 +712,7 @@ export function Player({
           playsInline
           preload="auto"
           poster={item.still ?? item.title?.backdrop_url ?? undefined}
-          onPointerUp={handleVideoPointerUp}
+          onPointerUp={mini ? undefined : handleVideoPointerUp}
           onWaiting={() => setBuffering(true)}
           onPlaying={() => {
             setBuffering(false);
@@ -736,58 +753,60 @@ export function Player({
           onEnded={() => {
             setPaused(true);
             setHudVisible(true);
-            startAutoNextCountdown();
+            if (!stateRef.current.mini) startAutoNextCountdown();
           }}
         />
 
         <SubtitleOverlay
           cues={activeCues}
           style={subtitleStyle}
-          lifted={showHud && !isError && !sidePanelOpen}
+          lifted={showHud && !mini && !isError && !sidePanelOpen}
           drawerOpen={activeMenu === "episodes" && !sheet}
           sideOpen={sidePanelOpen}
         />
 
-        <PlayerOverlays
-          title={title}
-          subtitle={subtitle}
-          backTo={backTo}
-          phase={phase}
-          paused={paused}
-          buffering={buffering}
-          savedAtSecs={savedAtSecs}
-          resolution={resolution}
-          sourceHeight={session?.source_height ?? 0}
-          streamBadge={describeStream(session)}
-          quality={quality}
-          qualityOpen={activeMenu === "quality"}
-          onToggleQuality={() => {
-            bumpHud();
-            setActiveMenu((prevMenu) => (prevMenu === "quality" ? "none" : "quality"));
-          }}
-          onSelectQuality={setQuality}
-          sheet={sheet}
-          seekFlash={seekFlash}
-          resumedAtSecs={resumedAtSecs}
-          subNotice={subtitles.notice}
-          next={next}
-          showUpNext={showUpNext}
-          nextCountdown={nextCountdown}
-          onTogglePlay={togglePlay}
-          onSkip={skipBy}
-          onStartOver={() => {
-            setResumedAtSecs(0);
-            seekTo(0);
-          }}
-          onRetry={() => playbackRef.current?.retry()}
-          onPlayNext={goNext}
-          onCancelNext={() => {
-            clearCountdown();
-            setNextDismissed(true);
-          }}
-        />
+        {!mini && (
+          <PlayerOverlays
+            title={title}
+            subtitle={subtitle}
+            backTo={backTo}
+            phase={phase}
+            paused={paused}
+            buffering={buffering}
+            savedAtSecs={savedAtSecs}
+            resolution={resolution}
+            sourceHeight={session?.source_height ?? 0}
+            streamBadge={describeStream(session)}
+            quality={quality}
+            qualityOpen={activeMenu === "quality"}
+            onToggleQuality={() => {
+              bumpHud();
+              setActiveMenu((prevMenu) => (prevMenu === "quality" ? "none" : "quality"));
+            }}
+            onSelectQuality={setQuality}
+            sheet={sheet}
+            seekFlash={seekFlash}
+            resumedAtSecs={resumedAtSecs}
+            subNotice={subtitles.notice}
+            next={next}
+            showUpNext={showUpNext}
+            nextCountdown={nextCountdown}
+            onTogglePlay={togglePlay}
+            onSkip={skipBy}
+            onStartOver={() => {
+              setResumedAtSecs(0);
+              seekTo(0);
+            }}
+            onRetry={() => playbackRef.current?.retry()}
+            onPlayNext={goNext}
+            onCancelNext={() => {
+              clearCountdown();
+              setNextDismissed(true);
+            }}
+          />
+        )}
 
-        {activeMenu === "episodes" && show && (sheet ? (
+        {!mini && activeMenu === "episodes" && show && (sheet ? (
           <PlayerSheet placement={sheet} title="Episodes" aside={show.name} fill onClose={() => setActiveMenu("none")}>
             {episodesDrawer(true)}
           </PlayerSheet>
@@ -795,7 +814,7 @@ export function Player({
           episodesDrawer(false)
         ))}
 
-        {!isError && (
+        {!isError && !mini && (
           <PlayerBar
             paused={paused}
             currentTime={currentTime}

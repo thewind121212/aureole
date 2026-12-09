@@ -3,16 +3,19 @@ import { RotateCw } from "lucide-react";
 import { useParams, useSearchParams } from "react-router";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
+import { PlayerSlot } from "@/components/player/NowPlaying";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { useLibrary } from "@/hooks/useLibrary";
 import { artStyle } from "@/lib/art";
 import { cx } from "@/lib/cx";
 import { episodeAfter, episodeBefore, showKey, type LibraryItem } from "@/lib/library";
-import { Player } from "./Player";
 import { WatchDetails } from "./WatchDetails";
 import styles from "./WatchPage.module.scss";
 
 const THEATER_KEY = "aureole.player.theater";
+
+// The player plays from the app's frame, not this page; fetch it with the page.
+void import("./Player");
 
 // A phone turned on its side: the player fills the screen, and goes back to
 // the page when it is turned upright again.
@@ -118,23 +121,27 @@ export function WatchPage() {
     <article style={artStyle(show?.name ?? item.name)}>
       <div className={cx(styles.stage, expanded ? styles.expanded : theater && styles.theater)}>
         <div ref={frameRef} className={styles.frame}>
-          <Player
-            // A new file is a new player: its own session, progress and tracks.
-            key={item.id}
-            item={item}
-            show={show}
-            progressById={library.progressById}
-            startSecs={fromStart || !saved || saved.finished ? 0 : saved.resume_secs}
-            savedAudioTrack={saved?.audio_track ?? null}
-            savedSubtitleTrack={saved?.subtitle_track ?? null}
-            prev={prev}
-            next={next}
-            backTo={key ? paths.show(key) : item.kind === "movie" ? paths.movie(item.id) : paths.home}
-            frameRef={frameRef}
-            theater={theater}
-            onToggleTheater={toggleTheater}
-            expanded={expanded}
-            onExpandedChange={setExpanded}
+          <PlayerSlot
+            spec={{
+              kind: "movie",
+              path: paths.watch(item.id),
+              props: {
+                item,
+                show,
+                progressById: library.progressById,
+                startSecs: fromStart || !saved || saved.finished ? 0 : saved.resume_secs,
+                savedAudioTrack: saved?.audio_track ?? null,
+                savedSubtitleTrack: saved?.subtitle_track ?? null,
+                prev,
+                next,
+                backTo: key ? paths.show(key) : item.kind === "movie" ? paths.movie(item.id) : paths.home,
+                frameRef,
+                theater,
+                onToggleTheater: toggleTheater,
+                expanded,
+                onExpandedChange: setExpanded,
+              },
+            }}
           />
         </div>
       </div>

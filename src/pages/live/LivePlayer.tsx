@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { api, ApiError, type ErrorCode, type LiveChannel, type LiveProgramme } from "@/api";
 import { cx } from "@/lib/cx";
-import { programmeProgress, timeRange } from "@/lib/live";
+import { timeRange } from "@/lib/live";
 import { readPlayerPrefs, writePlayerPrefs } from "@/pages/watch/playerPrefs";
 import { ChannelLogo } from "./ChannelLogo";
 import styles from "./LivePlayer.module.scss";
@@ -49,21 +49,24 @@ type NativeFullscreenVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => 
 
 type Phase = { kind: "tuning" } | { kind: "playing" } | { kind: "error"; title: string; message: string };
 
-interface LivePlayerProps {
+export interface LivePlayerProps {
   channel: LiveChannel;
   programme: LiveProgramme | null;
-  now: number;
   /** Channel up (+1) or down (-1). */
   onStep: (step: 1 | -1) => void;
   /** A channel number typed on the keyboard. */
   onNumber: (number: number) => void;
+  /** Playing on in the small window in the corner: only the picture, no controls or keys. */
+  mini?: boolean;
 }
 
 /**
  * The live TV player: tunes the channel on the server, waits for its first
  * segments, then plays with hls.js (or the browser's own HLS on iPhone).
  */
-export function LivePlayer({ channel, programme, now, onStep, onNumber }: LivePlayerProps) {
+export function LivePlayer({ channel, programme, onStep, onNumber, mini = false }: LivePlayerProps) {
+  const miniRef = useRef(mini);
+  miniRef.current = mini;
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
@@ -249,7 +252,7 @@ export function LivePlayer({ channel, programme, now, onStep, onNumber }: LivePl
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (miniRef.current || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTyping(event.target)) return;
       const key = event.key;
       if (/^\d$/.test(key)) {
@@ -279,7 +282,6 @@ export function LivePlayer({ channel, programme, now, onStep, onNumber }: LivePl
 
   const video = videoRef.current;
   const showControls = active || paused || phase.kind !== "playing";
-  const progress = programme ? programmeProgress(programme, now) : 0;
   const canPictureInPicture = typeof document !== "undefined" && document.pictureInPictureEnabled;
 
   return (
@@ -311,132 +313,134 @@ export function LivePlayer({ channel, programme, now, onStep, onNumber }: LivePl
             savePrefs({ muted: target.muted, volume: target.volume });
           }
         }}
-        onClick={() => (showControls ? togglePlay() : wake())}
-        onDoubleClick={() => void toggleFullscreen()}
+        onClick={mini ? undefined : () => (showControls ? togglePlay() : wake())}
+        onDoubleClick={mini ? undefined : () => void toggleFullscreen()}
       />
 
-      {phase.kind === "tuning" && (
-        <div className={styles.tuning} role="status">
-          <ChannelLogo channel={channel} size="lg" className={styles.tuningLogo} />
-          <span className={styles.spinner} aria-hidden />
-          <p className={styles.tuningText}>Tuning {channel.name}…</p>
-        </div>
-      )}
+      {!mini && (
+        <>
 
-      {phase.kind === "playing" && buffering && !paused && <span className={cx(styles.spinner, styles.buffering)} aria-hidden />}
-
-      {phase.kind === "error" && (
-        <div className={styles.failure} role="alert">
-          <p className={styles.failureTitle}>{phase.title}</p>
-          <p className={styles.failureText}>{phase.message}</p>
-          <button
-            type="button"
-            className={styles.retry}
-            onClick={() => {
-              retunes.current = 0;
-              setAttempt((n) => n + 1);
-            }}
-          >
-            <RotateCw aria-hidden /> Try again
-          </button>
-        </div>
-      )}
-
-      {needsUnmute && phase.kind === "playing" && (
-        <button type="button" className={styles.unmute} onClick={unmute}>
-          <VolumeX aria-hidden /> Tap for sound
-        </button>
-      )}
-
-      {typed && (
-        <div className={styles.numberEntry} aria-live="polite">
-          {typed.padEnd(Math.max(typed.length, 2), "–")}
-        </div>
-      )}
-
-      <div className={styles.topHud}>
-        <div className={styles.channelTag}>
-          <span className={styles.livePill}>
-            <span className={styles.liveDot} aria-hidden />
-            Live
-          </span>
-          <span className={styles.channelNumber}>{channel.number}</span>
-          <span className={styles.channelName}>{channel.name}</span>
-        </div>
-      </div>
-
-      <div className={styles.bar}>
-        {programme && (
-          <div className={styles.programme}>
-            <div className={styles.programmeText}>
-              <span className={styles.programmeTitle}>{programme.title}</span>
-              <span className={styles.programmeTime}>{timeRange(programme)}</span>
+          {phase.kind === "tuning" && (
+            <div className={styles.tuning} role="status">
+              <ChannelLogo channel={channel} size="lg" className={styles.tuningLogo} />
+              <span className={styles.spinner} aria-hidden />
+              <p className={styles.tuningText}>Tuning {channel.name}…</p>
             </div>
-            <div className={styles.programmeTrack} aria-hidden>
-              <span style={{ width: `${progress * 100}%` }} />
-            </div>
-          </div>
-        )}
-        <div className={styles.row}>
-          <div className={styles.group}>
-            <button type="button" className={styles.iconBtn} onClick={togglePlay} aria-label={paused ? "Play" : "Pause"}>
-              {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
-            </button>
-            <button
-              type="button"
-              className={styles.iconBtn}
-              onClick={toggleMute}
-              aria-label={prefs.muted || prefs.volume === 0 ? "Turn sound on" : "Mute"}
-            >
-              {prefs.muted || prefs.volume === 0 ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={prefs.muted ? 0 : prefs.volume}
-              aria-label="Volume"
-              className={styles.volume}
-              style={{ "--level": `${(prefs.muted ? 0 : prefs.volume) * 100}%` } as CSSProperties}
-              onChange={(event) => {
-                setNeedsUnmute(false);
-                savePrefs({ volume: Number(event.target.value), muted: Number(event.target.value) === 0 });
-              }}
-            />
-            {behind ? (
-              <button type="button" className={styles.pillBtn} onClick={goLive}>
-                <span className={styles.liveDotMuted} aria-hidden /> Go live
+          )}
+
+          {phase.kind === "playing" && buffering && !paused && <span className={cx(styles.spinner, styles.buffering)} aria-hidden />}
+
+          {phase.kind === "error" && (
+            <div className={styles.failure} role="alert">
+              <p className={styles.failureTitle}>{phase.title}</p>
+              <p className={styles.failureText}>{phase.message}</p>
+              <button
+                type="button"
+                className={styles.retry}
+                onClick={() => {
+                  retunes.current = 0;
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                <RotateCw aria-hidden /> Try again
               </button>
-            ) : (
-              <span className={styles.atLive}>
-                <span className={styles.liveDot} aria-hidden /> Live
+            </div>
+          )}
+
+          {needsUnmute && phase.kind === "playing" && (
+            <button type="button" className={styles.unmute} onClick={unmute}>
+              <VolumeX aria-hidden /> Tap for sound
+            </button>
+          )}
+
+          {typed && (
+            <div className={styles.numberEntry} aria-live="polite">
+              {typed.padEnd(Math.max(typed.length, 2), "–")}
+            </div>
+          )}
+
+          <div className={styles.topHud}>
+            <div className={styles.channelTag}>
+              <span className={styles.livePill}>
+                <span className={styles.liveDot} aria-hidden />
+                Live
               </span>
-            )}
+              <span className={styles.channelNumber}>{channel.number}</span>
+              <span className={styles.channelName}>{channel.name}</span>
+            </div>
           </div>
-          <div className={styles.group}>
-            <button type="button" className={styles.iconBtn} onClick={() => onStep(-1)} aria-label="Channel down" title="Channel down (Page Down)">
-              <ChevronDown aria-hidden />
-            </button>
-            <button type="button" className={styles.iconBtn} onClick={() => onStep(1)} aria-label="Channel up" title="Channel up (Page Up)">
-              <ChevronUp aria-hidden />
-            </button>
-            {canPictureInPicture && video && (
-              <button type="button" className={styles.iconBtn} onClick={() => void togglePictureInPicture()} aria-label="Picture in picture">
-                <PictureInPicture2 aria-hidden />
-              </button>
+
+          <div className={styles.bar}>
+            {programme && (
+              <div className={styles.programme}>
+                <div className={styles.programmeText}>
+                  <span className={styles.programmeTitle}>{programme.title}</span>
+                  <span className={styles.programmeTime}>{timeRange(programme)}</span>
+                </div>
+              </div>
             )}
-            <button
-              type="button"
-              className={styles.iconBtn}
-              onClick={() => void toggleFullscreen()}
-              aria-label={fullscreen ? "Leave fullscreen" : "Fullscreen"}
-            >
-              {fullscreen ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
-            </button>
+            <div className={styles.row}>
+              <div className={styles.group}>
+                <button type="button" className={styles.iconBtn} onClick={togglePlay} aria-label={paused ? "Play" : "Pause"}>
+                  {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
+                </button>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  onClick={toggleMute}
+                  aria-label={prefs.muted || prefs.volume === 0 ? "Turn sound on" : "Mute"}
+                >
+                  {prefs.muted || prefs.volume === 0 ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={prefs.muted ? 0 : prefs.volume}
+                  aria-label="Volume"
+                  className={styles.volume}
+                  style={{ "--level": `${(prefs.muted ? 0 : prefs.volume) * 100}%` } as CSSProperties}
+                  onChange={(event) => {
+                    setNeedsUnmute(false);
+                    savePrefs({ volume: Number(event.target.value), muted: Number(event.target.value) === 0 });
+                  }}
+                />
+                {behind ? (
+                  <button type="button" className={styles.pillBtn} onClick={goLive}>
+                    <span className={styles.liveDotMuted} aria-hidden /> Go live
+                  </button>
+                ) : (
+                  <span className={styles.atLive}>
+                    <span className={styles.liveDot} aria-hidden /> Live
+                  </span>
+                )}
+              </div>
+              <div className={styles.group}>
+                <button type="button" className={styles.iconBtn} onClick={() => onStep(-1)} aria-label="Channel down" title="Channel down (Page Down)">
+                  <ChevronDown aria-hidden />
+                </button>
+                <button type="button" className={styles.iconBtn} onClick={() => onStep(1)} aria-label="Channel up" title="Channel up (Page Up)">
+                  <ChevronUp aria-hidden />
+                </button>
+                {canPictureInPicture && video && (
+                  <button type="button" className={styles.iconBtn} onClick={() => void togglePictureInPicture()} aria-label="Picture in picture">
+                    <PictureInPicture2 aria-hidden />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  onClick={() => void toggleFullscreen()}
+                  aria-label={fullscreen ? "Leave fullscreen" : "Fullscreen"}
+                >
+                  {fullscreen ? <Minimize aria-hidden /> : <Maximize aria-hidden />}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

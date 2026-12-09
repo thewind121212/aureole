@@ -1,0 +1,131 @@
+// The player's own box. It moves between the page's spot and the corner.
+.root {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.slot {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+// Seen in the page's spot while the player is in the corner.
+.away {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: space(3);
+  padding: space(4);
+  color: color("text-muted");
+  font-size: font-size("sm");
+  text-align: center;
+}
+
+.awayButton {
+  @include reset-button;
+  @include focus-ring;
+  padding: space(2) space(4);
+  border: 1px solid color("border-strong");
+  border-radius: radius("pill");
+  color: color("text");
+  font-weight: 600;
+  @include transition(background-color, border-color);
+
+  &:hover {
+    border-color: color("accent");
+    background: color("accent-soft");
+  }
+}
+
+.corner {
+  position: fixed;
+  right: space(5);
+  bottom: space(5);
+  z-index: z("nav");
+  width: clamp(240px, 24vw, 400px);
+  aspect-ratio: 16 / 9;
+  border-radius: radius("lg");
+  visibility: hidden;
+  pointer-events: none;
+
+  &[data-open] {
+    visibility: visible;
+    pointer-events: auto;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 24px 60px -12px rgba(0, 0, 0, 0.85);
+  }
+
+  @include respond-below("md") {
+    right: space(3);
+    bottom: space(3);
+    width: 60vw;
+  }
+}
+
+.cornerSlot {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.controls {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.5), transparent 38%, transparent 62%, rgba(0, 0, 0, 0.35));
+  opacity: 0;
+  @include transition(opacity);
+
+  .corner:hover &,
+  .corner:focus-within &,
+  &.controlsShown {
+    opacity: 1;
+  }
+
+  .back,
+  .toggle {
+    &:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+  }
+
+  .toggle {
+    width: 46px;
+    height: 46px;
+
+    svg {
+      width: 20px;
+      height: 20px;
+    }
+  }
+}
+
+.back {
+  position: absolute;
+  top: space(2);
+  left: space(2);
+}
+
+.close {
+  position: absolute;
+  top: space(2);
+  right: space(2);
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.18);
+  border-top-color: color("glow");
+  animation: spin 0.9s linear infinite;
+}

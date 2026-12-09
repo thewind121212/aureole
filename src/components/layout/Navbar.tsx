@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Search, ShieldCheck } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router";
 import { useCurrentUser } from "@/app/CurrentUser";
@@ -19,8 +20,24 @@ export function Navbar() {
   const { user, isSuperAdmin } = useCurrentUser();
   const navigate = useNavigate();
 
+  const headerRef = useRef<HTMLElement>(null);
+
+  // On a phone the navbar wraps onto two rows. What sticks under it, such as
+  // the player, reads its real height from --nav-bottom.
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty("--nav-bottom", `${header.offsetHeight}px`));
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--nav-bottom");
+    };
+  }, []);
+
   return (
-    <header className={styles.nav}>
+    <header ref={headerRef} className={styles.nav}>
       <div className={styles.inner}>
         <div className={styles.brand}>
           <Link to={paths.home} aria-label="Aureole home">

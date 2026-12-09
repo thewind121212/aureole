@@ -32,6 +32,14 @@
   @include respond("md") {
     padding: space(4) space(6) space(8);
   }
+
+  // A phone has no mini player: the player stays in sight under the navbar
+  // while the page scrolls beneath it.
+  @include respond-below("md") {
+    position: sticky;
+    top: var(--nav-bottom, var(--nav-height));
+    z-index: calc(#{z("nav")} - 1);
+  }
 }
 
 .frame {
