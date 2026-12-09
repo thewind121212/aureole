@@ -256,6 +256,8 @@ export interface AdminSessionResponse extends SessionResponse {
 
 export interface StatsResponse {
   active_sessions: number;
+  /** Idle sessions that gave back FFmpeg and RAM and wait for their viewer. */
+  parked_sessions: number;
   global_buffered_bytes: number;
   max_global_bytes: number;
   ram_utilization_pct: number;
