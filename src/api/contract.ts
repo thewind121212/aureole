@@ -84,6 +84,8 @@ export interface AureoleApi {
   switchAudio(sessionId: string, trackId: number, positionSecs: number): Promise<SessionResponse>;
   /** POST /api/sessions/{id}/adapt */
   adaptSession(sessionId: string, request: AdaptRequest): Promise<SessionResponse>;
+  /** GET /api/sessions/{id}; does not count as activity, so it never wakes a parked session. */
+  getSession(sessionId: string): Promise<SessionResponse>;
   /** DELETE /api/sessions/{id} */
   stopSession(sessionId: string, keepalive?: boolean): Promise<void>;
   /** GET /api/live/channels: every channel with what is on now and next. */

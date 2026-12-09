@@ -67,6 +67,7 @@ export const httpApi: AureoleApi = {
     }),
   adaptSession: (sessionId, request) =>
     apiFetch<SessionResponse>(`/api/sessions/${id(sessionId)}/adapt`, { method: "POST", json: request }),
+  getSession: (sessionId) => apiFetch<SessionResponse>(`/api/sessions/${id(sessionId)}`),
   stopSession: (sessionId, keepalive) =>
     apiFetch<void>(`/api/sessions/${id(sessionId)}`, { method: "DELETE", keepalive }),
   liveChannels: (signal) => apiFetch<LiveChannelsResponse>("/api/live/channels", { signal }),
