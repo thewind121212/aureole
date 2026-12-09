@@ -20,6 +20,7 @@ import { cx } from "@/lib/cx";
 import type { LivePlayerProps } from "@/pages/live/LivePlayer";
 import type { PlayerProps } from "@/pages/watch/Player";
 import styles from "./NowPlaying.module.scss";
+import { useCornerFrame } from "./useCornerFrame";
 
 const Player = lazy(async () => ({ default: (await import("@/pages/watch/Player")).Player }));
 const LivePlayer = lazy(async () => ({ default: (await import("@/pages/live/LivePlayer")).LivePlayer }));
@@ -49,6 +50,7 @@ const TO_PAGE_FROM = 0.6;
 const MOVE_MS = 380;
 const TOUCH_AWAKE_MS = 3000;
 const MEDIA_EVENTS = ["play", "pause", "playing", "waiting", "canplay", "loadstart", "emptied", "ended"];
+const HANDLES = ["nw", "ne", "sw", "se"] as const;
 
 function isPhone(): boolean {
   return window.matchMedia(PHONE).matches;
@@ -101,7 +103,7 @@ function move(root: HTMLElement, target: HTMLElement, from: DOMRect | null) {
 /**
  * Keeps one player alive while the viewer moves around the app. On its page
  * the player sits in the page's spot; scrolled out of sight or on another
- * page it plays on in a small window in the bottom right corner.
+ * page it plays on in a small window, bottom right until the viewer moves it.
  */
 export function NowPlayingProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
@@ -131,6 +133,7 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
   const pathRef = useRef(pathname);
   pathRef.current = pathname;
   const awakeTimer = useRef(0);
+  const { grip, refit } = useCornerFrame(cornerRef);
 
   const setNowPlaying = useCallback((next: NowPlayingSpec | null) => {
     specRef.current = next;
@@ -150,12 +153,13 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
       next = "corner";
     }
     // Shown before the move, so the glide can measure where it lands.
+    if (next === "corner") refit();
     cornerRef.current?.toggleAttribute("data-open", next === "corner");
     if (target) move(root, target, leftFromRef.current);
     else root.remove();
     leftFromRef.current = null;
     setPlace(next);
-  }, [root]);
+  }, [root, refit]);
 
   const publish = useCallback(
     (next: NowPlayingSpec) => {
@@ -330,6 +334,16 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
             )}
           </div>
         )}
+        {mini &&
+          HANDLES.map((handle) => (
+            <span
+              key={handle}
+              className={styles.handle}
+              data-handle={handle}
+              data-grip={handle === grip ? "" : undefined}
+              aria-hidden
+            />
+          ))}
       </div>
     </ActionsContext>
   );

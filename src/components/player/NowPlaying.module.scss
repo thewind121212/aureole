@@ -55,9 +55,24 @@
   &[data-open] {
     visibility: visible;
     pointer-events: auto;
+    // The window takes drags and pinches itself instead of scrolling the page.
+    touch-action: none;
     box-shadow:
       0 0 0 1px rgba(255, 255, 255, 0.08),
       0 24px 60px -12px rgba(0, 0, 0, 0.85);
+    @include transition(box-shadow);
+  }
+
+  &[data-moving],
+  &[data-resizing] {
+    user-select: none;
+  }
+
+  // Lifted off the page while it is carried.
+  &[data-moving] {
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.14),
+      0 36px 90px -16px rgba(0, 0, 0, 0.95);
   }
 
   @include respond-below("md") {
@@ -83,7 +98,12 @@
   border-radius: inherit;
   background: linear-gradient(to bottom, rgba(0, 0, 0, 0.5), transparent 38%, transparent 62%, rgba(0, 0, 0, 0.35));
   opacity: 0;
+  cursor: grab;
   @include transition(opacity);
+
+  .corner[data-moving] & {
+    cursor: grabbing;
+  }
 
   .corner:hover &,
   .corner:focus-within &,
@@ -128,4 +148,95 @@
   border: 3px solid rgba(255, 255, 255, 0.18);
   border-top-color: color("glow");
   animation: spin 0.9s linear infinite;
+}
+
+// Grab areas on the four corners, half outside the window so they never sit on its buttons.
+.handle {
+  $size: 20px;
+  $out: 12px;
+  // The mark hugs the window's corner from the outside.
+  $mark-in: 7px;
+
+  position: absolute;
+  z-index: 2;
+  width: $size;
+  height: $size;
+
+  &::before {
+    content: "";
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border: 0 solid rgba(255, 255, 255, 0.92);
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+    opacity: 0;
+    @include transition(opacity, border-color);
+  }
+
+  &[data-handle="nw"] {
+    top: -$out;
+    left: -$out;
+    cursor: nwse-resize;
+
+    &::before {
+      top: $mark-in;
+      left: $mark-in;
+      border-width: 2.5px 0 0 2.5px;
+      border-top-left-radius: calc(#{radius("lg")} + 5px);
+    }
+  }
+
+  &[data-handle="ne"] {
+    top: -$out;
+    right: -$out;
+    cursor: nesw-resize;
+
+    &::before {
+      top: $mark-in;
+      right: $mark-in;
+      border-width: 2.5px 2.5px 0 0;
+      border-top-right-radius: calc(#{radius("lg")} + 5px);
+    }
+  }
+
+  &[data-handle="sw"] {
+    bottom: -$out;
+    left: -$out;
+    cursor: nesw-resize;
+
+    &::before {
+      bottom: $mark-in;
+      left: $mark-in;
+      border-width: 0 0 2.5px 2.5px;
+      border-bottom-left-radius: calc(#{radius("lg")} + 5px);
+    }
+  }
+
+  &[data-handle="se"] {
+    bottom: -$out;
+    right: -$out;
+    cursor: nwse-resize;
+
+    &::before {
+      bottom: $mark-in;
+      right: $mark-in;
+      border-width: 0 2.5px 2.5px 0;
+      border-bottom-right-radius: calc(#{radius("lg")} + 5px);
+    }
+  }
+
+  // The corner facing the middle of the screen shows its mark whenever the window is pointed at.
+  .corner:hover &[data-grip]::before {
+    opacity: 0.55;
+  }
+
+  &:hover::before,
+  &:active::before {
+    border-color: color("glow");
+    opacity: 1;
+  }
+
+  .corner[data-moving] &::before {
+    opacity: 0;
+  }
 }
