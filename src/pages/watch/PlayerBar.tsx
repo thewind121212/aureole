@@ -313,7 +313,7 @@ export function PlayerBar({
           >
             {paused ? (
               <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">
-                <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 8 5.14z" />
+                <path d="M6.5 5.14v13.72a1 1 0 0 0 1.53.85l11-6.86a1 1 0 0 0 0-1.7l-11-6.86A1 1 0 0 0 6.5 5.14z" />
               </svg>
             ) : (
               <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor" aria-hidden="true">

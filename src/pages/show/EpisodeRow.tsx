@@ -1,4 +1,4 @@
-import { ArrowDownToLine, AudioLines, Check, Clock, Play } from "lucide-react";
+import { ArrowDownToLine, AudioLines, Check, Clock } from "lucide-react";
 import { Link } from "react-router";
 import type { ProgressResponse } from "@/api";
 import { paths } from "@/app/paths";
@@ -49,9 +49,6 @@ export function EpisodeRow({ episode, progress, current = false, replace = false
     >
       <div className={styles.still}>
         <PosterArt ratio="wide" seed={episode.show ?? episode.name} caption={episode.episodeCode ?? undefined} src={episode.still} />
-        <span aria-hidden className={styles.play}>
-          <Play />
-        </span>
         {started && <ProgressBar className={styles.progress} value={watchedPercent(progress)} label="Watched" />}
       </div>
       <div className={styles.text}>

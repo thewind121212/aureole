@@ -27,35 +27,6 @@
   transform: scale(1.04);
 }
 
-.play {
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: color("scrim");
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  backdrop-filter: blur(6px);
-  @include transition(background-color, border-color, transform);
-
-  svg {
-    width: 16px;
-    height: 16px;
-    fill: currentColor;
-  }
-}
-
-.card:hover .play {
-  background: color("accent");
-  border-color: color("accent");
-  transform: scale(1.1);
-}
-
 .progress {
   position: absolute;
   z-index: 3;

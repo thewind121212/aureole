@@ -1,4 +1,4 @@
-import { Play, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Link } from "react-router";
 import { paths } from "@/app/paths";
 import { IconButton } from "@/components/ui/IconButton";
@@ -27,9 +27,6 @@ export function ContinueCard({ entry, onForget, busy = false }: ContinueCardProp
       <Link to={paths.watch(item.id)} className={styles.link} aria-label={`Resume ${title}`}>
         <div className={styles.artWrap}>
           <PosterArt ratio="wide" seed={title} src={widePictureOf(item)} />
-          <span className={styles.play}>
-            <Play aria-hidden />
-          </span>
           <ProgressBar className={styles.progress} value={percent} label={`${Math.round(percent)}% watched`} />
         </div>
         <div className={styles.info}>

@@ -63,43 +63,6 @@
   gap: space(1);
 }
 
-.play {
-  position: absolute;
-  z-index: 5;
-  top: 44%;
-  left: 50%;
-  translate: -50% -50%;
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: color("accent");
-  color: #fff;
-  box-shadow: 0 0 32px color("accent");
-  opacity: 0;
-  transform: scale(0.8);
-  @include transition(opacity, transform, background-color);
-
-  svg {
-    width: 21px;
-    height: 21px;
-    fill: currentColor;
-    margin-left: 2px;
-  }
-
-  &:hover {
-    background: color("accent-hover");
-    transform: scale(1.08);
-  }
-}
-
-.card:hover .play,
-.card:focus-within .play {
-  opacity: 1;
-  transform: scale(1);
-}
-
 // Slides up softly over the lower poster on hover with genres and brief overview.
 .peek {
   position: absolute;

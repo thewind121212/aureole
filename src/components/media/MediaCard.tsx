@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Play, Star } from "lucide-react";
+import { ArrowRight, Check, Star } from "lucide-react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
@@ -62,18 +62,6 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
             <ProgressBar className={styles.progress} value={data.progress} label={`${Math.round(data.progress)}% watched`} />
           )}
         </Link>
-
-        {data.playTo && (
-          <Link
-            to={data.playTo}
-            className={styles.play}
-            tabIndex={-1}
-            aria-label={`Play ${data.title}`}
-            title={`Play ${data.title}`}
-          >
-            <Play aria-hidden />
-          </Link>
-        )}
       </div>
 
       <div className={styles.body}>
