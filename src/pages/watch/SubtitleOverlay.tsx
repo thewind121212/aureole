@@ -97,13 +97,13 @@ interface SubtitleOverlayProps {
   style: SubtitleStyle;
   /** True while HUD / bottom progress bar is shown: smoothly lifts captions above it. */
   lifted: boolean;
-  /** Shifts captions slightly left when the right-side Episodes drawer is open. */
-  drawerOpen?: boolean;
+  /** How far up from the player's bottom captions must sit, such as above an open episode row. */
+  clearance?: number;
   /** Keeps captions clear of a menu panel on the right of a small player, so changes can be seen. */
   sideOpen?: boolean;
 }
 
-export function SubtitleOverlay({ cues, style, lifted, drawerOpen = false, sideOpen = false }: SubtitleOverlayProps) {
+export function SubtitleOverlay({ cues, style, lifted, clearance = 0, sideOpen = false }: SubtitleOverlayProps) {
   if (cues.length === 0) return null;
 
   const lines = cues.flatMap((cue) => cue.split(/\r?\n/).filter((l) => l.trim().length > 0));
@@ -124,10 +124,9 @@ export function SubtitleOverlay({ cues, style, lifted, drawerOpen = false, sideO
         styles.layer,
         posClass,
         lifted && styles.lifted,
-        drawerOpen && styles.drawerOpen,
         sideOpen && styles.sideOpen,
       )}
-      style={vars}
+      style={lifted && clearance > 0 ? { ...vars, transform: `translateY(-${clearance}px)` } : vars}
       aria-live="off"
     >
       <div

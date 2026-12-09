@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
 import { Captions, Check, ListVideo, RectangleHorizontal, Volume2 } from "lucide-react";
 import type { AudioTrackResponse } from "@/api";
 import { cx } from "@/lib/cx";
@@ -28,6 +28,8 @@ interface PlayerBarProps {
   subtitles: SubtitleState;
   subtitleStyle: SubtitleStyle;
   hasEpisodes: boolean;
+  /** Shown above the timeline, such as the episode row. */
+  panel?: ReactNode;
   activeMenu: PlayerMenu;
   onActiveMenuChange: (menu: PlayerMenu) => void;
   onTogglePlay: () => void;
@@ -70,6 +72,7 @@ export function PlayerBar({
   subtitles,
   subtitleStyle,
   hasEpisodes,
+  panel,
   activeMenu,
   onActiveMenuChange,
   onTogglePlay,
@@ -267,7 +270,8 @@ export function PlayerBar({
     : "CC";
 
   return (
-    <div className={styles.bar} onClick={(e) => e.stopPropagation()}>
+    <div className={cx(styles.bar, Boolean(panel) && styles.barWithPanel)} onClick={(e) => e.stopPropagation()}>
+      {panel}
       <div
         ref={trackRef}
         className={cx(styles.scrub, scrubbing && styles.scrubbing)}
@@ -415,6 +419,7 @@ export function PlayerBar({
             <button
               type="button"
               className={cx(styles.pillBtn, activeMenu === "episodes" && styles.btnActive)}
+              data-menu-zone
               aria-label="Episodes"
               aria-expanded={activeMenu === "episodes"}
               title="Episodes (E)"
@@ -426,7 +431,7 @@ export function PlayerBar({
           )}
 
           {audioTracks.length > 1 && (
-            <div className={styles.menuWrap}>
+            <div className={styles.menuWrap} data-menu-zone>
               <button
                 type="button"
                 className={cx(styles.pillBtn, activeMenu === "audio" && styles.btnActive)}
@@ -445,7 +450,7 @@ export function PlayerBar({
                     </div>
                   </PlayerSheet>
                 ) : (
-                  <div className={styles.popover} role="menu" aria-label="Audio tracks">
+                  <div className={styles.popover} role="menu" aria-label="Audio tracks" data-menu-panel>
                     <div className={styles.popTitle}>Audio</div>
                     {audioItems}
                   </div>
@@ -453,7 +458,7 @@ export function PlayerBar({
             </div>
           )}
 
-          <div className={styles.menuWrap}>
+          <div className={styles.menuWrap} data-menu-zone>
             <button
               type="button"
               className={cx(
@@ -511,7 +516,7 @@ export function PlayerBar({
               ))}
           </div>
 
-          <div className={cx(styles.menuWrap, styles.hideCompact)}>
+          <div className={cx(styles.menuWrap, styles.hideCompact)} data-menu-zone>
             <button
               type="button"
               className={cx(styles.pillBtn, (activeMenu === "speed" || playbackRate !== 1) && styles.btnActive)}
@@ -530,7 +535,7 @@ export function PlayerBar({
                   </div>
                 </PlayerSheet>
               ) : (
-                <div className={styles.popover} role="menu" aria-label="Playback speed">
+                <div className={styles.popover} role="menu" aria-label="Playback speed" data-menu-panel>
                   <div className={styles.popTitle}>Speed</div>
                   {speedItems}
                 </div>
@@ -554,8 +559,8 @@ export function PlayerBar({
             <button
               type="button"
               className={cx(styles.iconBtn, styles.hideXs)}
-              aria-label="Picture in Picture"
-              title="Picture in Picture (P)"
+              aria-label="Mini player"
+              title="Mini player (P)"
               onClick={onTogglePip}
             >
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

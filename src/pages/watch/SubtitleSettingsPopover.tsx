@@ -56,6 +56,7 @@ export function SubtitleSettingsPopover({
       className={cx(styles.popover, wideLayout && styles.popoverWide, inSheet && styles.inSheet)}
       role={inSheet ? undefined : "dialog"}
       aria-label={inSheet ? undefined : "Subtitle settings"}
+      data-menu-panel={inSheet ? undefined : true}
       onClick={(e) => e.stopPropagation()}
     >
       <div className={styles.tabs} role="tablist" aria-label="Subtitle tabs">

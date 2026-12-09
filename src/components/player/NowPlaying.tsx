@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -34,6 +35,7 @@ interface NowPlayingActions {
   publish: (spec: NowPlayingSpec) => void;
   attachSlot: (slot: HTMLDivElement | null) => void;
   bringBack: () => void;
+  toCorner: () => void;
 }
 
 const ActionsContext = createContext<NowPlayingActions | null>(null);
@@ -50,6 +52,12 @@ const MEDIA_EVENTS = ["play", "pause", "playing", "waiting", "canplay", "loadsta
 
 function isPhone(): boolean {
   return window.matchMedia(PHONE).matches;
+}
+
+function watchPhone(onChange: () => void): () => void {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 }
 
 function navbarHeight(): number {
@@ -115,6 +123,9 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
   const specRef = useRef<NowPlayingSpec | null>(null);
   const slotRef = useRef<HTMLDivElement | null>(null);
   const inViewRef = useRef(true);
+  // Sent to the corner by its own button: it stays there, in sight or not,
+  // until it is brought back.
+  const pinnedRef = useRef(false);
   const observerRef = useRef<IntersectionObserver | null>(null);
   const leftFromRef = useRef<DOMRect | null>(null);
   const pathRef = useRef(pathname);
@@ -131,7 +142,7 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
     const slot = slotRef.current;
     let target: HTMLElement | null = null;
     let next: Place = "none";
-    if (current && slot && (inViewRef.current || isPhone())) {
+    if (current && slot && !pinnedRef.current && (inViewRef.current || isPhone())) {
       target = slot;
       next = "page";
     } else if (current && cornerSlotRef.current) {
@@ -161,6 +172,8 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
       if (slot) {
         slotRef.current = slot;
         inViewRef.current = true;
+        // Opening the player's page brings the player back to it.
+        pinnedRef.current = false;
         const observer = new IntersectionObserver(
           ([entry]) => {
             if (!entry) return;
@@ -203,11 +216,30 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
     const current = specRef.current;
     if (!current) return;
     if (pathRef.current === current.path && slotRef.current) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      pinnedRef.current = false;
+      if (inViewRef.current) placePlayer();
+      else window.scrollTo({ top: 0, behavior: "smooth" });
     } else {
       navigate(current.path);
     }
-  }, [navigate]);
+  }, [navigate, placePlayer]);
+
+  const toCorner = useCallback(() => {
+    if (!specRef.current || isPhone()) return;
+    pinnedRef.current = true;
+    // A fullscreen player leaves fullscreen first, or the corner would be
+    // drawn under it.
+    if (document.fullscreenElement) {
+      void document
+        .exitFullscreen()
+        .catch(() => undefined)
+        .then(() => {
+          if (pinnedRef.current) placePlayer();
+        });
+      return;
+    }
+    placePlayer();
+  }, [placePlayer]);
 
   const stop = useCallback(() => setNowPlaying(null), [setNowPlaying]);
 
@@ -246,7 +278,10 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
     else video.pause();
   };
 
-  const actions = useMemo(() => ({ publish, attachSlot, bringBack }), [publish, attachSlot, bringBack]);
+  const actions = useMemo(
+    () => ({ publish, attachSlot, bringBack, toCorner }),
+    [publish, attachSlot, bringBack, toCorner],
+  );
   const mini = place === "corner";
   const backLabel = spec?.kind === "live" ? "Back to the channel" : "Back to the player";
 
@@ -299,6 +334,21 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
     </ActionsContext>
   );
 }
+
+/**
+ * The app's own picture in picture: the player's button sends it to the
+ * corner window. A phone has no corner window and uses its own instead.
+ */
+export function useMiniWindow(): { available: boolean; open: () => void } {
+  const actions = use(ActionsContext);
+  const phone = useSyncExternalStore(watchPhone, isPhone);
+  return useMemo(
+    () => ({ available: Boolean(actions) && !phone, open: actions?.toCorner ?? noop }),
+    [actions, phone],
+  );
+}
+
+function noop() {}
 
 function useNowPlayingActions(): NowPlayingActions {
   const actions = use(ActionsContext);

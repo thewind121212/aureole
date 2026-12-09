@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, typ
 import { useNavigate } from "react-router";
 import type { AudioTrackResponse, MediaId, ProgressResponse, SessionResponse } from "@/api";
 import { useCurrentUser } from "@/app/CurrentUser";
+import { useMiniWindow } from "@/components/player/NowPlaying";
 import { paths } from "@/app/paths";
 import { cx } from "@/lib/cx";
 import { headline, type LibraryItem, type ShowGroup } from "@/lib/library";
+import { EpisodeSwitch } from "./EpisodeSwitch";
 import { EpisodesDrawer } from "./EpisodesDrawer";
 import { Playback, type Phase, type SubtitleState } from "./playback";
 import { PLAYBACK_SPEEDS, PlayerBar, type PlayerMenu } from "./PlayerBar";
@@ -57,6 +59,8 @@ export interface PlayerProps {
 const HUD_IDLE_MS = 2_800;
 const RESUME_BANNER_MS = 5_000;
 const UP_NEXT_LEAD_SECS = 15;
+/** How long a pop-up waits, fading, after the mouse leaves it. */
+const MENU_LEAVE_MS = 600;
 
 const emptySubtitles: SubtitleState = {
   tracks: [],
@@ -139,13 +143,21 @@ export function Player({
   const immersive = fullscreen || expanded;
   const [sheet, setSheet] = useState<SheetPlacement | null>(null);
   const sheetHosts = useMemo(() => ({ frame: frameRef, player: stageRef }), [frameRef]);
-  const [pipSupported, setPipSupported] = useState(false);
+  const [nativePip, setNativePip] = useState(false);
+  const miniWindow = useMiniWindow();
+  const pipSupported = miniWindow.available || nativePip;
   const [resolution, setResolution] = useState<ResolutionBadge | null>(null);
   const [savedAtSecs, setSavedAtSecs] = useState(0);
 
   const [hudVisible, setHudVisible] = useState(true);
   const [scrubbing, setScrubbing] = useState(false);
   const [activeMenu, setActiveMenu] = useState<PlayerMenu>("none");
+  const [menuLeaving, setMenuLeaving] = useState(false);
+  // An episode picked from the list, waiting for the viewer to say yes.
+  const [pendingEpisode, setPendingEpisode] = useState<LibraryItem | null>(null);
+  const episodesRowRef = useRef<HTMLDivElement>(null);
+  // How far the open episode row reaches up from the player's bottom.
+  const [episodesRowTop, setEpisodesRowTop] = useState(0);
   const sidePanelOpen = sheet === "side" && activeMenu !== "none";
   const [seekFlash, setSeekFlash] = useState<SeekFlash | null>(null);
   const [resumedAtSecs, setResumedAtSecs] = useState(startSecs > 5 ? Math.floor(startSecs) : 0);
@@ -172,6 +184,7 @@ export function Player({
     currentTime,
     expanded,
     mini,
+    pendingEpisode,
   });
   stateRef.current = {
     paused,
@@ -185,6 +198,7 @@ export function Player({
     currentTime,
     expanded,
     mini,
+    pendingEpisode,
   };
 
   const clearCountdown = useCallback(() => {
@@ -197,6 +211,7 @@ export function Player({
   useEffect(() => {
     if (!mini) return;
     setActiveMenu("none");
+    setPendingEpisode(null);
     clearCountdown();
   }, [mini, clearCountdown]);
 
@@ -210,12 +225,6 @@ export function Player({
       }
     }, HUD_IDLE_MS);
   }, []);
-
-  const goPrev = useCallback(() => {
-    if (!prev) return;
-    clearCountdown();
-    navigate(paths.watch(prev.id), { replace: true });
-  }, [clearCountdown, navigate, prev]);
 
   const goNext = useCallback(() => {
     if (!next) return;
@@ -390,7 +399,12 @@ export function Player({
     onExpandedChange(true);
   }, [bumpHud, frameRef, onExpandedChange]);
 
+  // The app's own corner window where there is one, the browser's elsewhere.
   const togglePip = useCallback(async () => {
+    if (miniWindow.available) {
+      miniWindow.open();
+      return;
+    }
     const video = videoRef.current;
     if (!video || !document.pictureInPictureEnabled) return;
     bumpHud();
@@ -399,7 +413,7 @@ export function Player({
     } else {
       await video.requestPictureInPicture().catch(() => undefined);
     }
-  }, [bumpHud]);
+  }, [bumpHud, miniWindow]);
 
   // Start playback session on mount / file change.
   useEffect(() => {
@@ -451,7 +465,7 @@ export function Player({
 
   // Fullscreen, PiP support, keyboard shortcuts, and timer cleanup.
   useEffect(() => {
-    setPipSupported(typeof document !== "undefined" && Boolean(document.pictureInPictureEnabled));
+    setNativePip(typeof document !== "undefined" && Boolean(document.pictureInPictureEnabled));
     const onFs = () => setFullscreen(Boolean(document.fullscreenElement));
     const playerInView = () => {
       if (document.fullscreenElement) return true;
@@ -464,6 +478,11 @@ export function Player({
       if (stateRef.current.mini) return;
       const target = e.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (e.key === "Escape" && stateRef.current.pendingEpisode) {
+        e.preventDefault();
+        setPendingEpisode(null);
+        return;
+      }
       if (e.key === "Escape" && stateRef.current.activeMenu !== "none") {
         e.preventDefault();
         setActiveMenu("none");
@@ -547,7 +566,7 @@ export function Player({
           break;
         case "p":
         case "P":
-          if (document.pictureInPictureEnabled) {
+          if (pipSupported) {
             e.preventDefault();
             void togglePip();
           }
@@ -599,7 +618,90 @@ export function Player({
     toggleMute,
     togglePip,
     togglePlay,
+    pipSupported,
   ]);
+
+  // With a mouse, a pop-up closes soon after the pointer leaves it and the
+  // button that opened it, fading out as it goes. Coming back in time keeps
+  // it open. It waits until the pointer has been inside once, so a menu
+  // opened from the keyboard is not closed by a resting mouse.
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (activeMenu === "none" || sheet || mini || !stage) return;
+    let armed = stage.querySelector("[data-menu-zone]:hover") !== null;
+    let timer = 0;
+    const stay = () => {
+      if (!timer) return;
+      window.clearTimeout(timer);
+      timer = 0;
+      setMenuLeaving(false);
+    };
+    const leave = () => {
+      if (!armed || timer) return;
+      setMenuLeaving(true);
+      timer = window.setTimeout(() => {
+        timer = 0;
+        setMenuLeaving(false);
+        setActiveMenu("none");
+      }, MENU_LEAVE_MS);
+    };
+    const onOver = (e: globalThis.PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target && stage.contains(target) && target.closest("[data-menu-zone]")) {
+        armed = true;
+        stay();
+      } else if (e.buttons === 0) {
+        // Dragging a slider out of the pop-up is still using it.
+        leave();
+      }
+    };
+    // Out of the window altogether.
+    const onOut = (e: globalThis.PointerEvent) => {
+      if (e.pointerType === "mouse" && !e.relatedTarget && e.buttons === 0) leave();
+    };
+    document.addEventListener("pointerover", onOver);
+    document.addEventListener("pointerout", onOut);
+    return () => {
+      document.removeEventListener("pointerover", onOver);
+      document.removeEventListener("pointerout", onOut);
+      window.clearTimeout(timer);
+      setMenuLeaving(false);
+    };
+  }, [activeMenu, sheet, mini]);
+
+  // A click anywhere outside the player closes its menu. Clicks on the
+  // player itself are handled there, where a click on the video only closes
+  // the menu instead of also pausing.
+  const asking = pendingEpisode !== null;
+  useEffect(() => {
+    if ((activeMenu === "none" && !asking) || mini) return;
+    const onDown = (e: globalThis.PointerEvent) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target || stageRef.current?.contains(target) || target.closest("[data-player-sheet]")) return;
+      setActiveMenu("none");
+      setPendingEpisode(null);
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [activeMenu, asking, mini]);
+
+  // Captions rise above the episode row while it is open.
+  const episodesRowOpen = activeMenu === "episodes" && !sheet && !mini;
+  useEffect(() => {
+    const row = episodesRowRef.current;
+    const stage = stageRef.current;
+    if (!episodesRowOpen || !row || !stage) {
+      setEpisodesRowTop(0);
+      return;
+    }
+    const measure = () =>
+      setEpisodesRowTop(Math.round(stage.getBoundingClientRect().bottom - row.getBoundingClientRect().top));
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [episodesRowOpen]);
 
   // The menus open as pop-ups on a big player and as sheets on a small one.
   useEffect(() => {
@@ -661,6 +763,31 @@ export function Player({
     void toggleFullscreen();
   };
 
+  // Picking an episode asks first: the list closes and a card with the
+  // episode's picture waits for a yes.
+  const askToSwitch = (episode: LibraryItem) => {
+    clearCountdown();
+    setActiveMenu("none");
+    setPendingEpisode(episode);
+  };
+
+  const switchPrompt = (inSheet: boolean) =>
+    pendingEpisode &&
+    show && (
+      <EpisodeSwitch
+        key={pendingEpisode.id}
+        episode={pendingEpisode}
+        showName={show.name}
+        progress={progressById.get(pendingEpisode.id)}
+        onConfirm={() => {
+          setPendingEpisode(null);
+          navigate(paths.watch(pendingEpisode.id), { replace: true });
+        }}
+        onCancel={() => setPendingEpisode(null)}
+        inSheet={inSheet}
+      />
+    );
+
   const episodesDrawer = (inSheet: boolean) =>
     show && (
       <EpisodesDrawer
@@ -669,12 +796,11 @@ export function Player({
         progressById={progressById}
         prev={prev}
         next={next}
-        onPrev={goPrev}
-        onNext={goNext}
+        onPrev={() => prev && askToSwitch(prev)}
+        onNext={() => next && askToSwitch(next)}
         onSelectEpisode={(id) => {
-          clearCountdown();
-          setActiveMenu("none");
-          navigate(paths.watch(id), { replace: true });
+          const picked = show.episodes.find((ep) => ep.id === id);
+          if (picked) askToSwitch(picked);
         }}
         onClose={() => setActiveMenu("none")}
         inSheet={inSheet}
@@ -684,7 +810,8 @@ export function Player({
   const title = headline(item);
   const subtitle = item.kind === "episode" ? `${item.episodeCode} · ${item.name}` : item.year ? String(item.year) : null;
   const isError = phase.kind === "busy" || phase.kind === "failed";
-  const showHud = hudVisible || paused || scrubbing || activeMenu !== "none" || subtitles.dirty || isError;
+  const showHud =
+    hudVisible || paused || scrubbing || activeMenu !== "none" || asking || subtitles.dirty || isError;
   const showUpNext =
     Boolean(next) &&
     !nextDismissed &&
@@ -699,6 +826,8 @@ export function Player({
           !showHud && !mini && styles.idle,
           immersive ? styles.fullscreen : styles.inline,
           sidePanelOpen && styles.sidePanelOpen,
+          menuLeaving && styles.menuLeaving,
+          (episodesRowOpen || asking) && styles.centerCovered,
         )}
         onPointerMove={bumpHud}
         onMouseLeave={() => {
@@ -761,7 +890,7 @@ export function Player({
           cues={activeCues}
           style={subtitleStyle}
           lifted={showHud && !mini && !isError && !sidePanelOpen}
-          drawerOpen={activeMenu === "episodes" && !sheet}
+          clearance={episodesRowOpen ? episodesRowTop : 0}
           sideOpen={sidePanelOpen}
         />
 
@@ -806,13 +935,21 @@ export function Player({
           />
         )}
 
-        {!mini && activeMenu === "episodes" && show && (sheet ? (
+        {!mini &&
+          pendingEpisode &&
+          (sheet ? (
+            <PlayerSheet placement={sheet} title="Switch episode" aside={show?.name} onClose={() => setPendingEpisode(null)}>
+              {switchPrompt(true)}
+            </PlayerSheet>
+          ) : (
+            switchPrompt(false)
+          ))}
+
+        {!mini && activeMenu === "episodes" && show && sheet && (
           <PlayerSheet placement={sheet} title="Episodes" aside={show.name} fill onClose={() => setActiveMenu("none")}>
             {episodesDrawer(true)}
           </PlayerSheet>
-        ) : (
-          episodesDrawer(false)
-        ))}
+        )}
 
         {!isError && !mini && (
           <PlayerBar
@@ -833,6 +970,14 @@ export function Player({
             subtitles={subtitles}
             subtitleStyle={subtitleStyle}
             hasEpisodes={Boolean(show)}
+            panel={
+              episodesRowOpen &&
+              show && (
+                <div ref={episodesRowRef} data-menu-zone data-menu-panel>
+                  {episodesDrawer(false)}
+                </div>
+              )
+            }
             activeMenu={activeMenu}
             onActiveMenuChange={setActiveMenu}
             onTogglePlay={togglePlay}

@@ -1,45 +1,41 @@
+// On a big player: a row of episodes in the control bar, above the timeline.
 .drawer {
-  position: absolute;
-  z-index: 35;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(420px, 92cqw);
+  --card-w: clamp(176px, 17cqw, 236px);
   display: flex;
   flex-direction: column;
-  background: rgba(12, 13, 20, 0.94);
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(22px);
-  box-shadow: -24px 0 64px rgba(0, 0, 0, 0.72);
-  @include enter(fade-in, "fast");
+  min-width: 0;
+  @include enter(fade-up, "fast");
 }
 
-// In a sheet: no panel of its own, it fills the sheet and its list scrolls.
+// In a sheet: it fills the sheet and its list scrolls.
 .inSheet {
-  position: static;
   flex: 1;
-  width: auto;
   min-height: 0;
-  background: none;
-  border: 0;
-  backdrop-filter: none;
-  box-shadow: none;
   animation: none;
+
+  .rail {
+    display: contents;
+  }
 }
 
 .head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: space(3);
-  padding: space(5) space(5) space(3);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  align-items: center;
+  gap: space(4);
+  padding-bottom: space(3);
 }
 
 .headCopy {
   display: grid;
   gap: 2px;
   min-width: 0;
+}
+
+.headEnd {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  margin-left: auto;
 }
 
 .eyebrow {
@@ -121,6 +117,11 @@
   }
 }
 
+.rail {
+  position: relative;
+  min-width: 0;
+}
+
 .list {
   flex: 1;
   overflow-y: auto;
@@ -128,6 +129,85 @@
   align-content: start;
   gap: space(3);
   padding: space(4) space(5) space(8);
+}
+
+.row .list {
+  display: flex;
+  align-items: stretch;
+  gap: space(3);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0 space(1);
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > li {
+    flex: none;
+    display: flex;
+    scroll-snap-align: start;
+  }
+}
+
+// The edges fade where more episodes wait out of sight.
+.fadeStart {
+  mask-image: linear-gradient(to right, transparent, #000 56px);
+}
+
+.fadeEnd {
+  mask-image: linear-gradient(to left, transparent, #000 56px);
+}
+
+.fadeStart.fadeEnd {
+  mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+}
+
+.railBtn {
+  @include reset-button;
+  position: absolute;
+  z-index: 6;
+  // Level with the middle of the pictures.
+  top: calc(var(--card-w) * 0.28 + #{space(2)});
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(12, 13, 20, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: color("text");
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transform: translateY(-50%);
+  @include transition(opacity, background-color, border-color);
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .rail:hover &,
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  &:hover {
+    background: color("accent-soft");
+    border-color: color("accent");
+  }
+}
+
+.railPrev {
+  left: space(1);
+}
+
+.railNext {
+  right: space(1);
 }
 
 .epCard {
@@ -147,6 +227,19 @@
   &:hover {
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.18);
+  }
+}
+
+// In the row each episode stands as a tile: picture on top, words below.
+.row .epCard {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: space(2);
+  width: var(--card-w);
+  height: 100%;
+
+  &:hover:not([aria-disabled]) {
+    transform: translateY(-2px);
   }
 }
 

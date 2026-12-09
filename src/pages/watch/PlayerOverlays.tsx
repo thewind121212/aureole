@@ -115,7 +115,7 @@ export function PlayerOverlays({
             </span>
           )}
 
-          <div className={styles.qualityWrap}>
+          <div className={styles.qualityWrap} data-menu-zone>
             <button
               type="button"
               className={cx(
@@ -166,7 +166,7 @@ export function PlayerOverlays({
                   </div>
                 </PlayerSheet>
               ) : (
-                <div className={styles.qualityPopover} role="menu" aria-label="Streaming quality">
+                <div className={styles.qualityPopover} role="menu" aria-label="Streaming quality" data-menu-panel>
                   <div className={styles.qualityHead}>
                     <span>Streaming quality</span>
                     {streamBadge && <span className={styles.qualityStreamTag}>{streamBadge}</span>}

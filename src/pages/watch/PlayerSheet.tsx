@@ -52,6 +52,7 @@ export function PlayerSheet({ placement, title, aside, onClose, fill = false, ch
     <>
       <div
         className={cx(styles.scrim, placement === "bottom" ? styles.scrimBottom : styles.scrimSide)}
+        data-player-sheet
         aria-hidden
         onClick={(e) => {
           e.stopPropagation();
@@ -64,6 +65,7 @@ export function PlayerSheet({ placement, title, aside, onClose, fill = false, ch
         className={cx(styles.sheet, placement === "bottom" ? styles.bottom : styles.side, fill && styles.fill)}
         role="dialog"
         aria-label={title}
+        data-player-sheet
         onClick={keep}
         onPointerUp={keep}
         onDoubleClick={keep}

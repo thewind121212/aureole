@@ -13,6 +13,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { api, ApiError, type ErrorCode, type LiveChannel, type LiveProgramme } from "@/api";
+import { useMiniWindow } from "@/components/player/NowPlaying";
 import { cx } from "@/lib/cx";
 import { timeRange } from "@/lib/live";
 import { readPlayerPrefs, writePlayerPrefs } from "@/pages/watch/playerPrefs";
@@ -219,12 +220,18 @@ export function LivePlayer({ channel, programme, onStep, onNumber, mini = false 
     }
   }, []);
 
+  const miniWindow = useMiniWindow();
+  // The app's own corner window where there is one, the browser's elsewhere.
   const togglePictureInPicture = useCallback(async () => {
+    if (miniWindow.available) {
+      miniWindow.open();
+      return;
+    }
     const video = videoRef.current;
     if (!video) return;
     if (document.pictureInPictureElement) await document.exitPictureInPicture().catch(() => undefined);
     else await video.requestPictureInPicture().catch(() => undefined);
-  }, []);
+  }, [miniWindow]);
 
   useEffect(() => {
     const follow = () => setFullscreen(document.fullscreenElement === rootRef.current);
@@ -282,7 +289,8 @@ export function LivePlayer({ channel, programme, onStep, onNumber, mini = false 
 
   const video = videoRef.current;
   const showControls = active || paused || phase.kind !== "playing";
-  const canPictureInPicture = typeof document !== "undefined" && document.pictureInPictureEnabled;
+  const canPictureInPicture =
+    miniWindow.available || (typeof document !== "undefined" && document.pictureInPictureEnabled);
 
   return (
     <div
@@ -424,7 +432,7 @@ export function LivePlayer({ channel, programme, onStep, onNumber, mini = false 
                   <ChevronUp aria-hidden />
                 </button>
                 {canPictureInPicture && video && (
-                  <button type="button" className={styles.iconBtn} onClick={() => void togglePictureInPicture()} aria-label="Picture in picture">
+                  <button type="button" className={styles.iconBtn} onClick={() => void togglePictureInPicture()} aria-label="Mini player" title="Mini player">
                     <PictureInPicture2 aria-hidden />
                   </button>
                 )}

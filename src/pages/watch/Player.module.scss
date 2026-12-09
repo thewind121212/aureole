@@ -555,6 +555,39 @@
   }
 }
 
+// The episode row sits in the bar, on a deeper shade so its pictures and
+// words stay readable over any scene.
+.barWithPanel {
+  padding-top: space(16);
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.94) 0%,
+    rgba(0, 0, 0, 0.82) 58%,
+    rgba(0, 0, 0, 0.42) 84%,
+    transparent 100%
+  );
+}
+
+// The episode row, or the card asking to switch episodes, takes the screen;
+// the big buttons in the middle would crowd it, and the bar still plays and
+// pauses.
+.centerCovered .centerControls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+// A pop-up the mouse has left fades while it waits to close. Coming back
+// before it is gone brings it straight back.
+.menuLeaving [data-menu-panel] {
+  filter: opacity(0);
+  transition: filter 450ms ease-in 150ms;
+
+  @media (prefers-reduced-motion: reduce) {
+    filter: none;
+    transition: none;
+  }
+}
+
 .scrub {
   position: relative;
   height: 24px;

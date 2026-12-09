@@ -1,0 +1,263 @@
+// Over the player: the scene dims and the card waits in the middle.
+.layer {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: space(4);
+  background: radial-gradient(ellipse at center, rgba(5, 6, 10, 0.5) 0%, rgba(5, 6, 10, 0.8) 100%);
+  @include enter(fade-in, "fast");
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  border-radius: radius("xl");
+  background: rgba(16, 17, 24, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(16px);
+  color: #fff;
+  @include enter(pop-in, "base", 0ms, $ease-spring);
+}
+
+// In a sheet: no card of its own, the sheet is the card.
+.inSheet {
+  width: auto;
+  overflow: visible;
+  padding: 0 space(4) space(5);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  animation: none;
+
+  .art {
+    border-radius: radius("lg");
+    overflow: hidden;
+  }
+
+  .body {
+    padding: space(4) 0 0;
+  }
+
+  .timer {
+    left: space(4);
+    right: space(4);
+    border-radius: radius("pill");
+  }
+}
+
+.art {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+
+  // Blends the picture into the card below it.
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: 3;
+    inset: auto 0 0;
+    height: 38%;
+    background: linear-gradient(to top, rgba(16, 17, 24, 0.9), transparent);
+    pointer-events: none;
+  }
+}
+
+.eyebrow {
+  position: absolute;
+  z-index: 4;
+  top: space(3);
+  left: space(3);
+  padding: 3px 9px;
+  border-radius: radius("pill");
+  background: color("accent");
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.watched {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.watchedFill {
+  display: block;
+  height: 100%;
+  background: gradient("accent");
+}
+
+.watchedDone {
+  background: color("success");
+}
+
+.body {
+  display: grid;
+  gap: space(2);
+  min-height: 0;
+  padding: space(4) space(5) space(5);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+  font-size: font-size("xs");
+  color: color("text-muted");
+
+  > span + span::before {
+    content: "·";
+    margin-right: space(2);
+  }
+}
+
+.code {
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: color("glow");
+}
+
+.title {
+  @include heading("lg", 700);
+  @include line-clamp(2);
+}
+
+.brief {
+  @include line-clamp(3);
+  font-size: font-size("sm");
+  line-height: 1.5;
+  color: color("text-muted");
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(3);
+  margin-top: space(2);
+}
+
+.play,
+.cancel {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: space(2);
+  height: 44px;
+  padding: 0 space(5);
+  border-radius: radius("pill");
+  font-size: font-size("sm");
+  font-weight: 700;
+  @include transition(background-color, border-color, filter, transform);
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+.play {
+  flex: 1;
+  background: gradient("accent");
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(149, 101, 248, 0.35);
+
+  svg {
+    fill: currentColor;
+  }
+
+  &:hover {
+    filter: brightness(1.12);
+  }
+}
+
+.cancel {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: color("text");
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+}
+
+// Runs down to nothing, then the card goes away. It stops while the mouse is
+// on the card, so reading it never runs out of time.
+.timer {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: gradient("accent");
+  transform-origin: left center;
+  animation: run-down var(--switch-ms) linear forwards;
+
+  .card:hover & {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes run-down {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+// A short player: picture beside the words, so the card fits.
+@container (max-height: 619.98px) {
+  .card:not(.inSheet) {
+    flex-direction: row;
+    width: min(680px, 100%);
+
+    .art {
+      width: 44%;
+      align-self: stretch;
+
+      &::after {
+        inset: 0 0 0 auto;
+        width: 30%;
+        height: auto;
+        background: linear-gradient(to left, rgba(16, 17, 24, 0.9), transparent);
+      }
+    }
+
+    // The picture fills its side, cropped, instead of keeping its shape.
+    .picture {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+    }
+
+    .brief {
+      -webkit-line-clamp: 2;
+    }
+  }
+}

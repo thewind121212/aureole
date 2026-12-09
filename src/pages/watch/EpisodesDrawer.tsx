@@ -1,9 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, Check, Clock, Play, SkipBack, SkipForward, X } from "lucide-react";
+import {
+  ArrowDownToLine,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Play,
+  SkipBack,
+  SkipForward,
+  X,
+} from "lucide-react";
 import type { MediaId, ProgressResponse } from "@/api";
 import { useActivity } from "@/app/Activity";
 import { PosterArt } from "@/components/media/PosterArt";
 import { SelectMenu, type SelectOption } from "@/components/ui/SelectMenu";
+import { useScrollRail } from "@/hooks/useScrollRail";
 import { cx } from "@/lib/cx";
 import { formatDuration, formatReleaseDate } from "@/lib/format";
 import {
@@ -40,7 +51,10 @@ type DrawerRow =
   | { kind: "available"; number: number; item: LibraryItem }
   | { kind: "pending"; number: number; item: PendingEpisode };
 
-/** Netflix-style episode switcher drawer sliding in from the right inside the theater. */
+/**
+ * Switches episodes from the player. On a big player it is a row of episodes
+ * above the timeline; in a sheet on a small player it is a list.
+ */
 export function EpisodesDrawer({
   show,
   currentId,
@@ -58,18 +72,45 @@ export function EpisodesDrawer({
   const [season, setSeason] = useState<number>(initialSeason);
   const activeCardRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const scrolledOnce = useRef(false);
 
-  // Scrolls only the drawer's own list: scrollIntoView would also scroll the
-  // page, which moves the player out of sight now that it sits inline.
+  // Scrolls only the list itself: scrollIntoView would also scroll the page,
+  // which moves the player out of sight now that it sits inline. The playing
+  // episode is in the middle when the list opens.
   useEffect(() => {
     const list = listRef.current;
+    if (!list) return;
+    const behavior: ScrollBehavior = scrolledOnce.current ? "smooth" : "instant";
+    scrolledOnce.current = true;
     const card = activeCardRef.current;
-    if (!list || !card) return;
+    if (!card) {
+      list.scrollTo({ top: 0, left: 0, behavior });
+      return;
+    }
     const listBox = list.getBoundingClientRect();
     const cardBox = card.getBoundingClientRect();
-    const top = list.scrollTop + (cardBox.top - listBox.top) - (list.clientHeight - cardBox.height) / 2;
-    list.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-  }, [season]);
+    if (inSheet) {
+      const top = list.scrollTop + (cardBox.top - listBox.top) - (list.clientHeight - cardBox.height) / 2;
+      list.scrollTo({ top: Math.max(0, top), behavior });
+    } else {
+      const left = list.scrollLeft + (cardBox.left - listBox.left) - (list.clientWidth - cardBox.width) / 2;
+      list.scrollTo({ left: Math.max(0, left), behavior });
+    }
+  }, [season, inSheet]);
+
+  // A mouse wheel only scrolls up and down; in the row it scrolls along.
+  useEffect(() => {
+    const list = listRef.current;
+    if (inSheet || !list) return;
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || list.scrollWidth <= list.clientWidth) return;
+      e.preventDefault();
+      e.stopPropagation();
+      list.scrollBy({ left: e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * 40 : e.deltaY });
+    };
+    list.addEventListener("wheel", onWheel, { passive: false });
+    return () => list.removeEventListener("wheel", onWheel);
+  }, [inSheet]);
 
   const downloads = useActivity()?.downloads;
   const pending = useMemo(() => pendingEpisodes(show, downloads ?? []), [show, downloads]);
@@ -108,61 +149,75 @@ export function EpisodesDrawer({
     return list;
   }, [show.episodes, pending, season]);
 
+  const rail = useScrollRail(listRef, rows.length);
+
+  const stepButtons = (
+    <div className={styles.stepBtns}>
+      <button
+        type="button"
+        className={styles.stepBtn}
+        disabled={!prev}
+        onClick={onPrev}
+        title={prev ? `Previous: ${prev.episodeCode}` : "No previous episode"}
+      >
+        <SkipBack aria-hidden />
+        <span>{prev?.episodeCode ?? "Prev"}</span>
+      </button>
+      <button
+        type="button"
+        className={styles.stepBtn}
+        disabled={!next}
+        onClick={onNext}
+        title={next ? `Next: ${next.episodeCode}` : "No next episode"}
+      >
+        <span>{next?.episodeCode ?? "Next"}</span>
+        <SkipForward aria-hidden />
+      </button>
+    </div>
+  );
+
+  const seasonPicker = allSeasons.length > 1 && (
+    <SelectMenu
+      label="Season"
+      options={seasonOptions}
+      value={String(season)}
+      onChange={(val) => setSeason(Number(val))}
+      align={inSheet ? "right" : "left"}
+    />
+  );
+
   return (
-    <aside
-      className={cx(styles.drawer, inSheet && styles.inSheet)}
-      role={inSheet ? undefined : "dialog"}
+    <section
+      className={cx(styles.drawer, inSheet ? styles.inSheet : styles.row)}
       aria-label={`Episodes of ${show.name}`}
       onClick={(e) => e.stopPropagation()}
     >
-      {!inSheet && (
+      {inSheet ? (
+        <div className={styles.controls}>
+          {stepButtons}
+          {seasonPicker}
+        </div>
+      ) : (
         <header className={styles.head}>
           <div className={styles.headCopy}>
             <span className={styles.eyebrow}>Episodes</span>
             <h2 className={styles.showName}>{show.name}</h2>
           </div>
-          <button type="button" className={styles.closeBtn} aria-label="Close episodes" onClick={onClose}>
-            <X aria-hidden />
-          </button>
+          {seasonPicker}
+          <div className={styles.headEnd}>
+            {stepButtons}
+            <button type="button" className={styles.closeBtn} aria-label="Close episodes" onClick={onClose}>
+              <X aria-hidden />
+            </button>
+          </div>
         </header>
       )}
 
-      <div className={styles.controls}>
-        <div className={styles.stepBtns}>
-          <button
-            type="button"
-            className={styles.stepBtn}
-            disabled={!prev}
-            onClick={onPrev}
-            title={prev ? `Previous: ${prev.episodeCode}` : "No previous episode"}
-          >
-            <SkipBack aria-hidden />
-            <span>{prev?.episodeCode ?? "Prev"}</span>
-          </button>
-          <button
-            type="button"
-            className={styles.stepBtn}
-            disabled={!next}
-            onClick={onNext}
-            title={next ? `Next: ${next.episodeCode}` : "No next episode"}
-          >
-            <span>{next?.episodeCode ?? "Next"}</span>
-            <SkipForward aria-hidden />
-          </button>
-        </div>
-
-        {allSeasons.length > 1 && (
-          <SelectMenu
-            label="Season"
-            options={seasonOptions}
-            value={String(season)}
-            onChange={(val) => setSeason(Number(val))}
-            align="right"
-          />
-        )}
-      </div>
-
-      <ul ref={listRef} className={styles.list}>
+      <div className={styles.rail}>
+      <ul
+        ref={listRef}
+        className={cx(styles.list, !inSheet && !rail.atStart && styles.fadeStart, !inSheet && !rail.atEnd && styles.fadeEnd)}
+      >
         {rows.map((row) => {
           if (row.kind === "pending") {
             const ep = row.item;
@@ -281,6 +336,17 @@ export function EpisodesDrawer({
           );
         })}
       </ul>
-    </aside>
+      {!inSheet && !rail.atStart && (
+        <button type="button" className={cx(styles.railBtn, styles.railPrev)} aria-label="Earlier episodes" onClick={() => rail.page(-1)}>
+          <ChevronLeft aria-hidden />
+        </button>
+      )}
+      {!inSheet && !rail.atEnd && (
+        <button type="button" className={cx(styles.railBtn, styles.railNext)} aria-label="Later episodes" onClick={() => rail.page(1)}>
+          <ChevronRight aria-hidden />
+        </button>
+      )}
+      </div>
+    </section>
   );
 }

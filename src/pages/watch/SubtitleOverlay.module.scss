@@ -39,12 +39,6 @@
   }
 }
 
-.drawerOpen {
-  @include respond("lg") {
-    padding-right: calc(min(420px, 92cqw) + #{space(6)});
-  }
-}
-
 // Matches the side panel's width in PlayerSheet.module.scss.
 .sideOpen {
   padding-right: calc(min(400px, 62cqw) + #{space(4)});
