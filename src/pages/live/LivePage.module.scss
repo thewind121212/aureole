@@ -1,0 +1,231 @@
+.page {
+  display: grid;
+  gap: space(5);
+  padding-block: space(8) space(16);
+}
+
+// ---------------------------------------------------------------- hero
+
+.hero {
+  display: grid;
+  gap: space(6);
+  align-items: end;
+  @include enter(fade-up, "slow");
+
+  @include respond("lg") {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 460px);
+  }
+}
+
+.heroText {
+  display: grid;
+  gap: space(2);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  @include eyebrow("danger");
+}
+
+// The red "on air" light, breathing slowly.
+.liveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: color("danger");
+  box-shadow: 0 0 0 0 rgba(255, 107, 122, 0.6);
+  animation: on-air 2s ease-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes on-air {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 107, 122, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 9px rgba(255, 107, 122, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 107, 122, 0);
+  }
+}
+
+.title {
+  @include heading("3xl", 700);
+}
+
+.subtitle {
+  @include muted("sm");
+}
+
+// ---------------------------------------------------------- last watched
+
+.resume {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: space(4);
+  padding: space(4);
+  border-radius: radius("xl");
+  border: 1px solid color("border");
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(149, 101, 248, 0.22), transparent 55%),
+    radial-gradient(120% 140% at 100% 100%, rgba(85, 230, 255, 0.12), transparent 55%),
+    color("surface-raised");
+  box-shadow: shadow("raised");
+  overflow: hidden;
+  @include glow-on-hover;
+  @include focus-ring;
+
+  &:hover .resumePlay {
+    transform: scale(1.06);
+    box-shadow: shadow("glow");
+  }
+}
+
+.resumeBody {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.resumeEyebrow {
+  @include eyebrow("glow");
+}
+
+.resumeName {
+  font-size: font-size("sm");
+  font-weight: 600;
+  color: color("text-muted");
+  @include line-clamp(1);
+}
+
+.resumeTitle {
+  @include heading("lg", 600);
+  @include line-clamp(1);
+}
+
+.resumeTrack {
+  position: relative;
+  height: 3px;
+  margin-top: 2px;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+
+  > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: inherit;
+    background: gradient("accent");
+  }
+}
+
+.resumeMeta {
+  @include muted("xs");
+}
+
+.resumePlay {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: color("text");
+  color: color("text-inverse");
+  @include transition(transform, box-shadow);
+
+  svg {
+    width: 20px;
+    height: 20px;
+    margin-left: 2px;
+    fill: currentColor;
+  }
+}
+
+// -------------------------------------------------------------- toolbar
+
+.toolbar {
+  position: sticky;
+  top: var(--nav-height);
+  z-index: z("raised");
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(3);
+  margin-inline: calc(-1 * #{space(2)});
+  padding: space(3) space(2);
+  background: color-mix(in srgb, #{color("bg")} 88%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  flex: 1 1 280px;
+  min-width: 0;
+  height: 42px;
+  padding-inline: space(4);
+  border-radius: radius("lg");
+  border: 1px solid color("border");
+  background: color("surface");
+  @include transition(border-color, box-shadow);
+
+  &:focus-within {
+    border-color: color("accent");
+    box-shadow: 0 0 0 3px color("accent-soft");
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: color("text");
+    font: inherit;
+    font-size: font-size("sm");
+    outline: none;
+
+    &::placeholder {
+      color: color("text-subtle");
+    }
+  }
+}
+
+.searchIcon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: color("text-subtle");
+}
+
+.views {
+  flex: none;
+}
+
+.groups {
+  margin-top: calc(-1 * #{space(2)});
+}
+
+// ---------------------------------------------------------------- grid
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: space(3);
+  @include stagger-children(18ms, 24, 0ms, fade-up, "base");
+}
+
+.cardSkeleton {
+  height: 118px;
+  border-radius: radius("lg");
+}

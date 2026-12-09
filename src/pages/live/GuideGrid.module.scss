@@ -1,0 +1,228 @@
+// The guide scrolls both ways inside its own frame: channels stay pinned on
+// the left and the time ruler on top, as on a TV.
+$row-height: 68px;
+$rail: clamp(150px, 22vw, 230px);
+$hour: clamp(220px, 24vw, 300px);
+
+.frame {
+  @include surface("surface", "xl");
+  overflow: hidden;
+  box-shadow: shadow("card");
+  @include enter(fade-up, "base");
+}
+
+.scroller {
+  max-height: calc(100dvh - var(--nav-height) - #{space(16)});
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color("border-strong") transparent;
+}
+
+.timeline {
+  position: relative;
+  width: calc(#{$rail} + var(--span-hours) * #{$hour});
+}
+
+.ruler {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: $rail 1fr;
+  height: 40px;
+  background: color-mix(in srgb, #{color("surface-raised")} 94%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid color("border");
+}
+
+.corner {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding-inline: space(4);
+  background: color("surface-raised");
+  border-right: 1px solid color("border");
+  @include eyebrow("text-subtle");
+}
+
+.ticks {
+  position: relative;
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding-left: space(2);
+  border-left: 1px solid color("border");
+  font-size: font-size("xs");
+  font-variant-numeric: tabular-nums;
+  color: color("text-muted");
+}
+
+.nowFlag {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  padding: 2px 8px;
+  border-radius: radius("pill");
+  background: color("danger");
+  color: #fff;
+  font-size: font-size("2xs");
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 16px rgba(255, 107, 122, 0.5);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: $rail 1fr;
+  height: $row-height;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+
+  &:hover .channel {
+    background: color("surface-hover");
+  }
+}
+
+.channel {
+  @include reset-button;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: space(3);
+  min-width: 0;
+  padding-inline: space(3);
+  background: color("surface");
+  border-right: 1px solid color("border");
+  text-align: left;
+  cursor: pointer;
+  @include transition(background-color);
+  @include focus-ring(-2px);
+}
+
+.channelText {
+  display: grid;
+  min-width: 0;
+}
+
+.channelNumber {
+  font-size: font-size("2xs");
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: color("text-subtle");
+}
+
+.channelName {
+  font-size: font-size("sm");
+  font-weight: 600;
+  color: color("text");
+  @include line-clamp(1);
+}
+
+.lane {
+  position: relative;
+}
+
+.laneSkeleton {
+  position: absolute;
+  inset: 8px 4px;
+  border-radius: radius("md");
+}
+
+.block {
+  @include reset-button;
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 space(3);
+  margin-left: 2px;
+  border-radius: radius("md");
+  border: 1px solid color("border");
+  background: color("surface-raised");
+  text-align: left;
+  // Clip, not hidden: hidden would stop the title from sticking to the
+  // guide's left edge while a long programme scrolls under the channels.
+  overflow: clip;
+  cursor: pointer;
+  box-sizing: border-box;
+  @include transition(background-color, border-color);
+  @include focus-ring(-2px);
+
+  &:hover {
+    background: color("surface-hover");
+    border-color: color("border-strong");
+  }
+}
+
+.live {
+  border-color: rgba(149, 101, 248, 0.55);
+  background:
+    linear-gradient(90deg, rgba(149, 101, 248, 0.24), rgba(85, 230, 255, 0.08)),
+    color("surface-raised");
+  box-shadow: inset 3px 0 0 color("accent");
+
+  &:hover {
+    border-color: color("accent");
+  }
+}
+
+.past {
+  opacity: 0.45;
+}
+
+.empty {
+  border-style: dashed;
+  background: transparent;
+}
+
+// Stays in view beside the channel column while the programme scrolls past it.
+// It must be narrower than its block, or there is no room to slide.
+.blockInner {
+  position: sticky;
+  left: calc(#{$rail} + #{space(3)});
+  justify-self: start;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.blockTitle {
+  font-size: font-size("sm");
+  font-weight: 600;
+  color: color("text");
+  @include line-clamp(1);
+}
+
+.blockTime {
+  font-size: font-size("2xs");
+  font-variant-numeric: tabular-nums;
+  color: color("text-muted");
+  @include line-clamp(1);
+}
+
+.nowLine {
+  position: absolute;
+  top: 40px;
+  bottom: 0;
+  left: calc(#{$rail} + (100% - #{$rail}) * var(--now-ratio, 0));
+  z-index: 1;
+  width: 2px;
+  margin-left: -1px;
+  background: color("danger");
+  box-shadow: 0 0 12px rgba(255, 107, 122, 0.6);
+  pointer-events: none;
+}

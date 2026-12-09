@@ -6,6 +6,7 @@ import { SignInPage } from "@/pages/account/SignInPage";
 import { AdminPage } from "@/pages/admin/AdminPage";
 import { BrowsePage } from "@/pages/browse/BrowsePage";
 import { HomePage } from "@/pages/home/HomePage";
+import { LivePage } from "@/pages/live/LivePage";
 import { MoviePage } from "@/pages/movie/MoviePage";
 import { PersonPage } from "@/pages/person/PersonPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
@@ -33,6 +34,13 @@ export const router = createBrowserRouter([
           { path: "movies/:movieId", element: <MoviePage /> },
           { path: "shows", element: <BrowsePage kind="shows" /> },
           { path: "shows/:show", element: <ShowPage /> },
+          { path: "live", element: <LivePage /> },
+          {
+            // Like the movie player, hls.js loads only when a channel is opened.
+            path: "live/:channelId",
+            hydrateFallbackElement: <FullPageLoader label="Opening Live TV" />,
+            lazy: async () => ({ Component: (await import("@/pages/live/LiveWatchPage")).LiveWatchPage }),
+          },
           { path: "people/:personId", element: <PersonPage /> },
           { path: "admin", element: <AdminPage /> },
           { path: "*", element: <PlaceholderPage title="Page not found" /> },

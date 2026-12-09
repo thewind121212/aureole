@@ -12,6 +12,7 @@ const links = [
   { to: paths.home, label: "Home", end: true },
   { to: paths.movies, label: "Movies", end: false },
   { to: paths.shows, label: "TV Shows", end: false },
+  { to: paths.live, label: "Live TV", end: false },
 ];
 
 export function Navbar() {

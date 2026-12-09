@@ -1,0 +1,444 @@
+// The live player fills the frame the page gives it, like the movie player,
+// with the same glass controls but no scrubber: live TV only goes forward.
+
+.player {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  border-radius: inherit;
+  background: #050507;
+  color: #fff;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fullscreen {
+  border-radius: 0;
+
+  .topHud {
+    top: env(safe-area-inset-top);
+    right: env(safe-area-inset-right);
+    left: env(safe-area-inset-left);
+  }
+
+  .bar {
+    right: env(safe-area-inset-right);
+    bottom: env(safe-area-inset-bottom);
+    left: env(safe-area-inset-left);
+  }
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+// Undisturbed playback: controls and the pointer fade away.
+.idle {
+  cursor: none;
+
+  .topHud {
+    opacity: 0;
+    transform: translateY(-10px);
+    pointer-events: none;
+  }
+
+  .bar {
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+  }
+}
+
+// ------------------------------------------------------------ top HUD
+
+.topHud {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: space(4);
+  padding: space(4) space(4) space(12);
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.34) 62%, transparent 100%);
+  pointer-events: none;
+  @include transition(opacity, transform);
+
+  @include respond("md") {
+    padding: space(5) space(6) space(16);
+  }
+}
+
+.channelTag {
+  display: flex;
+  align-items: center;
+  gap: space(3);
+  min-width: 0;
+}
+
+.livePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 4px 10px 4px 8px;
+  border-radius: radius("pill");
+  background: color("danger");
+  font-size: font-size("2xs");
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 20px -6px rgba(255, 107, 122, 0.7);
+
+  .liveDot {
+    background: #fff;
+    box-shadow: none;
+  }
+}
+
+.liveDot,
+.liveDotMuted {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: color("danger");
+  box-shadow: 0 0 8px rgba(255, 107, 122, 0.8);
+}
+
+.liveDotMuted {
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow: none;
+}
+
+.channelNumber {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: radius("sm");
+  background: rgba(255, 255, 255, 0.14);
+  font-size: font-size("xs");
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.channelName {
+  font-family: font("display");
+  font-size: font-size("md");
+  font-weight: 600;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  @include line-clamp(1);
+
+  @include respond("md") {
+    font-size: font-size("lg");
+  }
+}
+
+// ---------------------------------------------------------------- bar
+
+.bar {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: space(2);
+  padding: space(10) space(3) space(2);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.56) 62%, transparent 100%);
+  @include transition(opacity, transform);
+
+  @include respond("md") {
+    padding: space(12) space(6) space(4);
+  }
+}
+
+.programme {
+  display: grid;
+  gap: space(2);
+  padding-inline: space(1);
+}
+
+.programmeText {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: space(3);
+  min-width: 0;
+}
+
+.programmeTitle {
+  font-family: font("display");
+  font-size: font-size("md");
+  font-weight: 600;
+  @include line-clamp(1);
+
+  @include respond("md") {
+    font-size: font-size("lg");
+  }
+}
+
+.programmeTime {
+  flex: none;
+  font-size: font-size("xs");
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+// How far the programme has run; not a scrubber.
+.programmeTrack {
+  position: relative;
+  height: 4px;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+
+  > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: inherit;
+    background: gradient("accent");
+    @include transition(width);
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+  min-width: 0;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: space(1);
+  min-width: 0;
+}
+
+.iconBtn,
+.pillBtn {
+  @include reset-button;
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: space(2);
+  min-width: 38px;
+  height: 38px;
+  padding: 0 space(2);
+  border-radius: radius("lg");
+  color: #fff;
+  font-size: font-size("xs");
+  font-weight: 600;
+  white-space: nowrap;
+  @include transition(background-color, border-color);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+}
+
+.pillBtn {
+  margin-left: space(2);
+  padding-inline: space(3);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.atLive {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: space(2);
+  font-size: font-size("2xs");
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+// A slim volume slider; phones set volume with their own buttons.
+.volume {
+  --level: 100%;
+  width: 84px;
+  height: 4px;
+  margin-inline: space(1) space(2);
+  border-radius: radius("pill");
+  appearance: none;
+  background: linear-gradient(90deg, #fff var(--level), rgba(255, 255, 255, 0.24) var(--level));
+  cursor: pointer;
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(149, 101, 248, 0.5);
+  }
+
+  &::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(149, 101, 248, 0.5);
+  }
+
+  @media (pointer: coarse) {
+    display: none;
+  }
+
+  @container (max-width: 420px) {
+    display: none;
+  }
+}
+
+// ------------------------------------------------------ center layers
+
+.tuning {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: space(4);
+  background:
+    radial-gradient(60% 70% at 50% 45%, rgba(149, 101, 248, 0.18), transparent 70%),
+    #050507;
+  @include enter(fade-in, "base");
+}
+
+.tuningLogo {
+  box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.9);
+}
+
+.tuningText {
+  font-size: font-size("sm");
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.18);
+  border-top-color: color("glow");
+  animation: spin 0.9s linear infinite;
+}
+
+.buffering {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 10;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  pointer-events: none;
+}
+
+.failure {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: space(2);
+  padding: space(6);
+  text-align: center;
+  background: rgba(5, 5, 7, 0.9);
+}
+
+.failureTitle {
+  font-family: font("display");
+  font-size: font-size("lg");
+  font-weight: 600;
+}
+
+.failureText {
+  max-width: 46ch;
+  font-size: font-size("sm");
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.retry {
+  @include reset-button;
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  margin-top: space(3);
+  padding: space(2) space(4);
+  border-radius: radius("lg");
+  background: #fff;
+  color: color("text-inverse");
+  font-size: font-size("sm");
+  font-weight: 600;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.unmute {
+  @include reset-button;
+  @include focus-ring;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  padding: space(3) space(5);
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.94);
+  color: color("text-inverse");
+  font-weight: 600;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.9);
+  @include enter(pop-in, "base");
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+// Digits typed for a channel number, top right as on a TV.
+.numberEntry {
+  position: absolute;
+  top: space(6);
+  right: space(6);
+  z-index: 30;
+  padding: space(2) space(4);
+  border-radius: radius("lg");
+  background: rgba(10, 11, 16, 0.78);
+  backdrop-filter: blur(8px);
+  font-family: font("display");
+  font-size: clamp(1.75rem, 6cqw, 3rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  @include enter(fade-in, "fast");
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}

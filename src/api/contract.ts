@@ -3,6 +3,9 @@ import type {
   AdaptRequest,
   AdminSessionResponse,
   CatalogStatusResponse,
+  LiveChannelsResponse,
+  LiveGuideResponse,
+  LiveWatchResponse,
   MediaId,
   MediaProbe,
   MovieSummary,
@@ -80,6 +83,14 @@ export interface AureoleApi {
   adaptSession(sessionId: string, request: AdaptRequest): Promise<SessionResponse>;
   /** DELETE /api/sessions/{id} */
   stopSession(sessionId: string, keepalive?: boolean): Promise<void>;
+  /** GET /api/live/channels: every channel with what is on now and next. */
+  liveChannels(signal?: AbortSignal): Promise<LiveChannelsResponse>;
+  /** GET /api/live/guide: programmes between `from` and `to` (Unix seconds). */
+  liveGuide(window: { from?: number; to?: number; channel?: string }, signal?: AbortSignal): Promise<LiveGuideResponse>;
+  /** POST /api/live/watch: a viewer pass and the live playlist for a channel. */
+  watchLive(channelId: string): Promise<LiveWatchResponse>;
+  /** DELETE /api/live/watch/{viewer}; `keepalive` lets it finish as the page closes. */
+  leaveLive(viewer: string, keepalive?: boolean): Promise<void>;
   /** GET /api/admin/users */
   listUsers(signal?: AbortSignal): Promise<UserResponse[]>;
   /** POST /api/admin/users (201) */

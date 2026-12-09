@@ -343,9 +343,75 @@ export type ErrorCode =
   | "password_unchanged"
   | "invalid_input"
   | "conflict"
-  | "internal";
+  | "internal"
+  | "not_found"
+  | "unknown_channel"
+  | "stream_ended"
+  | "tuners_busy"
+  | "not_ready"
+  | "tuner_failed"
+  | "source_unavailable";
 
 export interface ErrorBody {
   error: string;
   code?: ErrorCode;
+}
+
+/** One programme in the TV guide. Times are Unix seconds. */
+export interface LiveProgramme {
+  start: number;
+  stop: number;
+  title: string;
+  description: string | null;
+  category: string | null;
+}
+
+/** A channel from the channel list, with what is on now and next. */
+export interface LiveChannel {
+  /** The channel's number as text; used in URLs. */
+  id: string;
+  number: number;
+  name: string;
+  group: string;
+  /** Where to load the logo from, when the channel has one. */
+  logo: string | null;
+  /** Whether the guide lists this channel at all. */
+  has_guide: boolean;
+  now: LiveProgramme | null;
+  next: LiveProgramme | null;
+}
+
+export interface LiveChannelsResponse {
+  /** False when the server has no channel list set up. */
+  configured: boolean;
+  /** The server's clock, in Unix seconds. */
+  now: number;
+  tuners: {
+    /** Channels that can play at the same time. */
+    max: number;
+    /** Ids of channels playing now; any of them starts at once. */
+    playing: string[];
+  };
+  guide: {
+    loaded_at: number | null;
+    programmes: number;
+    error: string | null;
+  };
+  channels: LiveChannel[];
+}
+
+export interface LiveGuideResponse {
+  now: number;
+  from: number;
+  to: number;
+  /** Only channels with programmes in the window. */
+  channels: { id: string; programmes: LiveProgramme[] }[];
+}
+
+export interface LiveWatchResponse {
+  /** This viewer's pass; leaving with it frees the tuner sooner. */
+  viewer: string;
+  /** The live playlist; ready a few seconds after a cold start. */
+  playlist: string;
+  channel: LiveChannel;
 }

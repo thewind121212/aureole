@@ -4,6 +4,9 @@ import type {
   ActivityResponse,
   AdminSessionResponse,
   CatalogStatusResponse,
+  LiveChannelsResponse,
+  LiveGuideResponse,
+  LiveWatchResponse,
   MediaProbe,
   MovieSummary,
   PersonDetailResponse,
@@ -63,6 +66,19 @@ export const httpApi: AureoleApi = {
     apiFetch<SessionResponse>(`/api/sessions/${id(sessionId)}/adapt`, { method: "POST", json: request }),
   stopSession: (sessionId, keepalive) =>
     apiFetch<void>(`/api/sessions/${id(sessionId)}`, { method: "DELETE", keepalive }),
+  liveChannels: (signal) => apiFetch<LiveChannelsResponse>("/api/live/channels", { signal }),
+  liveGuide: (window, signal) => {
+    const query = new URLSearchParams();
+    if (window.from !== undefined) query.set("from", String(Math.floor(window.from)));
+    if (window.to !== undefined) query.set("to", String(Math.ceil(window.to)));
+    if (window.channel !== undefined) query.set("channel", window.channel);
+    const suffix = query.size > 0 ? `?${query}` : "";
+    return apiFetch<LiveGuideResponse>(`/api/live/guide${suffix}`, { signal });
+  },
+  watchLive: (channelId) =>
+    apiFetch<LiveWatchResponse>("/api/live/watch", { method: "POST", json: { channel: channelId } }),
+  leaveLive: (viewer, keepalive) =>
+    apiFetch<void>(`/api/live/watch/${id(viewer)}`, { method: "DELETE", keepalive }),
   listUsers: (signal) => apiFetch<UserResponse[]>("/api/admin/users", { signal }),
   createUser: (name) => apiFetch<TemporaryPasswordResponse>("/api/admin/users", { method: "POST", json: { name } }),
   resetUserPassword: (userId) =>
