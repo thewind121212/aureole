@@ -1,0 +1,265 @@
+// What is playing, under the player.
+
+.intro {
+  display: grid;
+  gap: space(8);
+  padding-block: space(6) space(8);
+  @include enter(fade-up, "slow", 60ms);
+
+  @include respond("lg") {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+    align-items: start;
+    gap: space(12);
+  }
+}
+
+.copy {
+  display: grid;
+  align-content: start;
+  gap: space(3);
+  min-width: 0;
+}
+
+.eyebrow {
+  @include eyebrow;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(1) space(3);
+
+  span::before {
+    content: "•";
+    margin-right: space(3);
+    color: color("text-subtle");
+  }
+}
+
+.showLink {
+  color: color("glow");
+  @include transition(color);
+
+  &:hover {
+    color: #fff;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.title {
+  @include heading("display", 700);
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  line-height: 1.1;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2) space(4);
+  color: color("text");
+  font-size: font-size("sm");
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: space(1);
+  }
+
+  li + li::before {
+    content: "•";
+    margin-right: space(3);
+    color: color("text-subtle");
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.star {
+  color: color("warning");
+  fill: currentColor;
+}
+
+.quality {
+  color: color("glow");
+  font-weight: 600;
+}
+
+.genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+
+  li {
+    padding: space(1) space(3);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: radius("pill");
+    background: rgba(255, 255, 255, 0.03);
+    font-size: font-size("xs");
+  }
+}
+
+.overview {
+  max-width: 70ch;
+  color: color("text");
+  line-height: 1.65;
+  opacity: 0.9;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2) space(3);
+  margin-top: space(2);
+}
+
+.imdbLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: radius("sm");
+  border: 1px solid color-mix(in srgb, #{color("warning")} 50%, transparent);
+  background: color-mix(in srgb, #{color("warning")} 12%, transparent);
+  color: color("warning");
+  font-size: font-size("xs");
+  font-weight: 700;
+  @include transition(background-color, border-color);
+
+  &:hover {
+    background: color-mix(in srgb, #{color("warning")} 22%, transparent);
+    border-color: color("warning");
+  }
+
+  svg {
+    width: 11px;
+    height: 11px;
+  }
+}
+
+// ------------------------------------------------------------- title card
+
+.card {
+  @include surface("surface", "xl");
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: start;
+  gap: space(4);
+  padding: space(4);
+
+  @include respond("lg") {
+    position: sticky;
+    top: calc(var(--nav-height) + #{space(4)});
+  }
+}
+
+.cardPoster {
+  display: block;
+  overflow: hidden;
+  border-radius: radius("md");
+  @include transition(transform);
+
+  &:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.cardCopy {
+  display: grid;
+  gap: space(2);
+  min-width: 0;
+}
+
+.cardEyebrow {
+  @include eyebrow;
+}
+
+.cardTitle {
+  @include heading("lg", 700);
+  @include line-clamp(2);
+
+  a:hover {
+    color: color("glow");
+  }
+
+  a:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.cardMeta {
+  @include muted("xs");
+  gap: space(1) space(3);
+
+  li + li::before {
+    margin-right: space(2);
+  }
+}
+
+.cardOverview {
+  @include line-clamp(4);
+  @include muted("sm");
+  line-height: 1.55;
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2) space(3);
+  margin-left: calc(-1 * #{space(2)});
+}
+
+.moviePoster {
+  display: none;
+
+  @include respond("lg") {
+    display: block;
+    width: 220px;
+    justify-self: end;
+    border-radius: radius("lg");
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  }
+}
+
+// ------------------------------------------------------------- episodes
+
+.episodes {
+  display: grid;
+  gap: space(5);
+  padding-block: space(2) space(10);
+}
+
+.episodesHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(4);
+  padding-top: space(6);
+  border-top: 1px solid color("border");
+}
+
+.episodesTitle {
+  @include heading("xl", 700);
+}
+
+.list {
+  display: grid;
+  gap: space(2);
+  @include stagger-children(40ms, 14, 60ms, fade-up, "slow");
+
+  @include respond("xl") {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: space(3);
+  }
+}
+
+.cast {
+  padding-bottom: space(16);
+}

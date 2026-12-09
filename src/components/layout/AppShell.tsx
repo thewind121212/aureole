@@ -5,6 +5,9 @@ import styles from "./AppShell.module.scss";
 
 export function AppShell() {
   const { pathname } = useLocation();
+  // Moving to the next episode keeps the watch page, so the player's frame
+  // stays put and fullscreen carries on into the next episode.
+  const stageKey = pathname.startsWith("/watch/") ? "/watch" : pathname;
 
   return (
     <>
@@ -14,7 +17,7 @@ export function AppShell() {
       <Navbar />
       <main id="main" className={styles.main}>
         {/* Keyed by route so every page change runs its entrance choreography on render. */}
-        <div key={pathname} className={styles.pageStage}>
+        <div key={stageKey} className={styles.pageStage}>
           <Outlet />
         </div>
       </main>

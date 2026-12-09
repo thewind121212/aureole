@@ -1,9 +1,13 @@
-// Full-viewport custom cinema player, outside the app's navbar and footer.
+// The custom cinema player. It fills the frame the watch page gives it, inline
+// under the navbar or fullscreen. Sizes inside use container units (cqw, cqh)
+// so subtitles and panels scale with the player, not the browser window.
 
 .player {
-  position: fixed;
+  position: absolute;
   inset: 0;
-  z-index: z("overlay");
+  container-type: size;
+  overflow: hidden;
+  border-radius: inherit;
   background: #050507;
   color: #fff;
   user-select: none;
@@ -13,6 +17,18 @@
 
 .fullscreen {
   border-radius: 0;
+}
+
+// Inline, the page under the player shows the title and the navbar has the way
+// back, so the top bar keeps only the badges and the quality picker.
+.inline {
+  .topLeft {
+    display: none;
+  }
+
+  .topRight {
+    margin-left: auto;
+  }
 }
 
 .video {
@@ -774,14 +790,17 @@
   font-weight: 500;
 }
 
-.hideXs {
-  @include respond-below("sm") {
+// These follow the player's size, not the window's: inline on a wide screen
+// the player can still be small, and fullscreen on a phone it is the screen.
+@container (max-width: 559.98px) {
+  .hideXs,
+  .hideCompact {
     display: none;
   }
 }
 
-.hideSm {
-  @include respond-below("md") {
+@container (max-width: 767.98px) {
+  .hideSm {
     display: none;
   }
 }
@@ -1037,5 +1056,58 @@
 
   &:hover {
     background: rgba(255, 255, 255, 0.14);
+  }
+}
+
+// ------------------------------------------------------------ small player
+
+// Inline on a phone the player is about 390 by 220, so the bars, buttons and
+// centre controls shrink to leave the picture visible and every control in reach.
+@container (max-width: 559.98px) {
+  .topHud {
+    padding: space(2) space(2) space(8);
+  }
+
+  .bar {
+    gap: 0;
+    padding: space(5) space(2) space(1);
+  }
+
+  .row {
+    gap: space(1);
+  }
+
+  .left,
+  .right {
+    gap: 0;
+  }
+
+  .iconBtn,
+  .pillBtn {
+    min-width: 34px;
+    height: 34px;
+    padding-inline: space(1);
+  }
+
+  .pillBtn {
+    padding-inline: space(2);
+  }
+
+  .time {
+    margin-left: space(1);
+  }
+
+  .centerControls {
+    gap: space(3);
+  }
+
+  .fab {
+    width: 52px;
+    height: 52px;
+  }
+
+  .fabSm {
+    width: 38px;
+    height: 38px;
   }
 }

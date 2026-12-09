@@ -451,7 +451,7 @@ export function PlayerBar({
             )}
           </div>
 
-          <div className={styles.menuWrap}>
+          <div className={cx(styles.menuWrap, styles.hideCompact)}>
             <button
               type="button"
               className={cx(styles.pillBtn, (activeMenu === "speed" || playbackRate !== 1) && styles.btnActive)}
@@ -487,7 +487,7 @@ export function PlayerBar({
 
           <button
             type="button"
-            className={cx(styles.iconBtn, fillMode && styles.btnActive)}
+            className={cx(styles.iconBtn, styles.hideCompact, fillMode && styles.btnActive)}
             aria-label={fillMode ? "Fit screen" : "Fill screen"}
             title={fillMode ? "Fit screen" : "Fill screen (Zoom)"}
             onClick={onToggleFill}

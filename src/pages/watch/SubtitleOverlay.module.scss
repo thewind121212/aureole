@@ -6,7 +6,7 @@
   bottom: 0;
   display: flex;
   justify-content: center;
-  padding-inline: clamp(#{space(4)}, 4vw, #{space(12)});
+  padding-inline: clamp(#{space(4)}, 4cqw, #{space(12)});
   pointer-events: none;
   will-change: transform;
   transition:
@@ -19,15 +19,15 @@
 }
 
 .posLow {
-  padding-bottom: clamp(22px, 3.2vh, 38px);
+  padding-bottom: clamp(22px, 3.2cqh, 38px);
 }
 
 .posMedium {
-  padding-bottom: clamp(46px, 7vh, 72px);
+  padding-bottom: clamp(46px, 7cqh, 72px);
 }
 
 .posHigh {
-  padding-bottom: clamp(78px, 11.5vh, 114px);
+  padding-bottom: clamp(78px, 11.5cqh, 114px);
 }
 
 // Smoothly pushes captions up right above the progress bar when the mouse moves / HUD is shown.
@@ -41,7 +41,7 @@
 
 .drawerOpen {
   @include respond("lg") {
-    padding-right: calc(min(420px, 92vw) + #{space(6)});
+    padding-right: calc(min(420px, 92cqw) + #{space(6)});
   }
 }
 
@@ -53,7 +53,7 @@
   max-width: var(--sub-max-w, 76%);
   text-align: center;
   font-family: var(--sub-font);
-  font-size: calc(clamp(1.05rem, 2.35vw, 1.95rem) * var(--sub-scale, 1));
+  font-size: calc(clamp(1.05rem, 2.35cqw, 1.95rem) * var(--sub-scale, 1));
   font-weight: var(--sub-weight, 650);
   line-height: 1.32;
   color: var(--sub-color, #fff);

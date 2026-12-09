@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Check, Clock, Play } from "lucide-react";
+import { ArrowDownToLine, AudioLines, Check, Clock, Play } from "lucide-react";
 import { Link } from "react-router";
 import type { ProgressResponse } from "@/api";
 import { paths } from "@/app/paths";
@@ -21,8 +21,17 @@ import styles from "./EpisodeRow.module.scss";
 
 const airDateFormat = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
 
+interface EpisodeRowProps {
+  episode: LibraryItem;
+  progress?: ProgressResponse;
+  /** The episode playing on this page right now. */
+  current?: boolean;
+  /** Swap the address instead of adding one, so Back leaves the player. */
+  replace?: boolean;
+}
+
 /** One episode: its still, number, name, air date, length and how much was watched. */
-export function EpisodeRow({ episode, progress }: { episode: LibraryItem; progress?: ProgressResponse }) {
+export function EpisodeRow({ episode, progress, current = false, replace = false }: EpisodeRowProps) {
   const started = progress && !progress.finished && progress.position_secs >= CONTINUE_MIN_SECS;
   const meta = [
     episode.airDate ? airDateFormat.format(new Date(`${episode.airDate}T00:00:00`)) : null,
@@ -31,7 +40,13 @@ export function EpisodeRow({ episode, progress }: { episode: LibraryItem; progre
   ].filter(Boolean);
 
   return (
-    <Link to={paths.watch(episode.id)} className={styles.row} aria-label={`Play ${episode.episodeCode}: ${episode.name}`}>
+    <Link
+      to={paths.watch(episode.id)}
+      replace={replace}
+      className={cx(styles.row, current && styles.current)}
+      aria-label={current ? `Playing now: ${episode.episodeCode}: ${episode.name}` : `Play ${episode.episodeCode}: ${episode.name}`}
+      aria-current={current ? "true" : undefined}
+    >
       <div className={styles.still}>
         <PosterArt ratio="wide" seed={episode.show ?? episode.name} caption={episode.episodeCode ?? undefined} src={episode.still} />
         <span aria-hidden className={styles.play}>
@@ -52,7 +67,12 @@ export function EpisodeRow({ episode, progress }: { episode: LibraryItem; progre
         {episode.overview && <p className={styles.overview}>{episode.overview}</p>}
       </div>
       <div className={styles.badges}>
-        {progress?.finished && (
+        {current && (
+          <Badge tone="accent" icon={AudioLines}>
+            Playing now
+          </Badge>
+        )}
+        {!current && progress?.finished && (
           <Badge tone="success" icon={Check}>
             Watched
           </Badge>

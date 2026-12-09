@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { useNavigate } from "react-router";
 import type { AudioTrackResponse, MediaId, ProgressResponse, SessionResponse } from "@/api";
 import { useCurrentUser } from "@/app/CurrentUser";
@@ -30,6 +30,11 @@ interface PlayerProps {
   prev: LibraryItem | null;
   next: LibraryItem | null;
   backTo: string;
+  /**
+   * The box around the player that goes fullscreen. It outlives the player,
+   * so the next episode starts in fullscreen when this one ended there.
+   */
+  frameRef: RefObject<HTMLDivElement | null>;
 }
 
 const HUD_IDLE_MS = 2_800;
@@ -74,6 +79,7 @@ export function Player({
   prev,
   next,
   backTo,
+  frameRef,
 }: PlayerProps) {
   const navigate = useNavigate();
   const { user } = useCurrentUser();
@@ -100,7 +106,7 @@ export function Player({
   const [muted, setMutedState] = useState(initialPrefs.muted);
   const [playbackRate, setPlaybackRateState] = useState(initialPrefs.rate);
   const [fillMode, setFillMode] = useState(false);
-  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
   const [pipSupported, setPipSupported] = useState(false);
   const [resolution, setResolution] = useState<ResolutionBadge | null>(null);
   const [savedAtSecs, setSavedAtSecs] = useState(0);
@@ -315,13 +321,14 @@ export function Player({
       await document.exitFullscreen().catch(() => undefined);
       return;
     }
-    if (stageRef.current?.requestFullscreen) {
-      await stageRef.current.requestFullscreen().catch(() => undefined);
+    const target = frameRef.current ?? stageRef.current;
+    if (target?.requestFullscreen) {
+      await target.requestFullscreen().catch(() => undefined);
       return;
     }
     const webkitVideo = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
     webkitVideo?.webkitEnterFullscreen?.();
-  }, [bumpHud]);
+  }, [bumpHud, frameRef]);
 
   const togglePip = useCallback(async () => {
     const video = videoRef.current;
@@ -386,6 +393,13 @@ export function Player({
   useEffect(() => {
     setPipSupported(typeof document !== "undefined" && Boolean(document.pictureInPictureEnabled));
     const onFs = () => setFullscreen(Boolean(document.fullscreenElement));
+    const playerInView = () => {
+      if (document.fullscreenElement) return true;
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (!rect || rect.height === 0) return false;
+      const visible = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0);
+      return visible >= rect.height / 2;
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
@@ -394,7 +408,13 @@ export function Player({
         setActiveMenu("none");
         return;
       }
-      if (target && /^(BUTTON|A)$/.test(target.tagName) && e.key !== "f" && e.key !== "F") return;
+      // A slider or menu that already used the key (the seek bar's arrows) keeps it.
+      if (e.defaultPrevented) return;
+      // A focused button or link keeps Space and Enter; the other shortcuts still work.
+      if (target && /^(BUTTON|A)$/.test(target.tagName) && (e.key === " " || e.key === "Enter")) return;
+      // The page scrolls below the player. Once the player is mostly out of
+      // sight, Space and the up and down arrows scroll the page again.
+      if ((e.key === " " || e.key === "ArrowUp" || e.key === "ArrowDown") && !playerInView()) return;
       switch (e.key) {
         case " ":
         case "k":
@@ -465,12 +485,6 @@ export function Player({
             e.preventDefault();
             goNext();
           }
-          break;
-        case "c":
-        case "C":
-          e.preventDefault();
-          bumpHud();
-          setActiveMenu((cur) => (cur === "subtitles" ? "none" : "subtitles"));
           break;
         case "[": {
           const idx = PLAYBACK_SPEEDS.indexOf(stateRef.current.playbackRate as (typeof PLAYBACK_SPEEDS)[number]);
@@ -559,7 +573,7 @@ export function Player({
   return (
     <div
       ref={stageRef}
-      className={cx(styles.player, !showHud && styles.idle, fullscreen && styles.fullscreen)}
+      className={cx(styles.player, !showHud && styles.idle, fullscreen ? styles.fullscreen : styles.inline)}
       onPointerMove={bumpHud}
       onMouseLeave={() => {
         if (!paused && !scrubbing && activeMenu === "none" && !subtitles.dirty) setHudVisible(false);

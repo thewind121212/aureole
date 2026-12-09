@@ -38,6 +38,17 @@
   }
 }
 
+// The episode on screen: a lit edge so it stands out in the list under the player.
+.current {
+  background: color-mix(in srgb, #{color("accent")} 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #{color("accent")} 55%, transparent);
+
+  &:hover {
+    background: color-mix(in srgb, #{color("accent")} 14%, transparent);
+    transform: none;
+  }
+}
+
 .row:hover .still img {
   transform: scale(1.04);
 }

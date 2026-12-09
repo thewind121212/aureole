@@ -54,9 +54,18 @@ export function EpisodesDrawer({
   const initialSeason = currentEpisode?.season ?? show.seasons[0] ?? 1;
   const [season, setSeason] = useState<number>(initialSeason);
   const activeCardRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
+  // Scrolls only the drawer's own list: scrollIntoView would also scroll the
+  // page, which moves the player out of sight now that it sits inline.
   useEffect(() => {
-    activeCardRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const list = listRef.current;
+    const card = activeCardRef.current;
+    if (!list || !card) return;
+    const listBox = list.getBoundingClientRect();
+    const cardBox = card.getBoundingClientRect();
+    const top = list.scrollTop + (cardBox.top - listBox.top) - (list.clientHeight - cardBox.height) / 2;
+    list.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   }, [season]);
 
   const downloads = useActivity()?.downloads;
@@ -148,7 +157,7 @@ export function EpisodesDrawer({
         )}
       </div>
 
-      <ul className={styles.list}>
+      <ul ref={listRef} className={styles.list}>
         {rows.map((row) => {
           if (row.kind === "pending") {
             const ep = row.item;

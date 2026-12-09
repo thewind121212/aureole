@@ -19,16 +19,16 @@ export const router = createBrowserRouter([
     element: <RequireAccount />,
     children: [
       {
-        // The player and hls.js load only when something is played.
-        path: "watch/:movieId",
-        // Shown while the player's code loads when the page is opened straight on a /watch address.
-        hydrateFallbackElement: <FullPageLoader label="Opening the player" />,
-        lazy: async () => ({ Component: (await import("@/pages/watch/WatchPage")).WatchPage }),
-      },
-      {
         element: <AppShell />,
         children: [
           { index: true, element: <HomePage /> },
+          {
+            // The player and hls.js load only when something is played.
+            path: "watch/:movieId",
+            // Shown while the player's code loads when the page is opened straight on a /watch address.
+            hydrateFallbackElement: <FullPageLoader label="Opening the player" />,
+            lazy: async () => ({ Component: (await import("@/pages/watch/WatchPage")).WatchPage }),
+          },
           { path: "movies", element: <BrowsePage kind="movies" /> },
           { path: "movies/:movieId", element: <MoviePage /> },
           { path: "shows", element: <BrowsePage kind="shows" /> },

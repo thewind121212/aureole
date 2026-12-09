@@ -98,7 +98,7 @@ export function PlayerOverlays({
             <ArrowLeft aria-hidden />
           </Link>
           <div className={styles.heading}>
-            <h1 className={styles.title}>{title}</h1>
+            <p className={styles.title}>{title}</p>
             {subtitle && <span className={styles.badge}>{subtitle}</span>}
           </div>
         </div>

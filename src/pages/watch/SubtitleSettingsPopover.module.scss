@@ -3,7 +3,7 @@
   bottom: calc(100% + #{space(3)});
   right: 0;
   z-index: 30;
-  width: min(340px, calc(100vw - #{space(6)}));
+  width: min(340px, calc(100cqw - #{space(6)}));
   border-radius: radius("xl");
   background: rgba(16, 17, 24, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -15,7 +15,7 @@
 }
 
 .popoverWide {
-  width: min(620px, calc(100vw - #{space(6)}));
+  width: min(620px, calc(100cqw - #{space(6)}));
 }
 
 .tabs {
