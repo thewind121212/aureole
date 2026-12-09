@@ -310,8 +310,14 @@
 }
 
 .tuningText {
+  // One line, so a long channel name never runs down under the controls of a small player.
+  max-width: min(90cqw, 520px);
+  overflow: hidden;
   font-size: font-size("sm");
   color: rgba(255, 255, 255, 0.78);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .spinner {

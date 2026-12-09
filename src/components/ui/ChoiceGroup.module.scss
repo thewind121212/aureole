@@ -1,6 +1,9 @@
 .group {
   display: flex;
   align-items: center;
+  // Inside a flex row it would otherwise grow to fit every choice; capped, the tabs scroll.
+  min-width: 0;
+  max-width: 100%;
   @include hide-scrollbar;
 }
 

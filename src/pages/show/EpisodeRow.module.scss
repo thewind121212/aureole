@@ -1,6 +1,6 @@
 .row {
   display: grid;
-  grid-template-columns: minmax(112px, 40%) 1fr;
+  grid-template-columns: minmax(112px, 40%) minmax(0, 1fr);
   grid-template-areas:
     "still text"
     "still badges";
@@ -20,7 +20,7 @@
   }
 
   @include respond("md") {
-    grid-template-columns: 240px 1fr auto;
+    grid-template-columns: 240px minmax(0, 1fr) auto;
     grid-template-areas: "still text badges";
     gap: space(5);
     padding: space(3);
@@ -63,6 +63,7 @@
 .text {
   grid-area: text;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(1);
   min-width: 0;
   align-self: end;

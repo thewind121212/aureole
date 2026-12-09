@@ -120,10 +120,10 @@
 
 .content {
   display: grid;
-  justify-items: start;
   gap: space(4);
   text-align: left;
   @include stagger-children(55ms, 8, 30ms, fade-up, "enter");
+  @include start-column;
 }
 
 .eyebrow {
@@ -208,10 +208,10 @@
 
 .searchWrap {
   display: grid;
-  justify-items: start;
   gap: space(2);
   width: min(680px, 100%);
   margin-top: space(6);
+  @include start-column;
 }
 
 // A light field on the dark hero, as in the design.
@@ -272,6 +272,13 @@
   align-items: center;
   gap: space(2);
   @include enter(fade-up, "base");
+
+  // In one column the copy and search reach the bottom corner, so the controls go up top,
+  // into the space the hero keeps above its copy (nav height plus space(12)).
+  @include respond-below("lg") {
+    top: calc(var(--nav-height) + #{space(1)});
+    bottom: auto;
+  }
 }
 
 .trailerBadge {

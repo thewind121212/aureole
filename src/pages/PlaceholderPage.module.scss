@@ -1,9 +1,9 @@
 .page {
   display: grid;
-  justify-items: start;
   gap: space(4);
   padding-block: space(20) space(10);
   @include stagger-children(50ms, 5, 40ms, fade-up, "slow");
+  @include start-column;
 }
 
 .eyebrow {

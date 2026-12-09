@@ -18,7 +18,7 @@ export function Badge({ tone = "neutral", icon: Icon, surface = "plain", childre
   return (
     <span className={cx(styles.badge, styles[tone], surface === "overlay" && styles.overlay, className)}>
       {Icon && <Icon aria-hidden />}
-      {children}
+      <span className={styles.label}>{children}</span>
     </span>
   );
 }

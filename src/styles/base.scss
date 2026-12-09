@@ -42,6 +42,8 @@ body {
   font-family: font("body");
   font-size: font-size("md");
   line-height: 1.5;
+  // A word longer than its line (a file name, a URL) breaks instead of widening the page.
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;

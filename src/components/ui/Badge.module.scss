@@ -12,8 +12,11 @@
   line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
+  // A long label is cut short with an ellipsis instead of pushing past its row.
+  max-width: 100%;
 
   svg {
+    flex: none;
     width: 11px;
     height: 11px;
   }
@@ -39,4 +42,10 @@ $tones: (
     color: color($token);
     border-color: color-mix(in srgb, #{color($token)} 45%, transparent);
   }
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

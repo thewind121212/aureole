@@ -212,3 +212,42 @@
     animation: none;
   }
 }
+
+// A one-column grid whose items sit at the start. Start-aligned items are as wide as their
+// longest word, so a long name would push past the screen; capped, they wrap instead.
+@mixin start-column {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+
+  > * {
+    max-width: 100%;
+  }
+}
+
+// A wrapping row of list items with a dot between them. Each dot sits in the space before its
+// item; the row is pulled back by that space and clipped there, so the dot in front of the
+// first item on every line is cut away and a wrapped line never starts with a dot.
+@mixin dot-separated($space: space(8), $dot-color: color("text-subtle")) {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0;
+  margin-inline-start: calc(-1 * #{$space});
+  // Room around the other sides keeps focus rings and badges whole.
+  clip-path: inset(-12px -12px -12px calc(#{$space} - 6px));
+
+  > li {
+    position: relative;
+    padding-inline-start: $space;
+  }
+
+  > li::before {
+    content: "•";
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: $space;
+    color: $dot-color;
+  }
+}

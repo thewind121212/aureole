@@ -28,16 +28,17 @@
 
 .headerInner {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(8);
   align-items: start;
 
   @include respond("md") {
-    grid-template-columns: 280px 1fr;
+    grid-template-columns: 280px minmax(0, 1fr);
     gap: space(10);
   }
 
   @include respond("xl") {
-    grid-template-columns: 320px 1fr;
+    grid-template-columns: 320px minmax(0, 1fr);
     gap: space(12);
   }
 }
@@ -128,8 +129,8 @@
 .copy {
   display: grid;
   gap: space(4);
-  justify-items: start;
   @include stagger-children(50ms, 8, 60ms, fade-up, "enter");
+  @include start-column;
 }
 
 .eyebrow {
@@ -173,9 +174,9 @@
 .bioSection {
   display: grid;
   gap: space(3);
-  justify-items: start;
   margin-top: space(2);
   max-width: 78ch;
+  @include start-column;
 }
 
 .bioHeading {

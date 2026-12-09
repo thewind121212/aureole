@@ -2,6 +2,7 @@
 
 .intro {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(8);
   padding-block: space(6) space(8);
   @include enter(fade-up, "slow", 60ms);
@@ -15,6 +16,7 @@
 
 .copy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: space(3);
   min-width: 0;
@@ -57,20 +59,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: space(2) space(4);
+  row-gap: space(2);
   color: color("text");
   font-size: font-size("sm");
+  @include dot-separated;
 
   li {
     display: inline-flex;
     align-items: center;
     gap: space(1);
-  }
-
-  li + li::before {
-    content: "•";
-    margin-right: space(3);
-    color: color("text-subtle");
   }
 
   svg {
@@ -95,11 +92,15 @@
   gap: space(2);
 
   li {
+    max-width: 100%;
     padding: space(1) space(3);
+    overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: radius("pill");
     background: rgba(255, 255, 255, 0.03);
     font-size: font-size("xs");
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -171,6 +172,7 @@
 
 .cardCopy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(2);
   min-width: 0;
 }
@@ -194,11 +196,8 @@
 
 .cardMeta {
   @include muted("xs");
-  gap: space(1) space(3);
-
-  li + li::before {
-    margin-right: space(2);
-  }
+  row-gap: space(1);
+  @include dot-separated(space(6));
 }
 
 .cardOverview {
@@ -231,6 +230,7 @@
 
 .episodes {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(5);
   padding-block: space(2) space(10);
 }
@@ -251,6 +251,7 @@
 
 .list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(2);
   @include stagger-children(40ms, 14, 60ms, fade-up, "slow");
 

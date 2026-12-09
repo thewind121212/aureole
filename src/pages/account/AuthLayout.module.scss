@@ -65,9 +65,9 @@
   left: space(5);
   right: space(5);
   display: grid;
-  justify-items: start;
   gap: space(2);
   @include enter(fade-up, "slow");
+  @include start-column;
 
   @include respond("md") {
     top: auto;

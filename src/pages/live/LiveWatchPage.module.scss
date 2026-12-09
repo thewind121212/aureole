@@ -66,6 +66,7 @@
 
 .layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(8);
   padding-block: space(6) space(16);
 
@@ -77,6 +78,7 @@
 
 .info {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(6);
   align-content: start;
   min-width: 0;
@@ -113,9 +115,9 @@
 
 .channelText {
   display: grid;
-  justify-items: start;
   gap: space(2);
   min-width: 0;
+  @include start-column;
 }
 
 .eyebrow {
@@ -136,6 +138,8 @@
 .channelName {
   @include heading("2xl", 700);
   @include line-clamp(2);
+  // Placed at the start of its column, it would otherwise be as wide as its longest word.
+  max-width: 100%;
 
   @include respond("md") {
     font-size: font-size("3xl");
@@ -148,6 +152,7 @@
 
 .now {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(3);
   padding: space(5);
   border-radius: radius("xl");
@@ -201,11 +206,13 @@
 
 .upNext {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(3);
 }
 
 .schedule {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -230,6 +237,7 @@
 
 .slotBody {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   min-width: 0;
 }
