@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle, Sparkles, Star } from "lucide-react";
 import { useNavigate } from "react-router";
+import { useActivity } from "@/app/Activity";
 import { itemCard, showCard, showProgressStats, type MediaCardData } from "@/components/media/cardModels";
+import { DownloadCard } from "@/components/media/DownloadCard";
 import { MediaCard } from "@/components/media/MediaCard";
+import { MediaRail } from "@/components/media/MediaRail";
 import { PosterArt } from "@/components/media/PosterArt";
 import { Notice } from "@/components/feedback/Notice";
 import { Badge } from "@/components/ui/Badge";
@@ -14,7 +17,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useLibrary } from "@/hooks/useLibrary";
 import { cx } from "@/lib/cx";
 import { formatDuration, plural } from "@/lib/format";
-import { CONTINUE_MIN_SECS, QUALITIES, type Quality } from "@/lib/library";
+import { CONTINUE_MIN_SECS, QUALITIES, groupDownloads, type Quality } from "@/lib/library";
 import styles from "./BrowsePage.module.scss";
 
 type Kind = "movies" | "shows";
@@ -44,9 +47,19 @@ interface BrowseEntry {
   playLabel: string;
 }
 
-const copy: Record<Kind, { title: string; empty: string; noun: string }> = {
-  movies: { title: "Movies", empty: "There are no movies on this server yet.", noun: "movie" },
-  shows: { title: "TV Shows", empty: "There are no shows on this server yet.", noun: "show" },
+const copy: Record<Kind, { title: string; empty: string; noun: string; downloading: string }> = {
+  movies: {
+    title: "Movies",
+    empty: "There are no movies on this server yet.",
+    noun: "movie",
+    downloading: "On their way from HolyArrs. Each one is ready to watch the moment it lands.",
+  },
+  shows: {
+    title: "TV Shows",
+    empty: "There are no shows on this server yet.",
+    noun: "show",
+    downloading: "On their way from HolyArrs. Episodes are ready to watch the moment they land.",
+  },
 };
 
 const SORT_OPTIONS: readonly SelectOption<SortMode>[] = [
@@ -88,6 +101,11 @@ export function BrowsePage({ kind }: { kind: Kind }) {
   const { status, error, reload, library } = useLibrary();
   const navigate = useNavigate();
   const text = copy[kind];
+  const downloads = useActivity()?.downloads;
+  const downloadGroups = useMemo(() => {
+    const wanted = kind === "movies" ? "movie" : "show";
+    return groupDownloads((downloads ?? []).filter((download) => download.kind === wanted));
+  }, [downloads, kind]);
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [qualityFilter, setQualityFilter] = useState<QualityFilter>("all");
@@ -393,6 +411,19 @@ export function BrowsePage({ kind }: { kind: Kind }) {
             </div>
           </div>
         </section>
+      )}
+
+      {downloadGroups.length > 0 && (
+        <MediaRail
+          title="Downloading now"
+          subtitle={text.downloading}
+          total={downloadGroups.length}
+          shape="wide"
+        >
+          {downloadGroups.map((group) => (
+            <DownloadCard key={group.titleId} group={group} />
+          ))}
+        </MediaRail>
       )}
 
       {entries.length > 0 && (

@@ -385,7 +385,19 @@ export function groupDownloads(downloads: readonly DownloadSummary[]): DownloadG
     .sort((a, b) => busiest(a.lead, b.lead) || a.name.localeCompare(b.name));
 }
 
-/** "2 downloading · 2 queued", or the lead's own label when there is one download. */
+/**
+ * How far the whole group is, from 0 to 1: each download counts by its size,
+ * so a show with three seasons halfway and three queued reads about a quarter.
+ */
+export function downloadGroupProgress(group: DownloadGroup): number {
+  const total = group.downloads.reduce((sum, download) => sum + download.size_bytes, 0);
+  if (total <= 0) {
+    return group.downloads.reduce((sum, download) => sum + download.progress, 0) / group.downloads.length;
+  }
+  return group.downloads.reduce((sum, download) => sum + download.progress * download.size_bytes, 0) / total;
+}
+
+/** "2 downloading · 2 queued · 31%", or the lead's own label when there is one download. */
 export function downloadGroupStatus(group: DownloadGroup): string {
   if (group.downloads.length === 1) return downloadLabel(group.lead);
   const counts = new Map<string, number>();
@@ -394,7 +406,8 @@ export function downloadGroupStatus(group: DownloadGroup): string {
       download.phase === "importing" ? "almost ready" : download.phase === "stalled" ? "stalled" : download.phase;
     counts.set(word, (counts.get(word) ?? 0) + 1);
   }
-  return [...counts.entries()].map(([word, count]) => `${count} ${word}`).join(" · ");
+  const parts = [...counts.entries()].map(([word, count]) => `${count} ${word}`);
+  return [...parts, `${Math.floor(downloadGroupProgress(group) * 100)}%`].join(" · ");
 }
 
 /** The episodes a group brings, or a movie's year. */

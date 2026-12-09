@@ -6,6 +6,7 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { cx } from "@/lib/cx";
 import {
   downloadGroupDetail,
+  downloadGroupProgress,
   downloadGroupStatus,
   downloadTimeLeft,
   downloadTone,
@@ -37,7 +38,7 @@ export function DownloadCard({ group }: { group: DownloadGroup }) {
         </span>
         <ProgressBar
           className={cx(styles.progress, styles[`bar-${tone}`])}
-          value={lead.progress * 100}
+          value={downloadGroupProgress(group) * 100}
           label={status}
         />
       </div>
