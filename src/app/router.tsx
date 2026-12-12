@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter, Navigate, useLocation } from "react-router";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { AppShell } from "@/components/layout/AppShell";
 import { ChoosePasswordPage } from "@/pages/account/ChoosePasswordPage";
@@ -6,7 +6,7 @@ import { SignInPage } from "@/pages/account/SignInPage";
 import { AdminPage } from "@/pages/admin/AdminPage";
 import { BrowsePage } from "@/pages/browse/BrowsePage";
 import { ExploreDetailPage } from "@/pages/explore/ExploreDetailPage";
-import { ExplorePage } from "@/pages/explore/ExplorePage";
+import { paths } from "./paths";
 import { SearchLibrary } from "@/pages/search/SearchLibrary";
 import { SearchPage } from "@/pages/search/SearchPage";
 import { HomePage } from "@/pages/home/HomePage";
@@ -17,6 +17,12 @@ import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { QueuePage } from "@/pages/queue/QueuePage";
 import { ShowPage } from "@/pages/show/ShowPage";
 import { RequireAccount } from "./RequireAccount";
+
+// Keep bookmarked Explore filters and collections working on Home.
+function ExploreRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate replace to={{ pathname: paths.home, search, hash }} />;
+}
 
 export const router = createBrowserRouter([
   { path: "sign-in", element: <SignInPage /> },
@@ -34,7 +40,7 @@ export const router = createBrowserRouter([
               { path: "shows", element: <BrowsePage kind="shows" /> },
               { index: true, element: <HomePage /> },
               { path: "search", element: <SearchPage /> },
-              { path: "explore", element: <ExplorePage /> },
+              { path: "explore", element: <ExploreRedirect /> },
             ],
           },
           {
@@ -46,8 +52,8 @@ export const router = createBrowserRouter([
           },
           { path: "explore/:slug", element: <ExploreDetailPage /> },
           { path: "explore/:slug/play", hydrateFallbackElement: <FullPageLoader label="Opening the player" />, lazy: async () => ({ Component: (await import("@/pages/explore/ExplorePlayerPage")).ExplorePlayerPage }) },
-          { path: "vietnam", element: <Navigate to="/explore" replace /> },
-          { path: "vietnam/*", element: <Navigate to="/explore" replace /> },
+          { path: "vietnam", element: <Navigate to={paths.home} replace /> },
+          { path: "vietnam/*", element: <Navigate to={paths.home} replace /> },
           { path: "movies/:movieId", element: <MoviePage /> },
           { path: "shows/:show", element: <ShowPage /> },
           { path: "live", element: <LivePage /> },

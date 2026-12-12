@@ -2,10 +2,8 @@ import { useId, type CSSProperties } from "react";
 import { ArrowRight, ShieldCheck } from "lucide-react";
 import { paths } from "@/app/paths";
 import { PosterArt } from "@/components/media/PosterArt";
-import { Button, ButtonLink } from "@/components/ui/Button";
-import { scrollToSection } from "@/lib/dom";
+import { ButtonLink } from "@/components/ui/Button";
 import { headline, posterOf, type LibraryItem } from "@/lib/library";
-import { LIBRARY_SECTION_ID } from "../sectionIds";
 import styles from "./FeatureBanner.module.scss";
 
 interface FeatureBannerProps {
@@ -42,9 +40,9 @@ export function FeatureBanner({ items, isSuperAdmin }: FeatureBannerProps) {
           remembers where everyone in the house stopped.
         </p>
         <div className={styles.actions}>
-          <Button variant="light" size="sm" trailingIcon={ArrowRight} onClick={() => scrollToSection(LIBRARY_SECTION_ID)}>
-            Browse the library
-          </Button>
+          <ButtonLink variant="light" size="sm" trailingIcon={ArrowRight} to={paths.browseAll}>
+            Browse All
+          </ButtonLink>
           {isSuperAdmin && (
             <ButtonLink to={paths.admin} variant="secondary" size="sm" icon={ShieldCheck}>
               Manage accounts

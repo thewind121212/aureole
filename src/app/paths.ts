@@ -2,7 +2,7 @@
 export const paths = {
   home: "/",
   search: (q = "") => q ? `/search?q=${encodeURIComponent(q)}` : "/search",
-  explore: "/explore",
+  browseAll: "/?tab=browse#discover",
   exploreRadio: (slug: string) => `/explore/${encodeURIComponent(slug)}`,
   /** Plays an Explore movie or episode straight from the source in the browser. */
   explorePlay: (slug: string, episodeIndex = 0) =>

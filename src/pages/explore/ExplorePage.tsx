@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+import type { Featured } from "../home/featured";
+import { scrollToSection } from "@/lib/dom";
 import { KIND_CHOICES } from "@/pages/search/SearchLibrary";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -19,7 +22,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useNavigationType, useSearchParams } from "react-router";
 import {
   api,
   type ExploreBecauseResponse,
@@ -59,11 +62,7 @@ import {
   updateCachedCatalogScroll,
 } from "./exploreCache";
 import { exploreToMediaCard, radioToMediaCard } from "./exploreCard";
-import {
-  ExploreCardSkeleton,
-  ExploreGridSkeleton,
-  ExploreRailSkeleton,
-} from "./ExploreSkeletons";
+import { ExploreCardSkeleton, ExploreGridSkeleton, ExploreRailSkeleton } from "./ExploreSkeletons";
 import { ExploreSpotlight } from "./ExploreSpotlight";
 import { DEFAULT_TASTE_PREFS, isTasteCustomized, TuneTasteModal } from "./TuneTasteModal";
 import { WhatsNewRails } from "./WhatsNewRails";
@@ -72,7 +71,6 @@ import styles from "./ExplorePage.module.scss";
 const PAGE_SIZE = 36;
 
 type ExploreTab = "recommended" | "browse";
-
 
 const SORT_OPTIONS: readonly SelectOption<ExploreSort>[] = [
   { value: "recommended", label: "Recommended for you" },
@@ -273,8 +271,19 @@ function formatCount(n: number): string {
 }
 
 /** Explore: 2-tab discovery experience — Netflix-style Recommended rails (+ clean filter-free Collections) & full Browse All catalog. */
-export function ExplorePage() {
+export function ExplorePage({
+  featured,
+  libraryLoading,
+  beforeTabs,
+  afterRecommended,
+}: {
+  featured: Featured | null;
+  libraryLoading: boolean;
+  beforeTabs: ReactNode;
+  afterRecommended: ReactNode;
+}) {
   const navigate = useNavigate();
+  const navigation = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -297,14 +306,7 @@ export function ExplorePage() {
   const sort: ExploreSort = sortParam === "updated" ? "newest" : sortParam;
 
   const hasActiveFilters = Boolean(
-    query ||
-      kind !== "all" ||
-      genres.length > 0 ||
-      country ||
-      era !== "any" ||
-      minRating !== "0" ||
-      lang ||
-      theatrical,
+    query || kind !== "all" || genres.length > 0 || country || era !== "any" || minRating !== "0" || lang || theatrical,
   );
   const activeTab: ExploreTab = activeCollection
     ? "recommended"
@@ -331,9 +333,7 @@ export function ExplorePage() {
   const [becauseLoading, setBecauseLoading] = useState(false);
   const [becauseVisible, setBecauseVisible] = useState(() => Boolean(getCachedBecause()));
   const becauseSlotRef = useRef<HTMLDivElement>(null);
-  const [tastePrefs, setTastePrefs] = useState<ExploreTastePrefs>(
-    () => getCachedPrefs() ?? DEFAULT_TASTE_PREFS,
-  );
+  const [tastePrefs, setTastePrefs] = useState<ExploreTastePrefs>(() => getCachedPrefs() ?? DEFAULT_TASTE_PREFS);
   const [tasteModalOpen, setTasteModalOpen] = useState(false);
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [prefsError, setPrefsError] = useState<string | null>(null);
@@ -358,6 +358,7 @@ export function ExplorePage() {
   useEffect(() => {
     if (restoredScrollRef.current) return;
     restoredScrollRef.current = true;
+    if (navigation !== "POP" || window.location.hash) return;
     const cached = getCachedCatalog(scrollCacheKey);
     if (cached && cached.scrollY > 0) {
       requestAnimationFrame(() => {
@@ -423,7 +424,7 @@ export function ExplorePage() {
           next.set(k, v);
         }
       }
-      setSearchParams(next, { replace: true });
+      setSearchParams(next, { replace: true, preventScrollReset: true });
     },
     [searchParams, setSearchParams],
   );
@@ -431,8 +432,8 @@ export function ExplorePage() {
   const openBrowseWith = useCallback(
     (params: Record<string, string>) => {
       const next = new URLSearchParams({ tab: "browse", ...params });
-      setSearchParams(next, { replace: true });
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      setSearchParams(next, { replace: true, preventScrollReset: true });
+      requestAnimationFrame(() => scrollToSection("discover"));
     },
     [setSearchParams],
   );
@@ -446,7 +447,7 @@ export function ExplorePage() {
   );
 
   const closeCollection = useCallback(() => {
-    setSearchParams(new URLSearchParams(), { replace: true });
+    setSearchParams(new URLSearchParams(), { replace: true, preventScrollReset: true });
     const cached = getCachedCatalog("__recommended__");
     requestAnimationFrame(() => {
       window.scrollTo({ top: cached?.scrollY ?? 0, behavior: "instant" });
@@ -457,15 +458,14 @@ export function ExplorePage() {
     (nextTab: ExploreTab) => {
       if (nextTab === activeTab && !activeCollection) return;
       if (nextTab === "recommended") {
-        setSearchParams(new URLSearchParams(), { replace: true });
+        setSearchParams(new URLSearchParams(), { replace: true, preventScrollReset: true });
       } else {
-        setSearchParams(new URLSearchParams({ tab: "browse" }), { replace: true });
+        setSearchParams(new URLSearchParams({ tab: "browse" }), { replace: true, preventScrollReset: true });
       }
-      window.scrollTo({ top: 0, behavior: "instant" });
+      requestAnimationFrame(() => scrollToSection("discover"));
     },
     [activeTab, activeCollection, setSearchParams],
   );
-
 
   // Load facets once per session (and poll gently only while background indexing is active).
   useEffect(() => {
@@ -716,7 +716,7 @@ export function ExplorePage() {
   };
 
   const clearFilters = () => {
-    setSearchParams(new URLSearchParams({ tab: "browse" }), { replace: true });
+    setSearchParams(new URLSearchParams({ tab: "browse" }), { replace: true, preventScrollReset: true });
   };
 
   const handleSaveTastePrefs = async (next: ExploreTastePrefs) => {
@@ -763,8 +763,7 @@ export function ExplorePage() {
   }, [facets, showAllGenres]);
 
   const sync = facets?.sync;
-  const syncPct =
-    sync && sync.target > 0 ? Math.min(100, Math.round((sync.indexed / sync.target) * 100)) : 0;
+  const syncPct = sync && sync.target > 0 ? Math.min(100, Math.round((sync.indexed / sync.target) * 100)) : 0;
 
   const tabChoices = useMemo<readonly Choice<ExploreTab>[]>(
     () => [
@@ -776,25 +775,22 @@ export function ExplorePage() {
 
   return (
     <>
-      <ExploreSpotlight items={discovery?.spotlight ?? []} compact={Boolean(activeCollection)} loading={discoveryLoading} />
+      <ExploreSpotlight
+        featured={featured}
+        libraryLoading={libraryLoading}
+        items={discovery?.spotlight ?? []}
+        compact={Boolean(activeCollection)}
+        loading={discoveryLoading}
+      />
       <div className={cx("container", styles.page)}>
-        <header className={styles.hero}>
-          <div className={styles.heroCopy}>
-            <div className={styles.heroTitleRow}>
-              {activeCollection && <h1 className={styles.title}>Explore</h1>}
-              {sync && sync.syncing && (
-                <Badge tone="glow">
-                  Syncing {formatCount(sync.indexed)} / {formatCount(sync.target)} ({syncPct}%)
-                </Badge>
-              )}
-            </div>
-            <p className={styles.subtitle}>
-              {activeTab === "recommended"
-                ? "Recommendations based on your library."
-                : "Filter across every movie, series, and anime by genre, country, era, and rating."}
-            </p>
-          </div>
-
+        {!activeCollection && beforeTabs}
+        <header id="discover" className={styles.hero}>
+          <ChoiceGroup label="Discover" variant="tabs" choices={tabChoices} value={activeTab} onChange={switchTab} />
+          {sync?.syncing && (
+            <Badge tone="glow">
+              Syncing {formatCount(sync.indexed)} / {formatCount(sync.target)} ({syncPct}%)
+            </Badge>
+          )}
           <div className={styles.heroActions}>
             <button
               type="button"
@@ -820,19 +816,11 @@ export function ExplorePage() {
           </div>
         </header>
 
-        <div className={styles.subTabsBar}>
-          <ChoiceGroup
-            label="Explore view"
-            variant="tabs"
-            choices={tabChoices}
-            value={activeTab}
-            onChange={switchTab}
-          />
-        </div>
-
         {activeCollection ? (
           <section className={styles.section} aria-label={activeCollection.title}>
-            <div className={cx(styles.collectionBanner, activeCollection.tone && styles[`tone_${activeCollection.tone}`])}>
+            <div
+              className={cx(styles.collectionBanner, activeCollection.tone && styles[`tone_${activeCollection.tone}`])}
+            >
               <button type="button" className={styles.collectionBackBtn} onClick={closeCollection}>
                 <ArrowLeft aria-hidden />
                 <span>Back to Recommended</span>
@@ -849,9 +837,7 @@ export function ExplorePage() {
               )}
             </div>
 
-            {loadingInitial && (
-              <ExploreGridSkeleton count={10} label={`Loading ${activeCollection.title}`} />
-            )}
+            {loadingInitial && <ExploreGridSkeleton count={10} label={`Loading ${activeCollection.title}`} />}
 
             {!loadingInitial && error && (
               <Notice
@@ -928,11 +914,7 @@ export function ExplorePage() {
                 }
                 total={forYou.items.length}
                 actions={
-                  <button
-                    type="button"
-                    className={styles.seeAllBtn}
-                    onClick={() => openCollection("for-you")}
-                  >
+                  <button type="button" className={styles.seeAllBtn} onClick={() => openCollection("for-you")}>
                     See all <ArrowRight aria-hidden />
                   </button>
                 }
@@ -952,11 +934,7 @@ export function ExplorePage() {
                 title="Trending & new hits"
                 total={discovery.trending.length}
                 actions={
-                  <button
-                    type="button"
-                    className={styles.seeAllBtn}
-                    onClick={() => openCollection("trending")}
-                  >
+                  <button type="button" className={styles.seeAllBtn} onClick={() => openCollection("trending")}>
                     See all <ArrowRight aria-hidden />
                   </button>
                 }
@@ -1011,11 +989,7 @@ export function ExplorePage() {
                 subtitle="High-rated discoveries (★ 7.4+) that fly under the radar, tuned to your taste"
                 total={discovery.hidden_gems.length}
                 actions={
-                  <button
-                    type="button"
-                    className={styles.seeAllBtn}
-                    onClick={() => openCollection("hidden-gems")}
-                  >
+                  <button type="button" className={styles.seeAllBtn} onClick={() => openCollection("hidden-gems")}>
                     See all <ArrowRight aria-hidden />
                   </button>
                 }
@@ -1032,11 +1006,7 @@ export function ExplorePage() {
                 title="All-time acclaimed"
                 total={discovery.acclaimed.length}
                 actions={
-                  <button
-                    type="button"
-                    className={styles.seeAllBtn}
-                    onClick={() => openCollection("acclaimed")}
-                  >
+                  <button type="button" className={styles.seeAllBtn} onClick={() => openCollection("acclaimed")}>
                     See all 8.0+ <ArrowRight aria-hidden />
                   </button>
                 }
@@ -1055,9 +1025,7 @@ export function ExplorePage() {
                     <Compass className={styles.sparkleIcon} aria-hidden />
                     Pick a mood
                   </h2>
-                  <p className={styles.tasteLine}>
-                    Hand-picked cinema collections — jump straight into the vibe
-                  </p>
+                  <p className={styles.tasteLine}>Hand-picked cinema collections — jump straight into the vibe</p>
                 </div>
               </div>
               <div className={styles.moodGrid}>
@@ -1093,6 +1061,7 @@ export function ExplorePage() {
                 })}
               </div>
             </section>
+            {afterRecommended}
           </div>
         ) : (
           <section className={styles.section} aria-label="Filter and browse catalog">
@@ -1186,9 +1155,7 @@ export function ExplorePage() {
                             <button
                               type="button"
                               className={styles.modeToggle}
-                              onClick={() =>
-                                updateParams({ genre_mode: genreMode === "all" ? "any" : null })
-                              }
+                              onClick={() => updateParams({ genre_mode: genreMode === "all" ? "any" : null })}
                             >
                               Mode: {genreMode === "all" ? "Match ALL" : "Match ANY"}
                             </button>

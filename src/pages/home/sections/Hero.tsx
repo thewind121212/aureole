@@ -4,25 +4,24 @@ import { GlobalSearch } from "@/pages/search/GlobalSearch";
 import { paths } from "@/app/paths";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import { Badge } from "@/components/ui/Badge";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { cx } from "@/lib/cx";
-import { scrollToSection } from "@/lib/dom";
 import { formatBytes, formatClock, formatDuration } from "@/lib/format";
 import { headline, showKey, widePictureOf } from "@/lib/library";
 import type { Featured } from "../featured";
-import { LIBRARY_SECTION_ID } from "../sectionIds";
 import styles from "@/components/media/Hero.module.scss";
 
 interface HeroProps {
+  controls?: ReactNode;
   featured: Featured | null;
   /** False once loading ended without a library, for example when signed out. */
   loading: boolean;
 }
 
-export function Hero({ featured, loading }: HeroProps) {
+export function Hero({ featured, loading, controls }: HeroProps) {
   const titleId = useId();
   const seed = featured ? headline(featured.item) : "Aureole";
   // The title's own background reads best behind the copy; an episode still is the fallback.
@@ -34,7 +33,7 @@ export function Hero({ featured, loading }: HeroProps) {
   return (
     <HeroFrame seed={seed} backdrop={backdrop} trailer={trailer} aria-labelledby={titleId}>
       {featured ? (
-        <FeaturedCopy featured={featured} titleId={titleId} trailerButton={trailer.button} />
+        <FeaturedCopy featured={featured} titleId={titleId} trailerButton={trailer.button} controls={controls} />
       ) : loading ? (
         <CopySkeleton titleId={titleId} />
       ) : (
@@ -48,10 +47,12 @@ export function Hero({ featured, loading }: HeroProps) {
 function FeaturedCopy({
   featured,
   titleId,
+  controls,
   trailerButton,
 }: {
   featured: Featured;
   titleId: string;
+  controls?: ReactNode;
   trailerButton: ReactNode;
 }) {
   const { item, entry } = featured;
@@ -133,9 +134,9 @@ function FeaturedCopy({
             Start over
           </ButtonLink>
         ) : (
-          <Button size="lg" variant="secondary" icon={ListVideo} onClick={() => scrollToSection(LIBRARY_SECTION_ID)}>
-            Browse library
-          </Button>
+          <ButtonLink size="lg" variant="secondary" icon={ListVideo} to={paths.browseAll}>
+            Browse All
+          </ButtonLink>
         )}
         {trailerButton}
         {detailsTo && (
@@ -143,6 +144,7 @@ function FeaturedCopy({
             Details
           </ButtonLink>
         )}
+        {controls}
       </div>
     </>
   );

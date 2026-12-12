@@ -13,7 +13,6 @@ import styles from "./Navbar.module.scss";
 
 const links = [
   { to: paths.home, label: "Home", end: true },
-  { to: paths.explore, label: "Explore", end: false },
   { to: paths.movies, label: "Movies", end: false },
   { to: paths.shows, label: "TV Shows", end: false },
   { to: paths.live, label: "Live TV", end: false },

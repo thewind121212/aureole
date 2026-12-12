@@ -313,8 +313,8 @@ export function ExploreDetailPage() {
               <Button variant="secondary" icon={RotateCw} onClick={() => setRetryTick((n) => n + 1)}>
                 Try again
               </Button>
-              <ButtonLink to={paths.explore} variant="ghost" icon={ArrowLeft}>
-                Back to Explore
+              <ButtonLink to={paths.home} variant="ghost" icon={ArrowLeft}>
+                Back to Home
               </ButtonLink>
             </div>
           }
@@ -336,8 +336,8 @@ export function ExploreDetailPage() {
     <>
       <HeroFrame seed={seed.name} backdrop={seed.backdrop} trailer={trailer} aria-label={seed.name}>
         <div className={styles.navBar}>
-          <Link to={paths.explore} className={styles.backLink}>
-            <ArrowLeft aria-hidden /> Back to Explore
+          <Link to={paths.home} className={styles.backLink}>
+            <ArrowLeft aria-hidden /> Back to Home
           </Link>
 
           {trail.length > 1 && (
@@ -385,14 +385,18 @@ export function ExploreDetailPage() {
 
         <div className={styles.clickableTags}>
           {seed.genres.map((g) => (
-            <Link key={g.slug} to={`${paths.explore}?genres=${encodeURIComponent(g.slug)}`} className={styles.tagPill}>
+            <Link
+              key={g.slug}
+              to={`${paths.home}?genres=${encodeURIComponent(g.slug)}#discover`}
+              className={styles.tagPill}
+            >
               {g.name}
             </Link>
           ))}
           {seed.countries.map((c) => (
             <Link
               key={c.slug}
-              to={`${paths.explore}?countries=${encodeURIComponent(c.slug)}`}
+              to={`${paths.home}?countries=${encodeURIComponent(c.slug)}#discover`}
               className={cx(styles.tagPill, styles.countryPill)}
             >
               {c.name}
@@ -501,11 +505,7 @@ export function ExploreDetailPage() {
                 <span className={styles.creditLabel}>Cast</span>
                 <div className={styles.creditList}>
                   {seed.actors.slice(0, 10).map((actor) => (
-                    <Link
-                      key={actor}
-                      to={`${paths.explore}?q=${encodeURIComponent(actor)}`}
-                      className={styles.actorLink}
-                    >
+                    <Link key={actor} to={paths.search(actor)} className={styles.actorLink}>
                       {actor}
                     </Link>
                   ))}

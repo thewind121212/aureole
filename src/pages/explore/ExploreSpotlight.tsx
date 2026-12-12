@@ -1,3 +1,5 @@
+import type { Featured } from "../home/featured";
+import { Hero } from "../home/sections/Hero";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Info, Play, Star } from "lucide-react";
@@ -14,9 +16,13 @@ import styles from "@/components/media/Hero.module.scss";
 
 export function ExploreSpotlight({
   items,
+  featured,
+  libraryLoading,
   compact,
   loading,
 }: {
+  featured: Featured | null;
+  libraryLoading: boolean;
   items: readonly ExploreTitle[];
   compact: boolean;
   loading: boolean;
@@ -24,25 +30,54 @@ export function ExploreSpotlight({
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const { lookup } = useSearchLibrary();
-  const count = items.length;
-  const item = items[index % count];
+  const picks = featured ? items.filter((t) => lookup(t)?.card.playTo !== paths.watch(featured.item.id)) : items;
+  const offset = featured ? 1 : 0;
+  const count = picks.length + offset;
+  const current = index % Math.max(count, 1);
+  const item = picks[current - offset];
   const entry = item && lookup(item);
   const title = entry?.title;
   const source =
     title && (title.trailer_key || title.tmdb_id) ? title.id : item && Number(item.tmdb_id) > 0 ? item.slug : undefined;
-  const trailer = useHeroTrailer(compact ? undefined : source, title?.trailer_key);
+  const trailer = useHeroTrailer(compact || libraryLoading ? undefined : source, title?.trailer_key);
   useEffect(() => {
-    if (compact || trailer.playing || count < 2 || paused || matchMedia("(prefers-reduced-motion: reduce)").matches)
+    if (
+      !item ||
+      libraryLoading ||
+      compact ||
+      trailer.playing ||
+      count < 2 ||
+      paused ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
       return;
     const timer = setInterval(() => setIndex((i) => (i + 1) % count), 8500);
     return () => clearInterval(timer);
-  }, [compact, count, paused, trailer.playing, index]);
+  }, [compact, count, paused, trailer.playing, index, item, libraryLoading]);
   if (compact)
     return (
       <div className="container">
         <GlobalSearch />
       </div>
     );
+  const controls = count > 1 && (
+    <div className={styles.spotlightControls}>
+      <IconButton
+        size="lg"
+        label="Previous spotlight"
+        icon={ChevronLeft}
+        onClick={() => setIndex((i) => (i + count - 1) % count)}
+      />
+      <IconButton
+        size="lg"
+        label="Next spotlight"
+        icon={ChevronRight}
+        onClick={() => setIndex((i) => (i + 1) % count)}
+      />
+    </div>
+  );
+  if (libraryLoading || !item)
+    return <Hero featured={featured} loading={libraryLoading || loading} controls={controls} />;
   const match = entry?.card;
   const local = match && !match.downloading ? match : null;
   return (
@@ -100,22 +135,7 @@ export function ExploreSpotlight({
               Details
             </ButtonLink>
             {trailer.button}
-            {count > 1 && (
-              <div className={styles.spotlightControls}>
-                <IconButton
-                  size="lg"
-                  label="Previous spotlight"
-                  icon={ChevronLeft}
-                  onClick={() => setIndex((i) => (i + count - 1) % count)}
-                />
-                <IconButton
-                  size="lg"
-                  label="Next spotlight"
-                  icon={ChevronRight}
-                  onClick={() => setIndex((i) => (i + 1) % count)}
-                />
-              </div>
-            )}
+            {controls}
           </div>
         </>
       )}
