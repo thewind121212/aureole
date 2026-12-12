@@ -1,3 +1,4 @@
+import { KIND_CHOICES } from "@/pages/search/SearchLibrary";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -11,7 +12,6 @@ import {
   Ghost,
   Heart,
   RotateCw,
-  Search,
   SlidersHorizontal,
   Sparkles,
   Swords,
@@ -34,7 +34,7 @@ import {
 } from "@/api";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
-import { MediaCard } from "@/components/media/MediaCard";
+import { ExploreCard as MediaCard } from "./AvailableCard";
 import { MediaRail } from "@/components/media/MediaRail";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -64,7 +64,7 @@ import {
   ExploreGridSkeleton,
   ExploreRailSkeleton,
 } from "./ExploreSkeletons";
-import { ExploreSpotlight, ExploreSpotlightSkeleton } from "./ExploreSpotlight";
+import { ExploreSpotlight } from "./ExploreSpotlight";
 import { DEFAULT_TASTE_PREFS, isTasteCustomized, TuneTasteModal } from "./TuneTasteModal";
 import { WhatsNewRails } from "./WhatsNewRails";
 import styles from "./ExplorePage.module.scss";
@@ -73,12 +73,6 @@ const PAGE_SIZE = 36;
 
 type ExploreTab = "recommended" | "browse";
 
-const KIND_CHOICES: readonly Choice<ExploreKind>[] = [
-  { value: "all", label: "All" },
-  { value: "movie", label: "Movies" },
-  { value: "show", label: "TV Shows" },
-  { value: "anime", label: "Anime" },
-];
 
 const SORT_OPTIONS: readonly SelectOption<ExploreSort>[] = [
   { value: "recommended", label: "Recommended for you" },
@@ -319,7 +313,6 @@ export function ExplorePage() {
       : "recommended";
   const needsCatalogGrid = activeTab === "browse" || Boolean(activeCollection);
 
-  const [searchInput, setSearchInput] = useState(query);
   const [showAllGenres, setShowAllGenres] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [surpriseLoading, setSurpriseLoading] = useState(false);
@@ -383,10 +376,6 @@ export function ExplorePage() {
       window.removeEventListener("scroll", saveScroll);
     };
   }, [scrollCacheKey]);
-
-  useEffect(() => {
-    setSearchInput(query);
-  }, [query]);
 
   const buildCatalogParams = useCallback(
     (targetPage: number): ExploreCatalogParams => {
@@ -468,7 +457,6 @@ export function ExplorePage() {
     (nextTab: ExploreTab) => {
       if (nextTab === activeTab && !activeCollection) return;
       if (nextTab === "recommended") {
-        setSearchInput("");
         setSearchParams(new URLSearchParams(), { replace: true });
       } else {
         setSearchParams(new URLSearchParams({ tab: "browse" }), { replace: true });
@@ -478,16 +466,6 @@ export function ExplorePage() {
     [activeTab, activeCollection, setSearchParams],
   );
 
-  // Debounce search input -> URL `q` (stays in Browse All).
-  useEffect(() => {
-    if (activeTab !== "browse") return;
-    const trimmed = searchInput.trim();
-    if (trimmed === query) return;
-    const timer = window.setTimeout(() => {
-      updateParams({ q: trimmed || null });
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [activeTab, searchInput, query, updateParams]);
 
   // Load facets once per session (and poll gently only while background indexing is active).
   useEffect(() => {
@@ -738,7 +716,6 @@ export function ExplorePage() {
   };
 
   const clearFilters = () => {
-    setSearchInput("");
     setSearchParams(new URLSearchParams({ tab: "browse" }), { replace: true });
   };
 
@@ -798,533 +775,89 @@ export function ExplorePage() {
   );
 
   return (
-    <div className={cx("container", styles.page)}>
-      <header className={styles.hero}>
-        <div className={styles.heroCopy}>
-          <div className={styles.heroTitleRow}>
-            <h1 className={styles.title}>Explore</h1>
-            {sync && sync.syncing && (
-              <Badge tone="glow">
-                Syncing {formatCount(sync.indexed)} / {formatCount(sync.target)} ({syncPct}%)
-              </Badge>
-            )}
+    <>
+      <ExploreSpotlight items={discovery?.spotlight ?? []} compact={Boolean(activeCollection)} loading={discoveryLoading} />
+      <div className={cx("container", styles.page)}>
+        <header className={styles.hero}>
+          <div className={styles.heroCopy}>
+            <div className={styles.heroTitleRow}>
+              {activeCollection && <h1 className={styles.title}>Explore</h1>}
+              {sync && sync.syncing && (
+                <Badge tone="glow">
+                  Syncing {formatCount(sync.indexed)} / {formatCount(sync.target)} ({syncPct}%)
+                </Badge>
+              )}
+            </div>
+            <p className={styles.subtitle}>
+              {activeTab === "recommended"
+                ? "Recommendations based on your library."
+                : "Filter across every movie, series, and anime by genre, country, era, and rating."}
+            </p>
           </div>
-          <p className={styles.subtitle}>
-            {activeTab === "recommended"
-              ? "Personalized shelves tuned to your library — slide any row or dive into a mood."
-              : "Filter across every movie, series, and anime by genre, country, era, and rating."}
-          </p>
-        </div>
 
-        <div className={styles.heroActions}>
-          <button
-            type="button"
-            className={cx(styles.tuneBtn, isTasteCustomized(tastePrefs) && styles.tuneBtnActive)}
-            onClick={() => {
-              setPrefsError(null);
-              setTasteModalOpen(true);
-            }}
-          >
-            <SlidersHorizontal aria-hidden />
-            <span>Tune Taste</span>
-            {isTasteCustomized(tastePrefs) && <span className={styles.tuneDot} aria-hidden />}
-          </button>
-
-          <Button
-            variant="primary"
-            icon={Dices}
-            disabled={surpriseLoading || !sync || sync.indexed === 0}
-            onClick={handleSurpriseRadio}
-          >
-            {surpriseLoading ? "Tuning..." : "Surprise Radio"}
-          </Button>
-        </div>
-      </header>
-
-      <div className={styles.subTabsBar}>
-        <ChoiceGroup
-          label="Explore view"
-          variant="tabs"
-          choices={tabChoices}
-          value={activeTab}
-          onChange={switchTab}
-        />
-      </div>
-
-      {activeCollection ? (
-        <section className={styles.section} aria-label={activeCollection.title}>
-          <div className={cx(styles.collectionBanner, activeCollection.tone && styles[`tone_${activeCollection.tone}`])}>
-            <button type="button" className={styles.collectionBackBtn} onClick={closeCollection}>
-              <ArrowLeft aria-hidden />
-              <span>Back to Recommended</span>
+          <div className={styles.heroActions}>
+            <button
+              type="button"
+              className={cx(styles.tuneBtn, isTasteCustomized(tastePrefs) && styles.tuneBtnActive)}
+              onClick={() => {
+                setPrefsError(null);
+                setTasteModalOpen(true);
+              }}
+            >
+              <SlidersHorizontal aria-hidden />
+              <span>Tune Taste</span>
+              {isTasteCustomized(tastePrefs) && <span className={styles.tuneDot} aria-hidden />}
             </button>
 
-            <div className={styles.collectionBannerBody}>
-              <span className={styles.collectionEyebrow}>{activeCollection.eyebrow}</span>
-              <h2 className={styles.collectionTitle}>{activeCollection.title}</h2>
-              <p className={styles.collectionSubtitle}>{activeCollection.subtitle}</p>
-            </div>
-
-            {!loadingInitial && totalItems > 0 && (
-              <span className={styles.collectionCount}>{formatCount(totalItems)} titles</span>
-            )}
+            <Button
+              variant="primary"
+              icon={Dices}
+              disabled={surpriseLoading || !sync || sync.indexed === 0}
+              onClick={handleSurpriseRadio}
+            >
+              {surpriseLoading ? "Tuning..." : "Surprise Radio"}
+            </Button>
           </div>
+        </header>
 
-          {loadingInitial && (
-            <ExploreGridSkeleton count={10} label={`Loading ${activeCollection.title}`} />
-          )}
-
-          {!loadingInitial && error && (
-            <Notice
-              kind="error"
-              title="Could not load this collection."
-              action={
-                <Button
-                  variant="secondary"
-                  icon={RotateCw}
-                  onClick={() => {
-                    clearExploreSessionCache();
-                    setReloadTick((n) => n + 1);
-                  }}
-                >
-                  Try again
-                </Button>
-              }
-            >
-              {error}
-            </Notice>
-          )}
-
-          {!loadingInitial && !error && items.length === 0 && (
-            <Notice
-              title="No titles found in this collection yet."
-              action={
-                <Button variant="secondary" icon={ArrowLeft} onClick={closeCollection}>
-                  Back to Recommended
-                </Button>
-              }
-            />
-          )}
-
-          {!loadingInitial && !error && items.length > 0 && (
-            <>
-              <ul className={styles.grid}>
-                {items.map((item) => (
-                  <li key={item.slug}>
-                    <MediaCard data={exploreToMediaCard(item)} size="lg" />
-                  </li>
-                ))}
-                {loadingMore &&
-                  Array.from({ length: 5 }, (_, i) => (
-                    <li key={`more-${i}`}>
-                      <ExploreCardSkeleton />
-                    </li>
-                  ))}
-              </ul>
-
-              <div ref={sentinelRef} className={styles.sentinel} aria-hidden />
-
-              {!hasMore && items.length > PAGE_SIZE && (
-                <p className={styles.endOfList}>Reached the end of {formatCount(totalItems)} titles.</p>
-              )}
-            </>
-          )}
-        </section>
-      ) : activeTab === "recommended" ? (
-        <div className={styles.discoveryHub}>
-          {/* 1. Big HolyArrs-style Spotlight Hero Carousel (instant SQLite payload) */}
-          {discoveryLoading && !discovery ? (
-            <ExploreSpotlightSkeleton />
-          ) : discovery && discovery.spotlight.length > 0 ? (
-            <ExploreSpotlight items={discovery.spotlight} />
-          ) : null}
-
-          {/* What's new: arrivals and new episodes found by the hourly refresh */}
-          <WhatsNewRails />
-
-          {/* 2. Personalized "Recommended for you" (loads independently without blocking Spotlight) */}
-          {forYouLoading && !forYou ? (
-            <ExploreRailSkeleton withSubtitle count={6} />
-          ) : forYou && forYou.items.length > 0 ? (
-            <MediaRail
-              shape="poster-lg"
-              title={forYou.personalized ? "Recommended for you" : "Critically acclaimed picks"}
-              subtitle={
-                forYou.taste_summary.length > 0
-                  ? `Matched to your taste: ${forYou.taste_summary.join(" · ")}`
-                  : undefined
-              }
-              total={forYou.items.length}
-              actions={
-                <button
-                  type="button"
-                  className={styles.seeAllBtn}
-                  onClick={() => openCollection("for-you")}
-                >
-                  See all <ArrowRight aria-hidden />
-                </button>
-              }
-            >
-              {forYou.items.map((item) => (
-                <MediaCard key={item.slug} data={radioToMediaCard(item)} size="lg" />
-              ))}
-            </MediaRail>
-          ) : null}
-
-          {/* 3. Trending & new hits (instant SQLite payload) */}
-          {discoveryLoading && !discovery ? (
-            <ExploreRailSkeleton count={6} />
-          ) : discovery && discovery.trending.length > 0 ? (
-            <MediaRail
-              shape="poster-lg"
-              title="Trending & new hits"
-              total={discovery.trending.length}
-              actions={
-                <button
-                  type="button"
-                  className={styles.seeAllBtn}
-                  onClick={() => openCollection("trending")}
-                >
-                  See all <ArrowRight aria-hidden />
-                </button>
-              }
-            >
-              {discovery.trending.map((item) => (
-                <MediaCard key={item.slug} data={exploreToMediaCard(item)} size="lg" />
-              ))}
-            </MediaRail>
-          ) : null}
-
-          {/* 4. Lazy-loaded rotating "Because you watched" spotlight (fetches when scrolled near) */}
-          <div ref={becauseSlotRef} className={styles.becauseSlot}>
-            {becauseLoading && !because ? (
-              <ExploreRailSkeleton withSubtitle count={6} />
-            ) : because?.shelf ? (
-              <MediaRail
-                key={because.shelf.seed_slug}
-                shape="poster-lg"
-                eyebrow="Because you watched"
-                title={because.shelf.seed_name}
-                subtitle="Similar stories, atmosphere, and cast — sorted best match first"
-                leading={
-                  because.shelf.seed_poster ? (
-                    <Link
-                      to={paths.exploreRadio(because.shelf.seed_slug)}
-                      className={styles.becausePosterLink}
-                      aria-label={`Open ${because.shelf.seed_name}`}
-                    >
-                      <img src={because.shelf.seed_poster} alt="" className={styles.becausePoster} loading="lazy" />
-                    </Link>
-                  ) : undefined
-                }
-                total={because.shelf.items.length}
-                actions={
-                  <Link to={paths.exploreRadio(because.shelf.seed_slug)} className={styles.seeAllBtn}>
-                    See all <ArrowRight aria-hidden />
-                  </Link>
-                }
-              >
-                {because.shelf.items.map((item) => (
-                  <MediaCard key={item.slug} data={radioToMediaCard(item)} size="lg" />
-                ))}
-              </MediaRail>
-            ) : null}
-          </div>
-
-          {/* 5. Hidden gems & All-time acclaimed (instant SQLite payload) */}
-          {discovery && discovery.hidden_gems.length > 0 && (
-            <MediaRail
-              shape="poster-lg"
-              title="Hidden gems"
-              subtitle="High-rated discoveries (★ 7.4+) that fly under the radar, tuned to your taste"
-              total={discovery.hidden_gems.length}
-              actions={
-                <button
-                  type="button"
-                  className={styles.seeAllBtn}
-                  onClick={() => openCollection("hidden-gems")}
-                >
-                  See all <ArrowRight aria-hidden />
-                </button>
-              }
-            >
-              {discovery.hidden_gems.map((item) => (
-                <MediaCard key={item.slug} data={exploreToMediaCard(item)} size="lg" />
-              ))}
-            </MediaRail>
-          )}
-
-          {discovery && discovery.acclaimed.length > 0 && (
-            <MediaRail
-              shape="poster-lg"
-              title="All-time acclaimed"
-              total={discovery.acclaimed.length}
-              actions={
-                <button
-                  type="button"
-                  className={styles.seeAllBtn}
-                  onClick={() => openCollection("acclaimed")}
-                >
-                  See all 8.0+ <ArrowRight aria-hidden />
-                </button>
-              }
-            >
-              {discovery.acclaimed.map((item) => (
-                <MediaCard key={item.slug} data={exploreToMediaCard(item)} size="lg" />
-              ))}
-            </MediaRail>
-          )}
-
-          {/* 6. Pick a mood (renders instantly at 0ms — zero API dependency) */}
-          <section className={styles.section} aria-label="Pick a mood">
-            <div className={styles.sectionHead}>
-              <div className={styles.sectionTitleGroup}>
-                <h2 className={styles.sectionTitle}>
-                  <Compass className={styles.sparkleIcon} aria-hidden />
-                  Pick a mood
-                </h2>
-                <p className={styles.tasteLine}>
-                  Hand-picked cinema collections — jump straight into the vibe
-                </p>
-              </div>
-            </div>
-            <div className={styles.moodGrid}>
-              {MOOD_COLLECTIONS.map((mood) => {
-                const Icon = mood.icon;
-                return (
-                  <button
-                    key={mood.id}
-                    type="button"
-                    className={cx(styles.moodCard, styles[`tone_${mood.tone}`])}
-                    onClick={() => openCollection(`mood:${mood.id}`)}
-                  >
-                    <span className={styles.moodOrb} aria-hidden />
-                    <span className={styles.moodWatermark} aria-hidden>
-                      <Icon />
-                    </span>
-                    <span className={styles.moodTop}>
-                      <span className={styles.moodBadge}>
-                        <Icon aria-hidden />
-                        {mood.eyebrow}
-                      </span>
-                    </span>
-                    <span className={styles.moodCopy}>
-                      <span className={styles.moodTitle}>{mood.title}</span>
-                      <span className={styles.moodSubtitle}>{mood.subtitle}</span>
-                    </span>
-                    <span className={styles.moodCta}>
-                      <span>Explore collection</span>
-                      <ArrowRight className={styles.moodArrow} aria-hidden />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+        <div className={styles.subTabsBar}>
+          <ChoiceGroup
+            label="Explore view"
+            variant="tabs"
+            choices={tabChoices}
+            value={activeTab}
+            onChange={switchTab}
+          />
         </div>
-      ) : (
-        <section className={styles.section} aria-label="Filter and browse catalog">
-          <div className={styles.filterPanel}>
-            <div className={styles.topControls}>
-              <label className={styles.searchBox}>
-                <Search className={styles.searchIcon} aria-hidden />
-                <input
-                  type="search"
-                  className={styles.searchInput}
-                  placeholder="Search title, English name, or actor..."
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                />
-                {searchInput && (
-                  <button
-                    type="button"
-                    className={styles.searchClear}
-                    aria-label="Clear search"
-                    onClick={() => {
-                      setSearchInput("");
-                      updateParams({ q: null });
-                    }}
-                  >
-                    <X aria-hidden />
-                  </button>
-                )}
-              </label>
 
-              <ChoiceGroup
-                label="Format"
-                variant="segmented"
-                choices={KIND_CHOICES}
-                value={kind}
-                onChange={(next) => updateParams({ kind: next })}
-              />
+        {activeCollection ? (
+          <section className={styles.section} aria-label={activeCollection.title}>
+            <div className={cx(styles.collectionBanner, activeCollection.tone && styles[`tone_${activeCollection.tone}`])}>
+              <button type="button" className={styles.collectionBackBtn} onClick={closeCollection}>
+                <ArrowLeft aria-hidden />
+                <span>Back to Recommended</span>
+              </button>
 
-              <div className={styles.topRight}>
-                <SelectMenu
-                  label="Sort"
-                  options={SORT_OPTIONS}
-                  value={sort}
-                  onChange={(next) => updateParams({ sort: next })}
-                  align="right"
-                />
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={SlidersHorizontal}
-                  trailingIcon={filtersOpen ? ChevronUp : ChevronDown}
-                  onClick={() => setFiltersOpen((v) => !v)}
-                >
-                  Filters
-                </Button>
+              <div className={styles.collectionBannerBody}>
+                <span className={styles.collectionEyebrow}>{activeCollection.eyebrow}</span>
+                <h2 className={styles.collectionTitle}>{activeCollection.title}</h2>
+                <p className={styles.collectionSubtitle}>{activeCollection.subtitle}</p>
               </div>
+
+              {!loadingInitial && totalItems > 0 && (
+                <span className={styles.collectionCount}>{formatCount(totalItems)} titles</span>
+              )}
             </div>
 
-            <div className={styles.presetsRow} aria-label="Quick filters">
-              {PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  className={styles.presetChip}
-                  onClick={() => openBrowseWith(preset.apply())}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-
-            {filtersOpen && (
-              <div className={styles.advancedFilters}>
-                <div className={styles.selectRow}>
-                  <SelectMenu
-                    label="Country"
-                    options={countryOptions}
-                    value={country}
-                    onChange={(next) => updateParams({ countries: next || null })}
-                  />
-                  <SelectMenu
-                    label="Release era"
-                    options={ERA_OPTIONS}
-                    value={era}
-                    onChange={(next) => updateParams({ era: next })}
-                  />
-                  <SelectMenu
-                    label="Minimum rating"
-                    options={RATING_OPTIONS}
-                    value={minRating}
-                    onChange={(next) => updateParams({ min_rating: next })}
-                  />
-                  <SelectMenu
-                    label="Language"
-                    options={LANG_OPTIONS}
-                    value={lang}
-                    onChange={(next) => updateParams({ lang: next || null })}
-                  />
-                  <button
-                    type="button"
-                    className={cx(styles.togglePill, theatrical && styles.togglePillActive)}
-                    onClick={() => updateParams({ theatrical: theatrical ? null : "1" })}
-                  >
-                    <Film aria-hidden /> Theatrical only
-                  </button>
-                </div>
-
-                {visibleGenres.length > 0 && (
-                  <div className={styles.genresBlock}>
-                    <div className={styles.genresHeader}>
-                      <span className={styles.genresLabel}>
-                        Genres {genres.length > 0 ? `(${genres.length} selected)` : ""}
-                      </span>
-                      <div className={styles.genresHeaderRight}>
-                        {genres.length > 1 && (
-                          <button
-                            type="button"
-                            className={styles.modeToggle}
-                            onClick={() =>
-                              updateParams({ genre_mode: genreMode === "all" ? "any" : null })
-                            }
-                          >
-                            Mode: {genreMode === "all" ? "Match ALL" : "Match ANY"}
-                          </button>
-                        )}
-                        {(facets?.genres.length ?? 0) > 16 && (
-                          <button
-                            type="button"
-                            className={styles.modeToggle}
-                            onClick={() => setShowAllGenres((v) => !v)}
-                          >
-                            {showAllGenres ? "Show fewer" : `All ${facets?.genres.length} genres`}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    <div className={styles.genreChips}>
-                      {visibleGenres.map((g) => {
-                        const active = genres.includes(g.slug);
-                        return (
-                          <button
-                            key={g.slug}
-                            type="button"
-                            className={cx(styles.genreChip, active && styles.genreChipActive)}
-                            onClick={() => toggleGenre(g.slug)}
-                          >
-                            <span>{g.name}</span>
-                            <span className={styles.genreCount}>{formatCount(g.count)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {hasActiveFilters && (
-                  <div className={styles.activeRow}>
-                    <span className={styles.resultCount}>
-                      {!loadingInitial ? `${formatCount(totalItems)} matching titles` : "Filtering..."}
-                    </span>
-                    <Button variant="ghost" size="sm" icon={X} onClick={clearFilters}>
-                      Clear all filters
-                    </Button>
-                  </div>
-                )}
-              </div>
+            {loadingInitial && (
+              <ExploreGridSkeleton count={10} label={`Loading ${activeCollection.title}`} />
             )}
-          </div>
 
-          {loadingInitial && <ExploreGridSkeleton count={10} label="Loading Explore titles" />}
-
-          {!loadingInitial && error && (
-            <Notice
-              kind="error"
-              title="Could not load Explore catalog."
-              action={
-                <Button
-                  variant="secondary"
-                  icon={RotateCw}
-                  onClick={() => {
-                    clearExploreSessionCache();
-                    setReloadTick((n) => n + 1);
-                  }}
-                >
-                  Try again
-                </Button>
-              }
-            >
-              {error}
-            </Notice>
-          )}
-
-          {!loadingInitial && !error && items.length === 0 && (
-            <Notice
-              title={
-                sync && sync.indexed === 0
-                  ? "Indexing catalog for the first time — titles will appear in a few seconds."
-                  : "No titles match these filters."
-              }
-              action={
-                hasActiveFilters ? (
-                  <Button variant="secondary" onClick={clearFilters}>
-                    Reset filters
-                  </Button>
-                ) : (
+            {!loadingInitial && error && (
+              <Notice
+                kind="error"
+                title="Could not load this collection."
+                action={
                   <Button
                     variant="secondary"
                     icon={RotateCw}
@@ -1333,54 +866,470 @@ export function ExplorePage() {
                       setReloadTick((n) => n + 1);
                     }}
                   >
-                    Refresh
+                    Try again
                   </Button>
-                )
-              }
-            />
-          )}
+                }
+              >
+                {error}
+              </Notice>
+            )}
 
-          {!loadingInitial && !error && items.length > 0 && (
-            <>
-              <div className={styles.resultsBar}>
-                <span className={styles.resultCount}>
-                  Showing {formatCount(items.length)} of {formatCount(totalItems)} titles
-                </span>
-              </div>
+            {!loadingInitial && !error && items.length === 0 && (
+              <Notice
+                title="No titles found in this collection yet."
+                action={
+                  <Button variant="secondary" icon={ArrowLeft} onClick={closeCollection}>
+                    Back to Recommended
+                  </Button>
+                }
+              />
+            )}
 
-              <ul className={styles.grid}>
-                {items.map((item) => (
-                  <li key={item.slug}>
-                    <MediaCard data={exploreToMediaCard(item)} size="lg" />
-                  </li>
-                ))}
-                {loadingMore &&
-                  Array.from({ length: 5 }, (_, i) => (
-                    <li key={`more-${i}`}>
-                      <ExploreCardSkeleton />
+            {!loadingInitial && !error && items.length > 0 && (
+              <>
+                <ul className={styles.grid}>
+                  {items.map((item) => (
+                    <li key={item.slug}>
+                      <MediaCard data={exploreToMediaCard(item)} size="lg" />
                     </li>
                   ))}
-              </ul>
+                  {loadingMore &&
+                    Array.from({ length: 5 }, (_, i) => (
+                      <li key={`more-${i}`}>
+                        <ExploreCardSkeleton />
+                      </li>
+                    ))}
+                </ul>
 
-              <div ref={sentinelRef} className={styles.sentinel} aria-hidden />
+                <div ref={sentinelRef} className={styles.sentinel} aria-hidden />
 
-              {!hasMore && items.length > PAGE_SIZE && (
-                <p className={styles.endOfList}>Reached the end of {formatCount(totalItems)} titles.</p>
+                {!hasMore && items.length > PAGE_SIZE && (
+                  <p className={styles.endOfList}>Reached the end of {formatCount(totalItems)} titles.</p>
+                )}
+              </>
+            )}
+          </section>
+        ) : activeTab === "recommended" ? (
+          <div className={styles.discoveryHub}>
+            {/* What's new: arrivals and new episodes found by the hourly refresh */}
+            <WhatsNewRails />
+
+            {/* 2. Personalized "Recommended for you" (loads independently without blocking Spotlight) */}
+            {forYouLoading && !forYou ? (
+              <ExploreRailSkeleton withSubtitle count={6} />
+            ) : forYou && forYou.items.length > 0 ? (
+              <MediaRail
+                shape="poster-lg"
+                title={forYou.personalized ? "Recommended for you" : "Critically acclaimed picks"}
+                subtitle={
+                  forYou.taste_summary.length > 0
+                    ? `Matched to your taste: ${forYou.taste_summary.join(" · ")}`
+                    : undefined
+                }
+                total={forYou.items.length}
+                actions={
+                  <button
+                    type="button"
+                    className={styles.seeAllBtn}
+                    onClick={() => openCollection("for-you")}
+                  >
+                    See all <ArrowRight aria-hidden />
+                  </button>
+                }
+              >
+                {forYou.items.map((item) => (
+                  <MediaCard key={item.slug} data={radioToMediaCard(item)} size="lg" />
+                ))}
+              </MediaRail>
+            ) : null}
+
+            {/* 3. Trending & new hits (instant SQLite payload) */}
+            {discoveryLoading && !discovery ? (
+              <ExploreRailSkeleton count={6} />
+            ) : discovery && discovery.trending.length > 0 ? (
+              <MediaRail
+                shape="poster-lg"
+                title="Trending & new hits"
+                total={discovery.trending.length}
+                actions={
+                  <button
+                    type="button"
+                    className={styles.seeAllBtn}
+                    onClick={() => openCollection("trending")}
+                  >
+                    See all <ArrowRight aria-hidden />
+                  </button>
+                }
+              >
+                {discovery.trending.map((item) => (
+                  <MediaCard key={item.slug} data={exploreToMediaCard(item)} size="lg" />
+                ))}
+              </MediaRail>
+            ) : null}
+
+            {/* 4. Lazy-loaded rotating "Because you watched" spotlight (fetches when scrolled near) */}
+            <div ref={becauseSlotRef} className={styles.becauseSlot}>
+              {becauseLoading && !because ? (
+                <ExploreRailSkeleton withSubtitle count={6} />
+              ) : because?.shelf ? (
+                <MediaRail
+                  key={because.shelf.seed_slug}
+                  shape="poster-lg"
+                  eyebrow="Because you watched"
+                  title={because.shelf.seed_name}
+                  subtitle="Similar stories, atmosphere, and cast — sorted best match first"
+                  leading={
+                    because.shelf.seed_poster ? (
+                      <Link
+                        to={paths.exploreRadio(because.shelf.seed_slug)}
+                        className={styles.becausePosterLink}
+                        aria-label={`Open ${because.shelf.seed_name}`}
+                      >
+                        <img src={because.shelf.seed_poster} alt="" className={styles.becausePoster} loading="lazy" />
+                      </Link>
+                    ) : undefined
+                  }
+                  total={because.shelf.items.length}
+                  actions={
+                    <Link to={paths.exploreRadio(because.shelf.seed_slug)} className={styles.seeAllBtn}>
+                      See all <ArrowRight aria-hidden />
+                    </Link>
+                  }
+                >
+                  {because.shelf.items.map((item) => (
+                    <MediaCard key={item.slug} data={radioToMediaCard(item)} size="lg" />
+                  ))}
+                </MediaRail>
+              ) : null}
+            </div>
+
+            {/* 5. Hidden gems & All-time acclaimed (instant SQLite payload) */}
+            {discovery && discovery.hidden_gems.length > 0 && (
+              <MediaRail
+                shape="poster-lg"
+                title="Hidden gems"
+                subtitle="High-rated discoveries (★ 7.4+) that fly under the radar, tuned to your taste"
+                total={discovery.hidden_gems.length}
+                actions={
+                  <button
+                    type="button"
+                    className={styles.seeAllBtn}
+                    onClick={() => openCollection("hidden-gems")}
+                  >
+                    See all <ArrowRight aria-hidden />
+                  </button>
+                }
+              >
+                {discovery.hidden_gems.map((item) => (
+                  <MediaCard key={item.slug} data={exploreToMediaCard(item)} size="lg" />
+                ))}
+              </MediaRail>
+            )}
+
+            {discovery && discovery.acclaimed.length > 0 && (
+              <MediaRail
+                shape="poster-lg"
+                title="All-time acclaimed"
+                total={discovery.acclaimed.length}
+                actions={
+                  <button
+                    type="button"
+                    className={styles.seeAllBtn}
+                    onClick={() => openCollection("acclaimed")}
+                  >
+                    See all 8.0+ <ArrowRight aria-hidden />
+                  </button>
+                }
+              >
+                {discovery.acclaimed.map((item) => (
+                  <MediaCard key={item.slug} data={exploreToMediaCard(item)} size="lg" />
+                ))}
+              </MediaRail>
+            )}
+
+            {/* 6. Pick a mood (renders instantly at 0ms — zero API dependency) */}
+            <section className={styles.section} aria-label="Pick a mood">
+              <div className={styles.sectionHead}>
+                <div className={styles.sectionTitleGroup}>
+                  <h2 className={styles.sectionTitle}>
+                    <Compass className={styles.sparkleIcon} aria-hidden />
+                    Pick a mood
+                  </h2>
+                  <p className={styles.tasteLine}>
+                    Hand-picked cinema collections — jump straight into the vibe
+                  </p>
+                </div>
+              </div>
+              <div className={styles.moodGrid}>
+                {MOOD_COLLECTIONS.map((mood) => {
+                  const Icon = mood.icon;
+                  return (
+                    <button
+                      key={mood.id}
+                      type="button"
+                      className={cx(styles.moodCard, styles[`tone_${mood.tone}`])}
+                      onClick={() => openCollection(`mood:${mood.id}`)}
+                    >
+                      <span className={styles.moodOrb} aria-hidden />
+                      <span className={styles.moodWatermark} aria-hidden>
+                        <Icon />
+                      </span>
+                      <span className={styles.moodTop}>
+                        <span className={styles.moodBadge}>
+                          <Icon aria-hidden />
+                          {mood.eyebrow}
+                        </span>
+                      </span>
+                      <span className={styles.moodCopy}>
+                        <span className={styles.moodTitle}>{mood.title}</span>
+                        <span className={styles.moodSubtitle}>{mood.subtitle}</span>
+                      </span>
+                      <span className={styles.moodCta}>
+                        <span>Explore collection</span>
+                        <ArrowRight className={styles.moodArrow} aria-hidden />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        ) : (
+          <section className={styles.section} aria-label="Filter and browse catalog">
+            <div className={styles.filterPanel}>
+              <div className={styles.topControls}>
+                <ChoiceGroup
+                  label="Format"
+                  variant="segmented"
+                  choices={KIND_CHOICES}
+                  value={kind}
+                  onChange={(next) => updateParams({ kind: next })}
+                />
+
+                <div className={styles.topRight}>
+                  <SelectMenu
+                    label="Sort"
+                    options={SORT_OPTIONS}
+                    value={sort}
+                    onChange={(next) => updateParams({ sort: next })}
+                    align="right"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={SlidersHorizontal}
+                    trailingIcon={filtersOpen ? ChevronUp : ChevronDown}
+                    onClick={() => setFiltersOpen((v) => !v)}
+                  >
+                    Filters
+                  </Button>
+                </div>
+              </div>
+
+              <div className={styles.presetsRow} aria-label="Quick filters">
+                {PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={styles.presetChip}
+                    onClick={() => openBrowseWith(preset.apply())}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              {filtersOpen && (
+                <div className={styles.advancedFilters}>
+                  <div className={styles.selectRow}>
+                    <SelectMenu
+                      label="Country"
+                      options={countryOptions}
+                      value={country}
+                      onChange={(next) => updateParams({ countries: next || null })}
+                    />
+                    <SelectMenu
+                      label="Release era"
+                      options={ERA_OPTIONS}
+                      value={era}
+                      onChange={(next) => updateParams({ era: next })}
+                    />
+                    <SelectMenu
+                      label="Minimum rating"
+                      options={RATING_OPTIONS}
+                      value={minRating}
+                      onChange={(next) => updateParams({ min_rating: next })}
+                    />
+                    <SelectMenu
+                      label="Language"
+                      options={LANG_OPTIONS}
+                      value={lang}
+                      onChange={(next) => updateParams({ lang: next || null })}
+                    />
+                    <button
+                      type="button"
+                      className={cx(styles.togglePill, theatrical && styles.togglePillActive)}
+                      onClick={() => updateParams({ theatrical: theatrical ? null : "1" })}
+                    >
+                      <Film aria-hidden /> Theatrical only
+                    </button>
+                  </div>
+
+                  {visibleGenres.length > 0 && (
+                    <div className={styles.genresBlock}>
+                      <div className={styles.genresHeader}>
+                        <span className={styles.genresLabel}>
+                          Genres {genres.length > 0 ? `(${genres.length} selected)` : ""}
+                        </span>
+                        <div className={styles.genresHeaderRight}>
+                          {genres.length > 1 && (
+                            <button
+                              type="button"
+                              className={styles.modeToggle}
+                              onClick={() =>
+                                updateParams({ genre_mode: genreMode === "all" ? "any" : null })
+                              }
+                            >
+                              Mode: {genreMode === "all" ? "Match ALL" : "Match ANY"}
+                            </button>
+                          )}
+                          {(facets?.genres.length ?? 0) > 16 && (
+                            <button
+                              type="button"
+                              className={styles.modeToggle}
+                              onClick={() => setShowAllGenres((v) => !v)}
+                            >
+                              {showAllGenres ? "Show fewer" : `All ${facets?.genres.length} genres`}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className={styles.genreChips}>
+                        {visibleGenres.map((g) => {
+                          const active = genres.includes(g.slug);
+                          return (
+                            <button
+                              key={g.slug}
+                              type="button"
+                              className={cx(styles.genreChip, active && styles.genreChipActive)}
+                              onClick={() => toggleGenre(g.slug)}
+                            >
+                              <span>{g.name}</span>
+                              <span className={styles.genreCount}>{formatCount(g.count)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {hasActiveFilters && (
+                    <div className={styles.activeRow}>
+                      <span className={styles.resultCount}>
+                        {!loadingInitial ? `${formatCount(totalItems)} matching titles` : "Filtering..."}
+                      </span>
+                      <Button variant="ghost" size="sm" icon={X} onClick={clearFilters}>
+                        Clear all filters
+                      </Button>
+                    </div>
+                  )}
+                </div>
               )}
-            </>
-          )}
-        </section>
-      )}
-      <TuneTasteModal
-        open={tasteModalOpen}
-        prefs={tastePrefs}
-        genres={facets?.genres ?? []}
-        countries={facets?.countries ?? []}
-        saving={savingPrefs}
-        error={prefsError}
-        onClose={() => setTasteModalOpen(false)}
-        onSave={handleSaveTastePrefs}
-      />
-    </div>
+            </div>
+
+            {loadingInitial && <ExploreGridSkeleton count={10} label="Loading Explore titles" />}
+
+            {!loadingInitial && error && (
+              <Notice
+                kind="error"
+                title="Could not load Explore catalog."
+                action={
+                  <Button
+                    variant="secondary"
+                    icon={RotateCw}
+                    onClick={() => {
+                      clearExploreSessionCache();
+                      setReloadTick((n) => n + 1);
+                    }}
+                  >
+                    Try again
+                  </Button>
+                }
+              >
+                {error}
+              </Notice>
+            )}
+
+            {!loadingInitial && !error && items.length === 0 && (
+              <Notice
+                title={
+                  sync && sync.indexed === 0
+                    ? "Indexing catalog for the first time — titles will appear in a few seconds."
+                    : "No titles match these filters."
+                }
+                action={
+                  hasActiveFilters ? (
+                    <Button variant="secondary" onClick={clearFilters}>
+                      Reset filters
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      icon={RotateCw}
+                      onClick={() => {
+                        clearExploreSessionCache();
+                        setReloadTick((n) => n + 1);
+                      }}
+                    >
+                      Refresh
+                    </Button>
+                  )
+                }
+              />
+            )}
+
+            {!loadingInitial && !error && items.length > 0 && (
+              <>
+                <div className={styles.resultsBar}>
+                  <span className={styles.resultCount}>
+                    Showing {formatCount(items.length)} of {formatCount(totalItems)} titles
+                  </span>
+                </div>
+
+                <ul className={styles.grid}>
+                  {items.map((item) => (
+                    <li key={item.slug}>
+                      <MediaCard data={exploreToMediaCard(item)} size="lg" />
+                    </li>
+                  ))}
+                  {loadingMore &&
+                    Array.from({ length: 5 }, (_, i) => (
+                      <li key={`more-${i}`}>
+                        <ExploreCardSkeleton />
+                      </li>
+                    ))}
+                </ul>
+
+                <div ref={sentinelRef} className={styles.sentinel} aria-hidden />
+
+                {!hasMore && items.length > PAGE_SIZE && (
+                  <p className={styles.endOfList}>Reached the end of {formatCount(totalItems)} titles.</p>
+                )}
+              </>
+            )}
+          </section>
+        )}
+        <TuneTasteModal
+          open={tasteModalOpen}
+          prefs={tastePrefs}
+          genres={facets?.genres ?? []}
+          countries={facets?.countries ?? []}
+          saving={savingPrefs}
+          error={prefsError}
+          onClose={() => setTasteModalOpen(false)}
+          onSave={handleSaveTastePrefs}
+        />
+      </div>
+    </>
   );
 }

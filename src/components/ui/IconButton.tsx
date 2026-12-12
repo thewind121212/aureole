@@ -8,7 +8,7 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   /** Read by screen readers and shown as the tooltip. */
   label: string;
   variant?: "outline" | "ghost" | "scrim";
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
 }
 
 export function IconButton({ icon: Icon, label, variant = "outline", size = "md", className, ...rest }: IconButtonProps) {

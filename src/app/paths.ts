@@ -1,6 +1,7 @@
 /** Every in-app URL is built here, so a route renamed is one edit. */
 export const paths = {
   home: "/",
+  search: (q = "") => q ? `/search?q=${encodeURIComponent(q)}` : "/search",
   explore: "/explore",
   exploreRadio: (slug: string) => `/explore/${encodeURIComponent(slug)}`,
   /** Plays an Explore movie or episode straight from the source in the browser. */
@@ -22,3 +23,7 @@ export const paths = {
     `/watch/${encodeURIComponent(movieId)}${options.startOver ? "?from=start" : ""}`,
   admin: "/admin",
 } as const;
+
+export function watchPath(item: Pick<import("@/lib/library").LibraryItem,"id"|"explore">) {
+  return item.explore ? paths.explorePlay(item.explore.slug, item.explore.index) : paths.watch(item.id);
+}

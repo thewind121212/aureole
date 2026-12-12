@@ -41,6 +41,7 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
               <Badge surface="overlay">{data.kindLabel}</Badge>
             )}
             <span className={styles.rightBadges}>
+              {data.inLibrary && <Badge surface="overlay" tone="success" icon={Check}>Library</Badge>}
               {data.fresh && (
                 <span className={styles.fresh} title={data.fresh.detail}>
                   {data.fresh.label}
@@ -82,7 +83,7 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
             <ProgressBar
               className={styles.progress}
               value={data.progress}
-              label={`${Math.round(data.progress)}% watched`}
+              label={`${Math.round(data.progress)}% ${data.downloading ? "downloaded" : "watched"}`}
             />
           )}
         </div>

@@ -4,137 +4,6 @@
   padding-block: space(16);
 }
 
-.header {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: grid;
-  align-items: end;
-  min-height: clamp(460px, 60vh, 660px);
-  margin-top: calc(-1 * var(--nav-height));
-  padding-block: calc(var(--nav-height) + #{space(12)}) space(12);
-}
-
-.backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(60% 70% at 70% 20%, hsl(var(--h) 80% 45% / 0.35), transparent 70%),
-    radial-gradient(40% 50% at 10% 90%, hsl(var(--h2) 80% 45% / 0.25), transparent 70%);
-  // Fading the whole layer out, rather than painting the page color over it, leaves no seam.
-  mask-image: linear-gradient(to bottom, #000 55%, transparent);
-
-  img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center 20%;
-    opacity: 0;
-    transition: opacity duration("slow") $ease-out;
-
-    @media (prefers-reduced-motion: reduce) {
-      transition: none;
-    }
-  }
-
-  // Dark on the left for the copy, and under the navbar.
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(90deg, rgba(12, 13, 18, 0.92) 0%, rgba(12, 13, 18, 0.7) 40%, rgba(12, 13, 18, 0.2) 75%),
-      linear-gradient(to bottom, rgba(12, 13, 18, 0.5), transparent 25%);
-  }
-}
-
-.hasBackdrop .backdrop img {
-  opacity: 0.75;
-  @include enter(backdrop-settle, "enter");
-}
-
-.headerInner {
-  display: grid;
-  gap: space(6);
-  align-items: end;
-
-  @include respond("md") {
-    grid-template-columns: 270px 1fr;
-    gap: space(10);
-  }
-
-  @include respond("xl") {
-    grid-template-columns: 300px 1fr;
-    gap: space(12);
-  }
-}
-
-.poster {
-  width: min(180px, 46vw);
-  border-radius: radius("lg");
-  box-shadow: shadow("raised");
-  @include enter(scale-in, "enter", 40ms);
-
-  @include respond("md") {
-    width: 100%;
-  }
-}
-
-.copy {
-  display: grid;
-  gap: space(4);
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.6);
-  @include stagger-children(50ms, 8, 70ms, fade-up, "enter");
-  @include start-column;
-}
-
-.eyebrow {
-  @include eyebrow;
-}
-
-.title {
-  @include heading("display", 700);
-  font-size: clamp(2.25rem, 5vw, 3.75rem);
-}
-
-.logo {
-  display: block;
-  max-width: min(460px, 80vw);
-  max-height: clamp(80px, 14vh, 150px);
-  object-fit: contain;
-  object-position: left center;
-  filter: drop-shadow(0 6px 28px rgba(0, 0, 0, 0.65));
-}
-
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  row-gap: space(2);
-  color: color("text");
-  font-size: font-size("sm");
-  @include dot-separated;
-
-  li {
-    display: inline-flex;
-    align-items: center;
-    gap: space(1);
-  }
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-}
-
-.star {
-  color: color("warning");
-  fill: currentColor;
-}
-
 .quality {
   color: color("glow");
   font-weight: 600;
@@ -170,56 +39,6 @@
   }
 }
 
-.trailerControls {
-  position: absolute;
-  right: clamp(#{space(4)}, 2.5vw, #{space(12)});
-  bottom: space(10);
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: space(2);
-  @include enter(fade-up, "base");
-}
-
-.trailerBadge {
-  padding: space(1) space(3);
-  border-radius: radius("pill");
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(12, 13, 18, 0.72);
-  backdrop-filter: blur(10px);
-  color: color("glow");
-  font-size: font-size("2xs");
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.trailerBtn {
-  @include reset-button;
-  @include focus-ring;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(12, 13, 18, 0.72);
-  backdrop-filter: blur(10px);
-  color: #fff;
-  @include transition(background-color, border-color, transform);
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.18);
-    border-color: color("accent");
-    transform: scale(1.06);
-  }
-
-  svg {
-    width: 18px;
-    height: 18px;
-  }
-}
-
 .genres {
   display: flex;
   flex-wrap: wrap;
@@ -242,13 +61,6 @@
   opacity: 0.9;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: space(2) space(4);
-  margin-top: space(2);
-}
 
 .upNext {
   @include muted("sm");

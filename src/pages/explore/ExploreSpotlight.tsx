@@ -1,220 +1,125 @@
+import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import { useEffect, useState } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, Star } from "lucide-react";
-import { Link } from "react-router";
+import { ChevronLeft, ChevronRight, Info, Play, Star } from "lucide-react";
 import type { ExploreTitle } from "@/api";
 import { paths } from "@/app/paths";
-import { PosterArt } from "@/components/media/PosterArt";
-import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { IconButton } from "@/components/ui/IconButton";
+import { Badge } from "@/components/ui/Badge";
+import { HeroFrame } from "@/components/media/HeroFrame";
 import { cx } from "@/lib/cx";
-import styles from "./ExploreSpotlight.module.scss";
+import { GlobalSearch } from "@/pages/search/GlobalSearch";
+import { useSearchLibrary } from "@/pages/search/SearchLibrary";
+import styles from "@/components/media/Hero.module.scss";
 
-const AUTO_ADVANCE_MS = 8500;
-
-function kindLabel(item: ExploreTitle): string {
-  if (item.kind === "anime") return item.season_count > 1 ? `Anime · ${item.season_count} seasons` : "Anime";
-  if (item.kind === "show") return item.season_count > 1 ? `TV Show · ${item.season_count} seasons` : "TV Show";
-  return "Movie";
-}
-
-interface ExploreSpotlightProps {
+export function ExploreSpotlight({
+  items,
+  compact,
+  loading,
+}: {
   items: readonly ExploreTitle[];
-}
-
-/** HolyArrs-inspired big cinema Spotlight carousel for Explore Recommended. */
-export function ExploreSpotlight({ items }: ExploreSpotlightProps) {
+  compact: boolean;
+  loading: boolean;
+}) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-
+  const { lookup } = useSearchLibrary();
   const count = items.length;
-  const safeIndex = count > 0 ? index % count : 0;
-  const current = items[safeIndex];
-
+  const item = items[index % count];
+  const entry = item && lookup(item);
+  const title = entry?.title;
+  const source =
+    title && (title.trailer_key || title.tmdb_id) ? title.id : item && Number(item.tmdb_id) > 0 ? item.slug : undefined;
+  const trailer = useHeroTrailer(compact ? undefined : source, title?.trailer_key);
   useEffect(() => {
-    setIndex(0);
-  }, [items]);
-
-  useEffect(() => {
-    if (count <= 1 || paused) return;
-    const timer = window.setInterval(() => {
-      setIndex((i) => (i + 1) % count);
-    }, AUTO_ADVANCE_MS);
-    return () => window.clearInterval(timer);
-  }, [count, paused]);
-
-  if (!current) return null;
-
-  const prev = () => setIndex((i) => (i - 1 + count) % count);
-  const next = () => setIndex((i) => (i + 1) % count);
-
-  const metaParts = [
-    current.year > 0 ? String(current.year) : "",
-    kindLabel(current),
-    current.countries[0]?.name ?? "",
-    current.duration || "",
-  ].filter(Boolean);
-
+    if (compact || trailer.playing || count < 2 || paused || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % count), 8500);
+    return () => clearInterval(timer);
+  }, [compact, count, paused, trailer.playing, index]);
+  if (compact)
+    return (
+      <div className="container">
+        <GlobalSearch />
+      </div>
+    );
+  const match = entry?.card;
+  const local = match && !match.downloading ? match : null;
   return (
-    <section
-      className={styles.spotlight}
-      aria-label="Featured Explore Spotlight"
+    <HeroFrame
+      seed={item?.name ?? "Explore"}
+      backdrop={item?.backdrop}
+      trailer={trailer}
+      aria-label="Explore spotlight"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);
+      }}
     >
-      <div key={current.slug} className={styles.inner}>
-        {current.backdrop ? (
-          <img src={current.backdrop} alt="" className={styles.backdrop} aria-hidden />
-        ) : (
-          <div className={styles.backdropFallback} aria-hidden />
-        )}
-        <div className={styles.scrim} aria-hidden />
-
-        <div className={styles.body}>
-          <div className={styles.copy}>
-            <div className={styles.badges}>
-              <Badge tone="glow" icon={Sparkles}>
-                Spotlight
-              </Badge>
-              {current.rating > 0 && (
-                <Badge tone="warning" icon={Star}>
-                  {current.rating.toFixed(1)}
-                </Badge>
-              )}
-              {current.theatrical && <Badge tone="neutral">Theatrical</Badge>}
-            </div>
-
-            <div className={styles.titleBlock}>
-              <h2 className={styles.title}>
-                <Link to={paths.exploreRadio(current.slug)} className={styles.titleLink}>
-                  {current.name}
-                </Link>
-              </h2>
-              {current.origin_name && current.origin_name !== current.name && (
-                <p className={styles.origin}>{current.origin_name}</p>
-              )}
-            </div>
-
-            {metaParts.length > 0 && (
-              <p className={styles.meta}>
-                {metaParts.map((part) => (
-                  <span key={part}>{part}</span>
-                ))}
-              </p>
+      <p className={styles.eyebrow}>Explore · Spotlight</p>
+      <h1 className={styles.title}>{item?.name ?? (loading ? "Loading spotlight…" : "Explore")}</h1>
+      <span className={styles.underline} aria-hidden />
+      {item && (
+        <>
+          <ul className={styles.meta}>
+            <li>{item.kind === "show" ? "TV Show" : item.kind === "anime" ? "Anime" : "Movie"}</li>
+            {item.year > 0 && <li>{item.year}</li>}
+            {item.rating > 0 && (
+              <li>
+                <Star className={styles.star} aria-hidden />
+                {item.rating.toFixed(1)}
+              </li>
             )}
-
-            {current.genres.length > 0 && (
-              <div className={styles.genres}>
-                {current.genres.slice(0, 4).map((g) => (
-                  <span key={g.slug} className={styles.genrePill}>
-                    {g.name}
-                  </span>
-                ))}
+            <li>
+              {item.genres
+                .slice(0, 3)
+                .map((g) => g.name)
+                .join(" · ")}
+            </li>
+            {match && (
+              <li>
+                <Badge tone="success">{match.downloading?.detail ?? "In your library"}</Badge>
+              </li>
+            )}
+          </ul>
+          {item.overview && <p className={cx(styles.summary, styles.overview)}>{item.overview}</p>}
+          <div className={styles.actions}>
+            {local && (
+              <ButtonLink size="lg" icon={Play} to={local.playTo ?? local.to}>
+                {local.actionLabel.startsWith("Resume") ? "Resume" : "Play"}
+              </ButtonLink>
+            )}
+            <ButtonLink
+              size="lg"
+              variant={local ? "secondary" : "primary"}
+              icon={Info}
+              to={paths.exploreRadio(item.slug)}
+            >
+              Details
+            </ButtonLink>
+            {trailer.button}
+            {count > 1 && (
+              <div className={styles.spotlightControls}>
+                <IconButton
+                  size="lg"
+                  label="Previous spotlight"
+                  icon={ChevronLeft}
+                  onClick={() => setIndex((i) => (i + count - 1) % count)}
+                />
+                <IconButton
+                  size="lg"
+                  label="Next spotlight"
+                  icon={ChevronRight}
+                  onClick={() => setIndex((i) => (i + 1) % count)}
+                />
               </div>
             )}
-
-            {current.overview && <p className={styles.overview}>{current.overview}</p>}
-
-            <div className={styles.actions}>
-              <ButtonLink
-                to={paths.exploreRadio(current.slug)}
-                variant="primary"
-                size="lg"
-                trailingIcon={ArrowRight}
-              >
-                Open Details
-              </ButtonLink>
-
-              {count > 1 && (
-                <div className={styles.controls} aria-label="Spotlight slides">
-                  <button
-                    type="button"
-                    className={styles.arrowBtn}
-                    onClick={prev}
-                    aria-label="Previous spotlight pick"
-                  >
-                    <ChevronLeft aria-hidden />
-                  </button>
-
-                  <div className={styles.dots} role="tablist" aria-label="Choose spotlight title">
-                    {items.map((item, i) => (
-                      <button
-                        key={item.slug}
-                        type="button"
-                        role="tab"
-                        aria-selected={i === safeIndex}
-                        aria-label={`Spotlight ${i + 1}: ${item.name}`}
-                        className={cx(styles.dot, i === safeIndex && styles.dotActive)}
-                        onClick={() => setIndex(i)}
-                      />
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    className={styles.arrowBtn}
-                    onClick={next}
-                    aria-label="Next spotlight pick"
-                  >
-                    <ChevronRight aria-hidden />
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
-
-          {current.poster && (
-            <Link
-              to={paths.exploreRadio(current.slug)}
-              className={styles.posterLink}
-              tabIndex={-1}
-              aria-hidden
-            >
-              <PosterArt
-                seed={current.name}
-                title={current.name}
-                src={current.poster}
-                caption={current.year > 0 ? String(current.year) : undefined}
-              />
-            </Link>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** Exact-proportion skeleton matching `ExploreSpotlight` for zero layout jump. */
-export function ExploreSpotlightSkeleton() {
-  return (
-    <section className={styles.spotlight} aria-label="Loading spotlight" role="status">
-      <span className="visually-hidden">Loading spotlight</span>
-      <div className={styles.inner}>
-        <div className={styles.body}>
-          <div className={styles.copy}>
-            <div className={styles.badges}>
-              <Skeleton className={styles.skBadgeLg} />
-              <Skeleton className={styles.skBadgeSm} />
-            </div>
-            <div className={styles.titleBlock}>
-              <Skeleton className={styles.skTitle} />
-              <Skeleton className={styles.skOrigin} />
-            </div>
-            <Skeleton className={styles.skMeta} />
-            <div className={styles.genres}>
-              <Skeleton className={styles.skGenre} />
-              <Skeleton className={styles.skGenre} />
-              <Skeleton className={styles.skGenre} />
-            </div>
-            <div className={styles.actions}>
-              <Skeleton className={styles.skBtn} />
-            </div>
-          </div>
-          <Skeleton className={styles.skPoster} />
-        </div>
-      </div>
-    </section>
+        </>
+      )}
+      <GlobalSearch />
+    </HeroFrame>
   );
 }

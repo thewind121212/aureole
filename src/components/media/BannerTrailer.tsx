@@ -1,15 +1,35 @@
+import type Hls from "hls.js";
 import { useEffect, useRef, useState } from "react";
 import { api, type TrailerResponse } from "@/api";
 import { cx } from "@/lib/cx";
 import styles from "./BannerTrailer.module.scss";
 
 interface BannerTrailerProps {
-  titleId: number;
+  titleId: number | string;
   fallbackKey?: string | null;
   active: boolean;
+  expanded?: boolean;
   muted: boolean;
   onReady?: () => void;
   onUnavailable?: () => void;
+}
+
+// Switch at a segment boundary, preserving the playing fragment and audio.
+function selectQuality(hls: Hls, expanded: boolean) {
+  const levels = hls.levels;
+  if (levels.length < 2) return;
+  if (!expanded) {
+    hls.nextLevel = -1;
+    return;
+  }
+  let best = 0;
+  levels.forEach((level, index) => {
+    const current = levels[best]!;
+    const pixels = level.width * level.height;
+    const bestPixels = current.width * current.height;
+    if (pixels > bestPixels || (pixels === bestPixels && level.bitrate > current.bitrate)) best = index;
+  });
+  hls.nextLevel = best;
 }
 
 /**
@@ -17,9 +37,16 @@ interface BannerTrailerProps {
  * Uses HolyArrs' same-origin HLS trailer stream when available, else falls back
  * to a borderless YouTube embed with live postMessage mute/unmute control.
  */
-export function BannerTrailer({ titleId, fallbackKey, active, muted, onReady, onUnavailable }: BannerTrailerProps) {
+export function BannerTrailer({ titleId, fallbackKey, active, expanded = false, muted, onReady, onUnavailable }: BannerTrailerProps) {
   const [source, setSource] = useState<TrailerResponse | null>(null);
   const [visible, setVisible] = useState(false);
+  const hlsRef = useRef<Hls | null>(null);
+  const expandedRef = useRef(expanded);
+  useEffect(() => {
+    expandedRef.current = expanded;
+    if (hlsRef.current) selectQuality(hlsRef.current, expanded);
+  }, [expanded]);
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const onReadyRef = useRef(onReady);
@@ -68,6 +95,8 @@ export function BannerTrailer({ titleId, fallbackKey, active, muted, onReady, on
       if (Hls.isSupported()) {
         const hls = new Hls({ maxBufferLength: 16, maxMaxBufferLength: 24 });
         hls.on(Events.MANIFEST_PARSED, () => {
+          hlsRef.current = hls;
+          if (expandedRef.current) selectQuality(hls, true);
           void video.play().catch(() => undefined);
         });
         hls.on(Events.ERROR, (_ev, data) => {
@@ -78,7 +107,10 @@ export function BannerTrailer({ titleId, fallbackKey, active, muted, onReady, on
         });
         hls.loadSource(hlsUrl);
         hls.attachMedia(video);
-        destroy = () => hls.destroy();
+        destroy = () => {
+          hlsRef.current = null;
+          hls.destroy();
+        };
       } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
         video.src = hlsUrl;
         void video.play().catch(() => undefined);

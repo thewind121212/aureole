@@ -6,8 +6,9 @@ import { SignInPage } from "@/pages/account/SignInPage";
 import { AdminPage } from "@/pages/admin/AdminPage";
 import { BrowsePage } from "@/pages/browse/BrowsePage";
 import { ExploreDetailPage } from "@/pages/explore/ExploreDetailPage";
-import { ExplorePlayerPage } from "@/pages/explore/ExplorePlayerPage";
 import { ExplorePage } from "@/pages/explore/ExplorePage";
+import { SearchLibrary } from "@/pages/search/SearchLibrary";
+import { SearchPage } from "@/pages/search/SearchPage";
 import { HomePage } from "@/pages/home/HomePage";
 import { LivePage } from "@/pages/live/LivePage";
 import { MoviePage } from "@/pages/movie/MoviePage";
@@ -26,7 +27,16 @@ export const router = createBrowserRouter([
       {
         element: <AppShell />,
         children: [
-          { index: true, element: <HomePage /> },
+          {
+            element: <SearchLibrary />,
+            children: [
+              { path: "movies", element: <BrowsePage kind="movies" /> },
+              { path: "shows", element: <BrowsePage kind="shows" /> },
+              { index: true, element: <HomePage /> },
+              { path: "search", element: <SearchPage /> },
+              { path: "explore", element: <ExplorePage /> },
+            ],
+          },
           {
             // The player and hls.js load only when something is played.
             path: "watch/:movieId",
@@ -34,14 +44,11 @@ export const router = createBrowserRouter([
             hydrateFallbackElement: <FullPageLoader label="Opening the player" />,
             lazy: async () => ({ Component: (await import("@/pages/watch/WatchPage")).WatchPage }),
           },
-          { path: "explore", element: <ExplorePage /> },
           { path: "explore/:slug", element: <ExploreDetailPage /> },
-          { path: "explore/:slug/play", element: <ExplorePlayerPage /> },
-          { path: "movies", element: <BrowsePage kind="movies" /> },
+          { path: "explore/:slug/play", hydrateFallbackElement: <FullPageLoader label="Opening the player" />, lazy: async () => ({ Component: (await import("@/pages/explore/ExplorePlayerPage")).ExplorePlayerPage }) },
           { path: "vietnam", element: <Navigate to="/explore" replace /> },
           { path: "vietnam/*", element: <Navigate to="/explore" replace /> },
           { path: "movies/:movieId", element: <MoviePage /> },
-          { path: "shows", element: <BrowsePage kind="shows" /> },
           { path: "shows/:show", element: <ShowPage /> },
           { path: "live", element: <LivePage /> },
           {

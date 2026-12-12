@@ -1,160 +1,58 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { Clock, Clapperboard, Film, HardDrive, Info, ListVideo, Play, RotateCcw, Search, Star, Tv, Volume2, VolumeX, X } from "lucide-react";
-import { useLocation } from "react-router";
+import { type ReactNode, useId, useState } from "react";
+import { Clock, Film, HardDrive, Info, ListVideo, Play, RotateCcw, Star, Tv } from "lucide-react";
+import { GlobalSearch } from "@/pages/search/GlobalSearch";
 import { paths } from "@/app/paths";
-import { BannerTrailer } from "@/components/media/BannerTrailer";
+import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { artStyle } from "@/lib/art";
+import { HeroFrame } from "@/components/media/HeroFrame";
 import { cx } from "@/lib/cx";
 import { scrollToSection } from "@/lib/dom";
-import { formatBytes, formatClock, formatDuration, plural } from "@/lib/format";
+import { formatBytes, formatClock, formatDuration } from "@/lib/format";
 import { headline, showKey, widePictureOf } from "@/lib/library";
 import type { Featured } from "../featured";
-import { LIBRARY_SECTION_ID, SEARCH_SECTION_ID } from "../sectionIds";
-import styles from "./Hero.module.scss";
+import { LIBRARY_SECTION_ID } from "../sectionIds";
+import styles from "@/components/media/Hero.module.scss";
 
 interface HeroProps {
   featured: Featured | null;
   /** False once loading ended without a library, for example when signed out. */
   loading: boolean;
-  query: string;
-  onQueryChange: (query: string) => void;
-  /** Number of titles searched; undefined until the library is loaded. */
-  total?: number;
 }
 
-export function Hero({ featured, loading, query, onQueryChange, total }: HeroProps) {
+export function Hero({ featured, loading }: HeroProps) {
   const titleId = useId();
   const seed = featured ? headline(featured.item) : "Aureole";
   // The title's own background reads best behind the copy; an episode still is the fallback.
   const backdrop = featured ? (featured.item.title?.backdrop_url ?? widePictureOf(featured.item)) : null;
   const title = featured?.item.title ?? null;
   const canTrailer = Boolean(title && (title.trailer_key || title.tmdb_id));
-  const [loadedBackdrop, setLoadedBackdrop] = useState<string | null>(null);
-  const [trailerOn, setTrailerOn] = useState(false);
-  const [trailerMuted, setTrailerMuted] = useState(true);
-  const [trailerUnavailable, setTrailerUnavailable] = useState(false);
-  const [trailerDismissed, setTrailerDismissed] = useState(false);
-  const showsBackdrop = backdrop !== null && loadedBackdrop === backdrop;
-
-  // Netflix-style silent auto-preview on the featured Hero banner after a short settle.
-  useEffect(() => {
-    setTrailerOn(false);
-    setTrailerUnavailable(false);
-    setTrailerDismissed(false);
-    setTrailerMuted(true);
-    if (!canTrailer || !title) return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setTimeout(() => setTrailerOn(true), 1_600);
-    return () => window.clearTimeout(timer);
-  }, [canTrailer, title?.id]);
-
-  const showTrailer = Boolean(canTrailer && title && trailerOn && !trailerUnavailable && !trailerDismissed);
+  const trailer = useHeroTrailer(canTrailer ? title?.id : undefined, title?.trailer_key);
 
   return (
-    <section
-      className={cx(styles.hero, (showsBackdrop || showTrailer) && styles.hasBackdrop)}
-      style={artStyle(seed)}
-      aria-labelledby={titleId}
-    >
-      <div aria-hidden className={styles.backdrop}>
-        {backdrop && (
-          <img
-            key={backdrop}
-            className={styles.backdropImage}
-            src={backdrop}
-            alt=""
-            fetchPriority="high"
-            onLoad={() => setLoadedBackdrop(backdrop)}
-          />
-        )}
-        {title && showTrailer && (
-          <BannerTrailer
-            key={title.id}
-            titleId={title.id}
-            fallbackKey={title.trailer_key}
-            active={showTrailer}
-            muted={trailerMuted}
-            onUnavailable={() => setTrailerUnavailable(true)}
-          />
-        )}
-        <span className={styles.halo} />
-        <span className={styles.haloInner} />
-      </div>
-
-      {showTrailer && (
-        <div className={styles.trailerControls}>
-          <span className={styles.trailerBadge}>Trailer</span>
-          <button
-            type="button"
-            className={styles.trailerBtn}
-            aria-label={trailerMuted ? "Unmute trailer" : "Mute trailer"}
-            title={trailerMuted ? "Unmute trailer" : "Mute trailer"}
-            onClick={() => setTrailerMuted((m) => !m)}
-          >
-            {trailerMuted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
-          </button>
-          <button
-            type="button"
-            className={styles.trailerBtn}
-            aria-label="Stop trailer"
-            title="Stop trailer"
-            onClick={() => {
-              setTrailerDismissed(true);
-              setTrailerOn(false);
-            }}
-          >
-            <X aria-hidden />
-          </button>
-        </div>
+    <HeroFrame seed={seed} backdrop={backdrop} trailer={trailer} aria-labelledby={titleId}>
+      {featured ? (
+        <FeaturedCopy featured={featured} titleId={titleId} trailerButton={trailer.button} />
+      ) : loading ? (
+        <CopySkeleton titleId={titleId} />
+      ) : (
+        <WelcomeCopy titleId={titleId} />
       )}
-
-      <div className={cx("container", styles.content)}>
-        {featured ? (
-          <FeaturedCopy
-            featured={featured}
-            titleId={titleId}
-            canTrailer={canTrailer && !trailerUnavailable}
-            trailerPlaying={showTrailer}
-            onToggleTrailer={() => {
-              if (showTrailer) {
-                setTrailerDismissed(true);
-                setTrailerOn(false);
-              } else {
-                setTrailerDismissed(false);
-                setTrailerMuted(false);
-                setTrailerOn(true);
-              }
-            }}
-          />
-        ) : loading ? (
-          <CopySkeleton titleId={titleId} />
-        ) : (
-          <WelcomeCopy titleId={titleId} />
-        )}
-        {(loading || total !== undefined) && (
-          <SearchField query={query} onQueryChange={onQueryChange} total={total} />
-        )}
-      </div>
-    </section>
+      <GlobalSearch />
+    </HeroFrame>
   );
 }
 
 function FeaturedCopy({
   featured,
   titleId,
-  canTrailer,
-  trailerPlaying,
-  onToggleTrailer,
+  trailerButton,
 }: {
   featured: Featured;
   titleId: string;
-  canTrailer: boolean;
-  trailerPlaying: boolean;
-  onToggleTrailer: () => void;
+  trailerButton: ReactNode;
 }) {
   const { item, entry } = featured;
   const KindIcon = item.kind === "episode" ? Tv : Film;
@@ -239,11 +137,7 @@ function FeaturedCopy({
             Browse library
           </Button>
         )}
-        {canTrailer && (
-          <Button size="lg" variant="secondary" icon={trailerPlaying ? X : Clapperboard} onClick={onToggleTrailer}>
-            {trailerPlaying ? "Stop trailer" : "Trailer"}
-          </Button>
-        )}
+        {trailerButton}
         {detailsTo && (
           <ButtonLink to={detailsTo} size="lg" variant="ghost" icon={Info}>
             Details
@@ -278,58 +172,5 @@ function CopySkeleton({ titleId }: { titleId: string }) {
       <Skeleton className={styles.skeletonLine} />
       <Skeleton className={styles.skeletonButton} />
     </>
-  );
-}
-
-interface SearchFieldProps {
-  query: string;
-  onQueryChange: (query: string) => void;
-  total?: number;
-}
-
-function SearchField({ query, onQueryChange, total }: SearchFieldProps) {
-  const inputId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const location = useLocation();
-  const focusRequest = (location.state as { focusSearch?: number } | null)?.focusSearch;
-
-  // The search button in the navbar sends a fresh number each click.
-  useEffect(() => {
-    if (!focusRequest) return;
-    inputRef.current?.focus({ preventScroll: true });
-    inputRef.current?.scrollIntoView({ block: "center" });
-  }, [focusRequest]);
-
-  return (
-    <div className={styles.searchWrap}>
-      <form
-        role="search"
-        className={styles.search}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (query.trim()) scrollToSection(SEARCH_SECTION_ID);
-        }}
-      >
-        <Search aria-hidden className={styles.searchIcon} />
-        <label htmlFor={inputId} className="visually-hidden">
-          Search the library
-        </label>
-        <input
-          ref={inputRef}
-          id={inputId}
-          type="search"
-          autoComplete="off"
-          placeholder="Search movies, shows or episodes…"
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-        />
-        <Button type="submit" size="sm">
-          Search
-        </Button>
-      </form>
-      <p className={styles.searchHint}>
-        {total === undefined ? "Loading your library…" : `Searching ${plural(total, "title")} on your server`}
-      </p>
-    </div>
   );
 }

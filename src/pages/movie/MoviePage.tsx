@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   Check,
   Captions,
-  Clapperboard,
   ExternalLink,
   Film,
   HardDrive,
@@ -13,7 +12,6 @@ import {
   Star,
   Trash2,
   Volume2,
-  VolumeX,
   X,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
@@ -22,12 +20,13 @@ import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
-import { BannerTrailer } from "@/components/media/BannerTrailer";
+import { HeroFrame } from "@/components/media/HeroFrame";
+import { useHeroTrailer } from "@/components/media/useHeroTrailer";
+import hero from "@/components/media/Hero.module.scss";
 import { CastRail } from "@/components/media/CastRail";
 import { itemCard } from "@/components/media/cardModels";
 import { MediaCard } from "@/components/media/MediaCard";
 import { MediaRail } from "@/components/media/MediaRail";
-import { PosterArt } from "@/components/media/PosterArt";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -38,12 +37,7 @@ import { cx } from "@/lib/cx";
 import { formatBytes, formatClock, formatDuration } from "@/lib/format";
 import { CONTINUE_MIN_SECS, watchedPercent, type LibraryItem } from "@/lib/library";
 import { clearExploreSessionCache } from "@/pages/explore/exploreCache";
-import {
-  findTranslateJob,
-  hasEnglishTrack,
-  hasVietnameseTrack,
-  translateStageLabel,
-} from "@/pages/queue/chapterScan";
+import { findTranslateJob, hasEnglishTrack, hasVietnameseTrack, translateStageLabel } from "@/pages/queue/chapterScan";
 import styles from "./MoviePage.module.scss";
 
 export function MoviePage() {
@@ -86,9 +80,7 @@ export function MoviePage() {
     );
   }
 
-  const others = library.movies
-    .filter((movie) => movie.id !== item.id)
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const others = library.movies.filter((movie) => movie.id !== item.id).sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <MovieDetails
@@ -117,12 +109,8 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
   const { isSuperAdmin } = useCurrentUser();
   const title = item.title;
   const backdrop = title?.backdrop_url ?? null;
-  const [backdropLoaded, setBackdropLoaded] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
-  const [trailerOn, setTrailerOn] = useState(false);
-  const [trailerMuted, setTrailerMuted] = useState(false);
-  const [trailerUnavailable, setTrailerUnavailable] = useState(false);
-  const canTrailer = Boolean(title && (title.trailer_key || title.tmdb_id) && !trailerUnavailable);
+  const trailer = useHeroTrailer(title?.trailer_key || title?.tmdb_id ? title.id : undefined, title?.trailer_key);
   const [probe, setProbe] = useState<MediaProbe | null>(null);
   const [subtitles, setSubtitles] = useState<SubtitleTrackResponse[] | null>(null);
   const [probeLoading, setProbeLoading] = useState(true);
@@ -139,13 +127,10 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
   const translateJob = findTranslateJob(activity?.subtitle_translate, item.id);
   const translateRunning = Boolean(
     translateJob &&
-      (translateJob.status === "queued" || translateJob.status === "extracting" || translateJob.status === "running"),
+    (translateJob.status === "queued" || translateJob.status === "extracting" || translateJob.status === "running"),
   );
   const canTranslateVi =
-    translateConfigured &&
-    subtitles !== null &&
-    !hasVietnameseTrack(subtitles) &&
-    hasEnglishTrack(subtitles);
+    translateConfigured && subtitles !== null && !hasVietnameseTrack(subtitles) && hasEnglishTrack(subtitles);
 
   useEffect(() => {
     if (translateJob?.status !== "done") return;
@@ -216,222 +201,139 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
 
   return (
     <article style={artStyle(item.name)}>
-      <header className={cx(styles.header, (backdropLoaded || trailerOn) && styles.hasBackdrop)}>
-        <div aria-hidden className={styles.backdrop}>
-          {backdrop && (
-            <img src={backdrop} alt="" fetchPriority="high" onLoad={() => setBackdropLoaded(true)} />
+      <HeroFrame seed={item.name} backdrop={backdrop} trailer={trailer} aria-label={item.name}>
+        <p className={hero.eyebrow}>Movie</p>
+        <h1 className={hero.title}>
+          {title?.logo_url && !logoFailed ? (
+            <img className={hero.logo} src={title.logo_url} alt={item.name} onError={() => setLogoFailed(true)} />
+          ) : (
+            item.name
           )}
-          {title && trailerOn && (
-            <BannerTrailer
-              titleId={title.id}
-              fallbackKey={title.trailer_key}
-              active={trailerOn}
-              muted={trailerMuted}
-              onUnavailable={() => {
-                setTrailerUnavailable(true);
-                setTrailerOn(false);
-              }}
-            />
-          )}
-        </div>
+        </h1>
+        <span aria-hidden className={hero.underline} />
 
-        {trailerOn && (
-          <div className={styles.trailerControls}>
-            <span className={styles.trailerBadge}>Trailer</span>
-            <button
-              type="button"
-              className={styles.trailerBtn}
-              aria-label={trailerMuted ? "Unmute trailer" : "Mute trailer"}
-              onClick={() => setTrailerMuted((m) => !m)}
-            >
-              {trailerMuted ? <VolumeX aria-hidden /> : <Volume2 aria-hidden />}
-            </button>
-            <button
-              type="button"
-              className={styles.trailerBtn}
-              aria-label="Stop trailer"
-              onClick={() => setTrailerOn(false)}
-            >
-              <X aria-hidden />
-            </button>
+        <ul className={hero.meta}>
+          {item.year && <li>{item.year}</li>}
+          {runtimeSecs && <li>{formatDuration(runtimeSecs)}</li>}
+          {title?.score ? (
+            <li>
+              <Star aria-hidden className={hero.star} />
+              {title.score.toFixed(1)}
+            </li>
+          ) : null}
+          {item.quality && <li className={styles.quality}>{item.quality}</li>}
+          <li>{formatBytes(item.sizeBytes)}</li>
+          {title?.imdb_id && (
+            <li>
+              <a
+                href={`https://www.imdb.com/title/${encodeURIComponent(title.imdb_id)}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.imdbLink}
+              >
+                IMDb
+                <ExternalLink aria-hidden />
+              </a>
+            </li>
+          )}
+          {progress?.finished && (
+            <li>
+              <Badge tone="success" icon={Check}>
+                Watched
+              </Badge>
+            </li>
+          )}
+        </ul>
+
+        {title && title.genres.length > 0 && (
+          <ul className={styles.genres} aria-label="Genres">
+            {title.genres.map((genre) => (
+              <li key={genre}>{genre}</li>
+            ))}
+          </ul>
+        )}
+
+        {title?.overview && <p className={hero.summary}>{title.overview}</p>}
+
+        {resumable && progress && (
+          <div className={styles.progressWrap}>
+            <ProgressBar value={percent} label={`${Math.round(percent)}% watched`} />
+            <p className={styles.progressText}>
+              Stopped at {formatClock(progress.position_secs)} · {formatDuration(remainingSecs)} left
+            </p>
           </div>
         )}
 
-        <div className={cx("container", styles.headerInner)}>
-          <PosterArt
-            className={styles.poster}
-            seed={item.name}
-            title={item.name}
-            caption={item.year?.toString()}
-            src={title?.poster_url}
-            eager
-          />
-
-          <div className={styles.copy}>
-            <p className={styles.eyebrow}>Movie</p>
-            <h1 className={styles.title}>
-              {title?.logo_url && !logoFailed ? (
-                <img
-                  className={styles.logo}
-                  src={title.logo_url}
-                  alt={item.name}
-                  onError={() => setLogoFailed(true)}
-                />
-              ) : (
-                item.name
-              )}
-            </h1>
-
-            <ul className={styles.meta}>
-              {item.year && <li>{item.year}</li>}
-              {runtimeSecs && <li>{formatDuration(runtimeSecs)}</li>}
-              {title?.score ? (
-                <li>
-                  <Star aria-hidden className={styles.star} />
-                  {title.score.toFixed(1)}
-                </li>
-              ) : null}
-              {item.quality && <li className={styles.quality}>{item.quality}</li>}
-              <li>{formatBytes(item.sizeBytes)}</li>
-              {title?.imdb_id && (
-                <li>
-                  <a
-                    href={`https://www.imdb.com/title/${encodeURIComponent(title.imdb_id)}/`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.imdbLink}
-                  >
-                    IMDb
-                    <ExternalLink aria-hidden />
-                  </a>
-                </li>
-              )}
-              {progress?.finished && (
-                <li>
-                  <Badge tone="success" icon={Check}>
-                    Watched
-                  </Badge>
-                </li>
-              )}
-            </ul>
-
-            {title && title.genres.length > 0 && (
-              <ul className={styles.genres} aria-label="Genres">
-                {title.genres.map((genre) => (
-                  <li key={genre}>{genre}</li>
-                ))}
-              </ul>
-            )}
-
-            {title?.overview && <p className={styles.overview}>{title.overview}</p>}
-
-            {resumable && progress && (
-              <div className={styles.progressWrap}>
-                <ProgressBar value={percent} label={`${Math.round(percent)}% watched`} />
-                <p className={styles.progressText}>
-                  Stopped at {formatClock(progress.position_secs)} · {formatDuration(remainingSecs)} left
-                </p>
-              </div>
-            )}
-
-            <div className={styles.actions}>
-              <ButtonLink to={paths.watch(item.id)} size="lg" icon={Play}>
-                {resumable && progress ? `Resume at ${formatClock(progress.position_secs)}` : "Play"}
-              </ButtonLink>
-              {resumable && (
-                <ButtonLink to={paths.watch(item.id, { startOver: true })} size="lg" variant="secondary" icon={RotateCcw}>
-                  Start over
-                </ButtonLink>
-              )}
-              {canTrailer && (
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  icon={trailerOn ? X : Clapperboard}
-                  onClick={() => {
-                    if (trailerOn) setTrailerOn(false);
-                    else {
-                      setTrailerMuted(false);
-                      setTrailerOn(true);
-                    }
-                  }}
-                >
-                  {trailerOn ? "Stop trailer" : "Watch trailer"}
-                </Button>
-              )}
-              {translateRunning && translateJob ? (
-                <ButtonLink to={paths.activity} size="lg" variant="secondary" icon={Languages}>
-                  {translateStageLabel(translateJob.stage, translateJob.progress_text)} ·{" "}
-                  {Math.round(translateJob.progress * 100)}%
-                </ButtonLink>
-              ) : canTranslateVi ? (
-                <Button
-                  size="lg"
-                  variant="secondary"
-                  icon={Languages}
-                  disabled={translateSubmitting}
-                  onClick={() => void handleTranslateVi()}
-                >
-                  {translateSubmitting ? "Queueing…" : "Translate VI"}
-                </Button>
-              ) : null}
-              {progress && (
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  icon={X}
-                  disabled={clearing}
-                  onClick={() => void handleClearProgress()}
-                >
-                  {clearing ? "Clearing…" : progress.finished ? "Mark unwatched" : "Clear progress"}
-                </Button>
-              )}
-              {isSuperAdmin && !confirmDelete && (
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  icon={Trash2}
-                  onClick={() => {
-                    setConfirmDelete(true);
-                    setDeleteError(null);
-                  }}
-                >
-                  Remove
-                </Button>
-              )}
-            </div>
-            {confirmDelete && (
-              <div className={styles.deleteConfirm} role="alertdialog" aria-label="Confirm remove movie">
-                <p className={styles.deleteConfirmText}>
-                  Delete <strong>{item.name}</strong> permanently from disk, downloads, and HolyArrs?
-                </p>
-                <div className={styles.deleteConfirmActions}>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    icon={Trash2}
-                    disabled={deleting}
-                    onClick={() => void handleDeleteMovie()}
-                  >
-                    {deleting ? "Deleting…" : "Delete permanently"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={deleting}
-                    onClick={() => setConfirmDelete(false)}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            )}
-            {deleteError && <p className={styles.inlineError}>{deleteError}</p>}
-            {clearError && <p className={styles.inlineError}>{clearError}</p>}
-            {translateError && <p className={styles.inlineError}>{translateError}</p>}
-          </div>
+        <div className={hero.actions}>
+          <ButtonLink to={paths.watch(item.id)} size="lg" icon={Play}>
+            {resumable && progress ? `Resume at ${formatClock(progress.position_secs)}` : "Play"}
+          </ButtonLink>
+          {resumable && (
+            <ButtonLink to={paths.watch(item.id, { startOver: true })} size="lg" variant="secondary" icon={RotateCcw}>
+              Start over
+            </ButtonLink>
+          )}
+          {trailer.button}
+          {translateRunning && translateJob ? (
+            <ButtonLink to={paths.activity} size="lg" variant="secondary" icon={Languages}>
+              {translateStageLabel(translateJob.stage, translateJob.progress_text)} ·{" "}
+              {Math.round(translateJob.progress * 100)}%
+            </ButtonLink>
+          ) : canTranslateVi ? (
+            <Button
+              size="lg"
+              variant="secondary"
+              icon={Languages}
+              disabled={translateSubmitting}
+              onClick={() => void handleTranslateVi()}
+            >
+              {translateSubmitting ? "Queueing…" : "Translate VI"}
+            </Button>
+          ) : null}
+          {progress && (
+            <Button variant="ghost" size="lg" icon={X} disabled={clearing} onClick={() => void handleClearProgress()}>
+              {clearing ? "Clearing…" : progress.finished ? "Mark unwatched" : "Clear progress"}
+            </Button>
+          )}
+          {isSuperAdmin && !confirmDelete && (
+            <Button
+              variant="ghost"
+              size="lg"
+              icon={Trash2}
+              onClick={() => {
+                setConfirmDelete(true);
+                setDeleteError(null);
+              }}
+            >
+              Remove
+            </Button>
+          )}
         </div>
-      </header>
+        {confirmDelete && (
+          <div className={styles.deleteConfirm} role="alertdialog" aria-label="Confirm remove movie">
+            <p className={styles.deleteConfirmText}>
+              Delete <strong>{item.name}</strong> permanently from disk, downloads, and HolyArrs?
+            </p>
+            <div className={styles.deleteConfirmActions}>
+              <Button
+                size="sm"
+                variant="danger"
+                icon={Trash2}
+                disabled={deleting}
+                onClick={() => void handleDeleteMovie()}
+              >
+                {deleting ? "Deleting…" : "Delete permanently"}
+              </Button>
+              <Button size="sm" variant="secondary" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+        {deleteError && <p className={styles.inlineError}>{deleteError}</p>}
+        {clearError && <p className={styles.inlineError}>{clearError}</p>}
+        {translateError && <p className={styles.inlineError}>{translateError}</p>}
+      </HeroFrame>
 
       <section className={cx("container", styles.details)} aria-labelledby="media-info-title">
         <h2 id="media-info-title" className={styles.sectionTitle}>

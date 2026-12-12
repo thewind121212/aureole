@@ -26,6 +26,7 @@ export function exploreToMediaCard(
 
   return {
     id: item.slug,
+    explore: item,
     to: paths.exploreRadio(item.slug),
     playTo: paths.exploreRadio(item.slug),
     title: item.name,

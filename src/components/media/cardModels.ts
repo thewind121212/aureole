@@ -14,6 +14,8 @@ import {
 
 /** Everything a MediaCard shows. Built here so every page words cards alike. */
 export interface MediaCardData {
+  explore?: import("@/api").ExploreTitle;
+  inLibrary?: boolean;
   id: string;
   to: string;
   /** Direct playback route, when different from `to`. */

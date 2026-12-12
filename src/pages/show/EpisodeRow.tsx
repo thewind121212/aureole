@@ -1,7 +1,7 @@
 import { ArrowDownToLine, AudioLines, Check, Clock, Languages } from "lucide-react";
 import { Link } from "react-router";
 import type { ProgressResponse, TranslateJobSnapshot } from "@/api";
-import { paths } from "@/app/paths";
+import { watchPath } from "@/app/paths";
 import { PosterArt } from "@/components/media/PosterArt";
 import { Badge } from "@/components/ui/Badge";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -49,7 +49,7 @@ export function EpisodeRow({
 
   return (
     <Link
-      to={paths.watch(episode.id)}
+      to={watchPath(episode)}
       replace={replace}
       className={cx(styles.row, current && styles.current)}
       aria-label={current ? `Playing now: ${episode.episodeCode}: ${episode.name}` : `Play ${episode.episodeCode}: ${episode.name}`}

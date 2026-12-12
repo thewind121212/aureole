@@ -27,6 +27,7 @@
 }
 
 .title {
+  overflow-wrap: anywhere;
   @include heading("2xl", 700);
 }
 
@@ -692,65 +693,6 @@
   gap: space(3);
 }
 
-.searchBox {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex: 1 1 260px;
-  min-width: 220px;
-  background: color("surface-raised");
-  border: 1px solid color("border");
-  border-radius: radius("pill");
-  padding-inline: space(3);
-  height: 38px;
-  transition: border-color 150ms ease;
-
-  &:focus-within {
-    border-color: color("accent");
-  }
-}
-
-.searchIcon {
-  width: 15px;
-  height: 15px;
-  color: color("text-muted");
-  flex: none;
-  margin-right: space(2);
-}
-
-.searchInput {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: color("text");
-  font-size: font-size("sm");
-  outline: none;
-
-  &::placeholder {
-    color: color("text-subtle");
-  }
-
-  &::-webkit-search-cancel-button {
-    display: none;
-  }
-}
-
-.searchClear {
-  border: 0;
-  background: transparent;
-  color: color("text-muted");
-  display: grid;
-  place-items: center;
-  padding: 2px;
-  cursor: pointer;
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
-}
-
 .topRight {
   display: flex;
   flex-wrap: wrap;
@@ -937,7 +879,7 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(175px, calc((100% - #{space(3)}) / 2)), 1fr));
   gap: space(4) space(3);
   list-style: none;
   padding: 0;

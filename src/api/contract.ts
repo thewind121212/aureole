@@ -70,7 +70,7 @@ export interface AureoleApi {
   /** GET /api/activity: what HolyArrs is downloading, and the library's revision. */
   getActivity(signal?: AbortSignal): Promise<ActivityResponse>;
   /** GET /api/titles/{id}/trailer */
-  getTrailer(titleId: number, signal?: AbortSignal): Promise<TrailerResponse>;
+  getTrailer(titleId: number | string, signal?: AbortSignal): Promise<TrailerResponse>;
   /** GET /api/people/{id} */
   getPerson(personId: string, signal?: AbortSignal): Promise<PersonDetailResponse>;
   /** GET /api/movies/{id}/probe */

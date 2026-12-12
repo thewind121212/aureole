@@ -3,7 +3,7 @@ import { Check, ChevronLeft, ChevronRight, ExternalLink, Info, Star } from "luci
 import { Link } from "react-router";
 import type { MediaId, ProgressResponse, TitleSummary } from "@/api";
 import { useActivity } from "@/app/Activity";
-import { paths } from "@/app/paths";
+import { paths, watchPath } from "@/app/paths";
 import { CastRail } from "@/components/media/CastRail";
 import { PosterArt } from "@/components/media/PosterArt";
 import { Badge } from "@/components/ui/Badge";
@@ -47,7 +47,7 @@ function EpisodeDetails({ item, show, progressById, prev, next }: WatchDetailsPr
       <section className={cx("container", styles.intro)}>
         <div className={styles.copy}>
           <p className={styles.eyebrow}>
-            <Link to={paths.show(show.key)} className={styles.showLink}>
+            <Link to={item.explore ? paths.exploreRadio(item.explore.slug) : paths.show(show.key)} className={styles.showLink}>
               {show.name}
             </Link>
             {where.length > 0 && <span>{where.join(" · ")}</span>}
@@ -70,7 +70,7 @@ function EpisodeDetails({ item, show, progressById, prev, next }: WatchDetailsPr
             <div className={styles.actions}>
               {prev && (
                 <ButtonLink
-                  to={paths.watch(prev.id)}
+                  to={watchPath(prev)}
                   replace
                   variant="secondary"
                   icon={ChevronLeft}
@@ -81,7 +81,7 @@ function EpisodeDetails({ item, show, progressById, prev, next }: WatchDetailsPr
               )}
               {next && (
                 <ButtonLink
-                  to={paths.watch(next.id)}
+                  to={watchPath(next)}
                   replace
                   variant="secondary"
                   trailingIcon={ChevronRight}
@@ -98,7 +98,7 @@ function EpisodeDetails({ item, show, progressById, prev, next }: WatchDetailsPr
           kind="TV Show"
           name={show.name}
           title={title}
-          to={paths.show(show.key)}
+          to={item.explore ? paths.exploreRadio(item.explore.slug) : paths.show(show.key)}
           linkLabel="Show page"
           facts={[title?.year ? String(title.year) : null, plural(show.seasons.length, "season")]}
         />
@@ -153,7 +153,7 @@ function MovieDetails({ item, progress }: { item: LibraryItem; progress: Progres
           {(item.overview ?? title?.overview) && <p className={styles.overview}>{item.overview ?? title?.overview}</p>}
           {item.kind === "movie" && (
             <div className={styles.actions}>
-              <ButtonLink to={paths.movie(item.id)} variant="secondary" icon={Info}>
+              <ButtonLink to={item.explore ? paths.exploreRadio(item.explore.slug) : paths.movie(item.id)} variant="secondary" icon={Info}>
                 More about this movie
               </ButtonLink>
             </div>
@@ -165,7 +165,7 @@ function MovieDetails({ item, progress }: { item: LibraryItem; progress: Progres
           seed={item.name}
           title={item.name}
           caption={item.year?.toString()}
-          src={title?.poster_url}
+          src={item.explore?.poster || title?.poster_url}
         />
       </section>
 

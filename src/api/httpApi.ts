@@ -55,7 +55,7 @@ export const httpApi: AureoleApi = {
   listMovies: (signal) => apiFetch<MovieSummary[]>("/api/movies", { signal }),
   listTitles: (signal) => apiFetch<TitleSummary[]>("/api/titles", { signal }),
   getActivity: (signal) => apiFetch<ActivityResponse>("/api/activity", { signal }),
-  getTrailer: (titleId, signal) => apiFetch<TrailerResponse>(`/api/titles/${titleId}/trailer`, { signal }),
+  getTrailer: (titleId, signal) => apiFetch<TrailerResponse>(typeof titleId === "string" ? `/api/explore/trailer/${id(titleId)}` : `/api/titles/${titleId}/trailer`, { signal }),
   getPerson: (personId, signal) => apiFetch<PersonDetailResponse>(`/api/people/${id(personId)}`, { signal }),
   probeMovie: (movieId, signal) => apiFetch<MediaProbe>(`/api/movies/${id(movieId)}/probe`, { signal }),
   listSubtitles: (movieId, signal) =>

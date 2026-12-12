@@ -1,10 +1,11 @@
+import {streamPlayback,automatic,type StreamLevel} from "./streamPlayback";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { useNavigate } from "react-router";
 import { api, type AudioTrackResponse, type ChapterResponse, type MediaId, type ProgressResponse, type SessionResponse } from "@/api";
 import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { useMiniWindow } from "@/components/player/NowPlaying";
-import { paths } from "@/app/paths";
+import { watchPath } from "@/app/paths";
 import { cx } from "@/lib/cx";
 import { headline, type LibraryItem, type ShowGroup } from "@/lib/library";
 import { findTranslateJob } from "@/pages/queue/chapterScan";
@@ -26,6 +27,7 @@ import { SubtitleOverlay } from "./SubtitleOverlay";
 import styles from "./Player.module.scss";
 
 export interface PlayerProps {
+  streamUrl?: string;
   item: LibraryItem;
   show: ShowGroup | null;
   progressById: ReadonlyMap<MediaId, ProgressResponse>;
@@ -102,6 +104,7 @@ function describeStream(session: SessionResponse | null): string | null {
 }
 
 export function Player({
+  streamUrl,
   item,
   show,
   progressById,
@@ -125,10 +128,13 @@ export function Player({
   const [translateSubmitting, setTranslateSubmitting] = useState(false);
   const [translateError, setTranslateError] = useState<string | null>(null);
   const lastTranslatedJobId = useRef<string | null>(null);
-  const translateConfigured = Boolean(activity?.subtitle_translate?.configured);
+  const translateConfigured = !item.explore && Boolean(activity?.subtitle_translate?.configured);
   const translateJob = findTranslateJob(activity?.subtitle_translate, item.id);
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const remoteRef = useRef<ReturnType<typeof streamPlayback> | null>(null);
+  const [levels, setLevels] = useState<StreamLevel[]>([automatic]);
+  const [level, setLevel] = useState(-1);
   const playbackRef = useRef<Playback | null>(null);
 
   const initialPrefs = useRef(readPlayerPrefs()).current;
@@ -273,7 +279,7 @@ export function Player({
   const goNext = useCallback(() => {
     if (!next) return;
     clearCountdown();
-    navigate(paths.watch(next.id), { replace: true });
+    navigate(watchPath(next), { replace: true });
   }, [clearCountdown, navigate, next]);
 
   const startAutoNextCountdown = useCallback(() => {
@@ -285,7 +291,7 @@ export function Player({
         if (prevCount === null) return null;
         if (prevCount <= 1) {
           clearCountdown();
-          navigate(paths.watch(next.id), { replace: true });
+          navigate(watchPath(next), { replace: true });
           return null;
         }
         return prevCount - 1;
@@ -483,6 +489,19 @@ export function Player({
     video.volume = initialPrefs.volume;
     video.muted = initialPrefs.muted;
     video.playbackRate = initialPrefs.rate;
+
+    if (item.explore) {
+      if (!streamUrl) {
+        setPhase({ kind: "failed", message: "The stream is unavailable." });
+        return;
+      }
+      const remote = streamPlayback(video, item, streamUrl, user?.id, startSecs, setPhase, setLevels, setSavedAtSecs);
+      remoteRef.current = remote;
+      return () => {
+        remote.dispose();
+        remoteRef.current = null;
+      };
+    }
 
     const playback = new Playback(
       video,
@@ -850,7 +869,7 @@ export function Player({
         progress={progressById.get(pendingEpisode.id)}
         onConfirm={() => {
           setPendingEpisode(null);
-          navigate(paths.watch(pendingEpisode.id), { replace: true });
+          navigate(watchPath(pendingEpisode), { replace: true });
         }}
         onCancel={() => setPendingEpisode(null)}
         inSheet={inSheet}
@@ -943,6 +962,7 @@ export function Player({
             const video = videoRef.current;
             if (video && Number.isFinite(video.duration) && video.duration > 0) setDuration(video.duration);
           }}
+          onResize={syncResolution}
           onProgress={syncBuffer}
           onTimeUpdate={() => {
             const video = videoRef.current;
@@ -982,14 +1002,21 @@ export function Player({
             savedAtSecs={savedAtSecs}
             resolution={resolution}
             sourceHeight={session?.source_height ?? 0}
-            streamBadge={describeStream(session)}
-            quality={quality}
+            streamBadge={item.explore ? "RoPhim" : describeStream(session)}
+            streamLevels={item.explore ? levels : undefined}
+            quality={item.explore ? level : quality}
             qualityOpen={activeMenu === "quality"}
             onToggleQuality={() => {
               bumpHud();
               setActiveMenu((prevMenu) => (prevMenu === "quality" ? "none" : "quality"));
             }}
-            onSelectQuality={setQuality}
+            onSelectQuality={(value) => {
+              if (typeof value !== "number") return setQuality(value);
+              setLevel(value);
+              remoteRef.current?.select(value);
+              setActiveMenu("none");
+              bumpHud();
+            }}
             sheet={sheet}
             seekFlash={seekFlash}
             resumedAtSecs={resumedAtSecs}
@@ -1005,7 +1032,7 @@ export function Player({
               setResumedAtSecs(0);
               seekTo(0);
             }}
-            onRetry={() => playbackRef.current?.retry()}
+            onRetry={() => item.explore ? remoteRef.current?.retry() : playbackRef.current?.retry()}
             onPlayNext={goNext}
             onCancelNext={() => {
               clearCountdown();

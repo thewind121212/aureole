@@ -107,7 +107,7 @@ function move(root: HTMLElement, target: HTMLElement, from: DOMRect | null) {
  */
 export function NowPlayingProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [spec, setSpec] = useState<NowPlayingSpec | null>(null);
   const [place, setPlace] = useState<Place>("none");
   const [paused, setPaused] = useState(true);
@@ -131,7 +131,7 @@ export function NowPlayingProvider({ children }: { children: ReactNode }) {
   const observerRef = useRef<IntersectionObserver | null>(null);
   const leftFromRef = useRef<DOMRect | null>(null);
   const pathRef = useRef(pathname);
-  pathRef.current = pathname;
+  pathRef.current = pathname.startsWith("/explore/") ? pathname + search : pathname;
   const awakeTimer = useRef(0);
   const { grip, refit } = useCornerFrame(cornerRef);
 

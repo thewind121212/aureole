@@ -1,3 +1,6 @@
+import { HeroFrame } from "@/components/media/HeroFrame";
+import { useHeroTrailer } from "@/components/media/useHeroTrailer";
+import hero from "@/components/media/Hero.module.scss";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ArrowLeft,
@@ -36,12 +39,7 @@ import { Button, ButtonAnchor, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/lib/cx";
 import { formatDuration } from "@/lib/format";
 import { episodeCode } from "@/lib/library";
-import {
-  getCachedRadio,
-  getCachedSeasonEpisodes,
-  setCachedRadio,
-  setCachedSeasonEpisodes,
-} from "./exploreCache";
+import { getCachedRadio, getCachedSeasonEpisodes, setCachedRadio, setCachedSeasonEpisodes } from "./exploreCache";
 import { radioToMediaCard } from "./exploreCard";
 import { ExploreDetailSkeleton, ExploreEpisodesSkeleton } from "./ExploreSkeletons";
 import styles from "./ExploreDetailPage.module.scss";
@@ -206,11 +204,9 @@ export function ExploreDetailPage() {
     : [];
 
   const activePanelSlug = expandedSeasonSlug ?? renderedSeasonSlug;
-  const expandedSeason = activePanelSlug
-    ? seasonList.find((s) => s.slug === activePanelSlug) ?? null
-    : null;
+  const expandedSeason = activePanelSlug ? (seasonList.find((s) => s.slug === activePanelSlug) ?? null) : null;
   const cachedEpisodes = activePanelSlug
-    ? episodesCache[activePanelSlug] ?? getCachedSeasonEpisodes(activePanelSlug) ?? undefined
+    ? (episodesCache[activePanelSlug] ?? getCachedSeasonEpisodes(activePanelSlug) ?? undefined)
     : undefined;
 
   // Fetch season episodes on demand when the user clicks a season (never reloads Hero or Radio).
@@ -296,9 +292,12 @@ export function ExploreDetailPage() {
     if (queued) return queued;
     const done = dlSnap?.recent.find((j) => matches(j) && j.status === "done");
     if (done) return done;
-    return localJobs[key] ?? (episodeIdx !== undefined ? localJobs[targetSlug] ?? null : null);
+    return localJobs[key] ?? (episodeIdx !== undefined ? (localJobs[targetSlug] ?? null) : null);
   };
 
+  const trailer = useHeroTrailer(
+    !loading && !error && data && Number(data.seed.tmdb_id) > 0 ? data.seed.slug : undefined,
+  );
   if (loading) {
     return <ExploreDetailSkeleton />;
   }
@@ -331,435 +330,415 @@ export function ExploreDetailPage() {
   const movieJob = !isShow ? findLiveJob(seed.slug) : null;
   const expandedSeasonJob = activePanelSlug ? findLiveJob(activePanelSlug) : null;
   const expandedEpisodes = cachedEpisodes?.episodes ?? [];
-  const allExpandedOnServer =
-    expandedEpisodes.length > 0 && expandedEpisodes.every((ep) => Boolean(ep.local_movie_id));
+  const allExpandedOnServer = expandedEpisodes.length > 0 && expandedEpisodes.every((ep) => Boolean(ep.local_movie_id));
 
   return (
-    <div className={cx("container", styles.page)}>
-      <div className={styles.navBar}>
-        <Link to={paths.explore} className={styles.backLink}>
-          <ArrowLeft aria-hidden /> Back to Explore
-        </Link>
+    <>
+      <HeroFrame seed={seed.name} backdrop={seed.backdrop} trailer={trailer} aria-label={seed.name}>
+        <div className={styles.navBar}>
+          <Link to={paths.explore} className={styles.backLink}>
+            <ArrowLeft aria-hidden /> Back to Explore
+          </Link>
 
-        {trail.length > 1 && (
-          <nav className={styles.trail} aria-label="Radio trail">
-            <Radio className={styles.trailIcon} aria-hidden />
-            {trail.map((step, idx) => (
-              <span key={step.slug} className={styles.trailItem}>
-                {idx > 0 && <span className={styles.trailSep}>→</span>}
-                {idx === trail.length - 1 ? (
-                  <strong className={styles.trailCurrent}>{step.name}</strong>
-                ) : (
-                  <Link to={paths.exploreRadio(step.slug)} className={styles.trailLink}>
-                    {step.name}
-                  </Link>
-                )}
-              </span>
-            ))}
-          </nav>
-        )}
-      </div>
-
-      <section className={styles.hero}>
-        <div className={styles.heroBg} aria-hidden>
-          {seed.backdrop && <img src={seed.backdrop} alt="" className={styles.heroBackdrop} />}
-          <div className={styles.heroScrim} />
-        </div>
-
-        <div className={styles.heroBody}>
-          <div className={styles.heroPoster}>
-            <PosterArt seed={seed.name} title={seed.name} src={seed.poster} eager />
-          </div>
-
-          <div className={styles.heroMeta}>
-            <div className={styles.badges}>
-              <Badge tone="glow" icon={Radio}>
-                Movie Radio Seed
-              </Badge>
-              {seed.rating > 0 && (
-                <Badge tone="warning" icon={Star}>
-                  {seed.rating.toFixed(1)}
-                  {seed.vote_count > 0 ? ` (${seed.vote_count.toLocaleString("en-US")})` : ""}
-                </Badge>
-              )}
-              {seed.lang && <Badge tone="neutral">{seed.lang}</Badge>}
-              {seed.year > 0 && <Badge tone="neutral">{seed.year}</Badge>}
-              {seed.duration && <Badge tone="neutral">{seed.duration}</Badge>}
-              {moods.map((m) => (
-                <Badge key={m} tone="accent">
-                  {m}
-                </Badge>
-              ))}
-            </div>
-
-            <h1 className={styles.seedTitle}>{seed.name}</h1>
-            {seed.origin_name && seed.origin_name !== seed.name && (
-              <p className={styles.seedOrigin}>{seed.origin_name}</p>
-            )}
-
-            <div className={styles.clickableTags}>
-              {seed.genres.map((g) => (
-                <Link
-                  key={g.slug}
-                  to={`${paths.explore}?genres=${encodeURIComponent(g.slug)}`}
-                  className={styles.tagPill}
-                >
-                  {g.name}
-                </Link>
-              ))}
-              {seed.countries.map((c) => (
-                <Link
-                  key={c.slug}
-                  to={`${paths.explore}?countries=${encodeURIComponent(c.slug)}`}
-                  className={cx(styles.tagPill, styles.countryPill)}
-                >
-                  {c.name}
-                </Link>
-              ))}
-            </div>
-
-            {seed.overview && <p className={styles.overview}>{seed.overview}</p>}
-
-            <div className={styles.ctaRow}>
-              {local_path ? (
-                <ButtonLink to={local_path} size="lg" variant="rose" icon={Play}>
-                  Play
-                </ButtonLink>
-              ) : (
-                streamable?.slug === seed.slug &&
-                streamable.ok && (
-                  <ButtonLink to={paths.explorePlay(seed.slug)} size="lg" variant="rose" icon={Play}>
-                    {isShow ? "Play episode 1" : "Play now"}
-                  </ButtonLink>
-                )
-              )}
-
-              {!isShow && !local_path && (
-                movieJob?.status === "downloading" ? (
-                  <ButtonLink to={paths.activity} size="lg" icon={Download}>
-                    Downloading ({Math.round(movieJob.progress * 100)}%)
-                  </ButtonLink>
-                ) : movieJob?.status === "queued" ? (
-                  <ButtonLink to={paths.activity} variant="secondary" size="lg" icon={Download}>
-                    Download queued
-                  </ButtonLink>
-                ) : movieJob?.status === "done" ? (
-                  <Button variant="secondary" size="lg" icon={Check} disabled>
-                    Saved to server
-                  </Button>
-                ) : (
-                  <DownloadChoiceMenu
-                    label="Download"
-                    size="lg"
-                    variant={streamable?.slug === seed.slug && streamable.ok ? "secondary" : "primary"}
-                    align="left"
-                    open={openMenuKey === `movie:${seed.slug}`}
-                    onToggle={() =>
-                      setOpenMenuKey((k) => (k === `movie:${seed.slug}` ? null : `movie:${seed.slug}`))
-                    }
-                    onClose={() => setOpenMenuKey(null)}
-                    canFastDownload
-                    starting={startingKey === seed.slug}
-                    onFastDownload={() => void handleDownload(seed.slug)}
-                    holyarrsUrl={holyarrs_url}
-                  />
-                )
-              )}
-
-              {(isShow || local_path) && holyarrs_url && (
-                <ButtonAnchor
-                  href={holyarrs_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant={local_path ? "secondary" : "primary"}
-                  size="lg"
-                  trailingIcon={ExternalLink}
-                >
-                  Find in HolyArrs
-                </ButtonAnchor>
-              )}
-
-              <Button variant="ghost" size="lg" icon={Dices} disabled={shuffling} onClick={handleShuffleRadio}>
-                {shuffling ? "Tuning..." : "Surprise station"}
-              </Button>
-            </div>
-
-            {!isShow &&
-              movieJob &&
-              (movieJob.status === "downloading" || movieJob.status === "queued" || movieJob.status === "done") && (
-                <p className={styles.holyarrsFeedback}>
-                  <Check aria-hidden />{" "}
-                  {movieJob.status === "done"
-                    ? "Saved directly to your server library (Vietsub)!"
-                    : movieJob.status === "downloading"
-                      ? `Downloading (${Math.round(movieJob.progress * 100)}%) to your server library.`
-                      : "Queued for direct download to your server library."}{" "}
-                  <Link to={paths.activity} className={styles.activityLink}>
-                    View Activity →
-                  </Link>
-                </p>
-              )}
-
-            {downloadError && <p className={styles.holyarrsError}>{downloadError}</p>}
-
-            {(seed.directors.length > 0 || seed.actors.length > 0) && (
-              <div className={styles.credits}>
-                {seed.directors.length > 0 && (
-                  <div className={styles.creditRow}>
-                    <span className={styles.creditLabel}>Director</span>
-                    <div className={styles.creditList}>
-                      {seed.directors.map((dir) => (
-                        <span key={dir} className={styles.creditName}>
-                          {dir}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                {seed.actors.length > 0 && (
-                  <div className={styles.creditRow}>
-                    <span className={styles.creditLabel}>Cast</span>
-                    <div className={styles.creditList}>
-                      {seed.actors.slice(0, 10).map((actor) => (
-                        <Link
-                          key={actor}
-                          to={`${paths.explore}?q=${encodeURIComponent(actor)}`}
-                          className={styles.actorLink}
-                        >
-                          {actor}
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {isShow && (
-        <section className={styles.seasonsSection} aria-label="Seasons">
-          <div className={styles.seasonsHeader}>
-            <h2 className={styles.seasonsTitle}>
-              {seasonList.length > 1 ? `Seasons (${seasonList.length})` : "Episodes & Download"}
-            </h2>
-            <span className={styles.seasonsHint}>
-              Select any season to view all episodes and download in Vietsub
-            </span>
-          </div>
-
-          <div className={styles.seasonsList}>
-            {seasonList.map((s) => {
-              const active = s.slug === expandedSeasonSlug;
-              const sJob = findLiveJob(s.slug);
-              return (
-                <button
-                  key={s.slug}
-                  type="button"
-                  aria-expanded={active}
-                  className={cx(styles.seasonCard, active && styles.seasonCardActive)}
-                  onClick={() => {
-                    setExpandedSeasonSlug((prev) => (prev === s.slug ? null : s.slug));
-                    setDownloadError(null);
-                  }}
-                >
-                  <div className={styles.seasonThumb} aria-hidden>
-                    <PosterArt
-                      seed={`${seed.name}-${s.label}`}
-                      src={`/api/explore/image/${encodeURIComponent(s.slug)}?kind=poster`}
-                      eager
-                    />
-                  </div>
-
-                  <div className={styles.seasonBody}>
-                    <div className={styles.seasonMetaRow}>
-                      {s.year > 0 && <span className={styles.seasonPill}>{s.year}</span>}
-                      <span className={styles.seasonPill}>Vietsub</span>
-                    </div>
-
-                    <div className={styles.seasonTitleBlock}>
-                      <span className={styles.seasonLabel}>{s.label}</span>
-                      {s.episode_current && (
-                        <span className={styles.seasonStatus}>
-                          <span className={styles.seasonStatusDot} aria-hidden />
-                          {s.episode_current}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className={styles.seasonFooter}>
-                      {sJob?.status === "downloading" ? (
-                        <Badge tone="glow">Downloading {Math.round(sJob.progress * 100)}%</Badge>
-                      ) : sJob?.status === "queued" ? (
-                        <Badge tone="accent">Queued</Badge>
-                      ) : active ? (
-                        <span className={cx(styles.seasonAction, styles.seasonActionActive)}>
-                          <span>Hide episodes</span>
-                          <ChevronUp aria-hidden />
-                        </span>
-                      ) : (
-                        <span className={styles.seasonAction}>
-                          <ListVideo aria-hidden />
-                          <span>Open episodes</span>
-                          <ArrowRight className={styles.seasonActionArrow} aria-hidden />
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {expandedSeason && (
-            <div className={cx(styles.seasonPanelOuter, panelOpen && styles.seasonPanelOpen)}>
-              <div className={cx(styles.seasonPanelInner, panelSettled && styles.seasonPanelSettled)}>
-                <div className={styles.seasonPanel}>
-                  <div className={styles.seasonPanelHeader}>
-                    <div className={styles.seasonPanelTitleWrap}>
-                      <h3 className={styles.seasonPanelTitle}>{expandedSeason.label}</h3>
-                      <span className={styles.seasonPanelMeta}>
-                        {[
-                          cachedEpisodes?.server_name || "Vietsub",
-                          expandedEpisodes.length > 0
-                            ? `${expandedEpisodes.length} episodes`
-                            : expandedSeason.episode_current,
-                          expandedSeason.year > 0 ? String(expandedSeason.year) : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </div>
-
-                    <div className={styles.seasonPanelActions}>
-                      {allExpandedOnServer ? (
-                        <Badge tone="success" icon={Check}>
-                          All on server
-                        </Badge>
-                      ) : expandedSeasonJob?.status === "downloading" ? (
-                        <ButtonLink to={paths.activity} size="sm" icon={Download}>
-                          Downloading ({Math.round(expandedSeasonJob.progress * 100)}%)
-                        </ButtonLink>
-                      ) : expandedSeasonJob?.status === "queued" ? (
-                        <ButtonLink to={paths.activity} variant="secondary" size="sm" icon={Download}>
-                          Queued
-                        </ButtonLink>
-                      ) : expandedSeasonJob?.status === "done" ? (
-                        <Badge tone="success" icon={Check}>
-                          Saved to server
-                        </Badge>
-                      ) : (
-                        <DownloadChoiceMenu
-                          label="Download Season"
-                          size="sm"
-                          variant="primary"
-                          align="right"
-                          open={openMenuKey === `season:${expandedSeason.slug}`}
-                          onToggle={() =>
-                            setOpenMenuKey((k) =>
-                              k === `season:${expandedSeason.slug}` ? null : `season:${expandedSeason.slug}`,
-                            )
-                          }
-                          onClose={() => setOpenMenuKey(null)}
-                          canFastDownload={!episodesLoading && expandedEpisodes.length > 0}
-                          starting={startingKey === expandedSeason.slug}
-                          onFastDownload={() => void handleDownload(expandedSeason.slug)}
-                          holyarrsUrl={holyarrs_url}
-                        />
-                      )}
-
-                      <button
-                        type="button"
-                        className={styles.closePanelBtn}
-                        aria-label="Collapse season episodes"
-                        onClick={() => setExpandedSeasonSlug(null)}
-                      >
-                        <X aria-hidden />
-                      </button>
-                    </div>
-                  </div>
-
-                  {episodesLoading ? (
-                    <ExploreEpisodesSkeleton count={4} />
-                  ) : episodesError ? (
-                    <Notice
-                      kind="error"
-                      title="Could not load episodes for this season."
-                      action={
-                        <Button variant="secondary" icon={RotateCw} onClick={() => setEpisodesRetryTick((n) => n + 1)}>
-                          Try again
-                        </Button>
-                      }
-                    >
-                      {episodesError}
-                    </Notice>
-                  ) : expandedEpisodes.length === 0 ? (
-                    <Notice title="No downloadable Vietsub episodes found for this season." />
+          {trail.length > 1 && (
+            <nav className={styles.trail} aria-label="Radio trail">
+              <Radio className={styles.trailIcon} aria-hidden />
+              {trail.map((step, idx) => (
+                <span key={step.slug} className={styles.trailItem}>
+                  {idx > 0 && <span className={styles.trailSep}>→</span>}
+                  {idx === trail.length - 1 ? (
+                    <strong className={styles.trailCurrent}>{step.name}</strong>
                   ) : (
-                    <ol key={expandedSeason.slug} className={styles.episodesList}>
-                      {expandedEpisodes.map((ep, idx) => {
-                        const epMenuKey = `ep:${expandedSeason.slug}:${ep.index}`;
-                        const epMenuOpen = openMenuKey === epMenuKey;
-                        return (
-                          <li
-                            key={`${ep.index}:${ep.slug}`}
-                            className={cx(styles.episodeItem, epMenuOpen && styles.episodeItemMenuOpen)}
-                            style={{ "--ep-i": Math.min(idx, 12) } as CSSProperties}
-                          >
-                            <ExploreDownloadEpisodeRow
-                              episode={ep}
-                              seasonSlug={expandedSeason.slug}
-                              seasonNum={cachedEpisodes?.season_num ?? expandedSeason.season_num ?? 1}
-                              showName={seed.name}
-                              fallbackArt={seed.backdrop || seed.poster}
-                              job={findLiveJob(expandedSeason.slug, ep.index)}
-                              starting={startingKey === `${expandedSeason.slug}:${ep.index}`}
-                              menuOpen={epMenuOpen}
-                              onToggleMenu={() => setOpenMenuKey((k) => (k === epMenuKey ? null : epMenuKey))}
-                              onCloseMenu={() => setOpenMenuKey(null)}
-                              onFastDownload={() => void handleDownload(expandedSeason.slug, ep.index)}
-                              holyarrsUrl={holyarrs_url}
-                            />
-                          </li>
-                        );
-                      })}
-                    </ol>
+                    <Link to={paths.exploreRadio(step.slug)} className={styles.trailLink}>
+                      {step.name}
+                    </Link>
                   )}
+                </span>
+              ))}
+            </nav>
+          )}
+        </div>
+
+        <p className={hero.eyebrow}>
+          Explore · {seed.kind === "movie" ? "Movie" : seed.kind === "anime" ? "Anime" : "TV Show"}
+        </p>
+        <h1 className={hero.title}>{seed.name}</h1>
+        <span className={hero.underline} aria-hidden />
+        <div className={styles.badges}>
+          {seed.rating > 0 && (
+            <Badge tone="warning" icon={Star}>
+              {seed.rating.toFixed(1)}
+              {seed.vote_count > 0 ? ` (${seed.vote_count.toLocaleString("en-US")})` : ""}
+            </Badge>
+          )}
+          {seed.lang && <Badge tone="neutral">{seed.lang}</Badge>}
+          {seed.year > 0 && <Badge tone="neutral">{seed.year}</Badge>}
+          {seed.duration && <Badge tone="neutral">{seed.duration}</Badge>}
+          {moods.map((m) => (
+            <Badge key={m} tone="accent">
+              {m}
+            </Badge>
+          ))}
+        </div>
+
+        {seed.origin_name && seed.origin_name !== seed.name && <p className={styles.seedOrigin}>{seed.origin_name}</p>}
+
+        <div className={styles.clickableTags}>
+          {seed.genres.map((g) => (
+            <Link key={g.slug} to={`${paths.explore}?genres=${encodeURIComponent(g.slug)}`} className={styles.tagPill}>
+              {g.name}
+            </Link>
+          ))}
+          {seed.countries.map((c) => (
+            <Link
+              key={c.slug}
+              to={`${paths.explore}?countries=${encodeURIComponent(c.slug)}`}
+              className={cx(styles.tagPill, styles.countryPill)}
+            >
+              {c.name}
+            </Link>
+          ))}
+        </div>
+
+        {seed.overview && <p className={hero.summary}>{seed.overview}</p>}
+
+        <div className={hero.actions}>
+          {local_path && (
+            <ButtonLink to={local_path} size="lg" variant="secondary" icon={Play}>
+              Play from library
+            </ButtonLink>
+          )}
+          {streamable?.slug === seed.slug && streamable.ok && (
+            <ButtonLink to={paths.explorePlay(seed.slug)} size="lg" variant="rose" icon={Play}>
+              {isShow ? "Play episode 1" : "Play now"}
+            </ButtonLink>
+          )}
+
+          {trailer.button}
+          {!isShow &&
+            !local_path &&
+            (movieJob?.status === "downloading" ? (
+              <ButtonLink to={paths.activity} size="lg" icon={Download}>
+                Downloading ({Math.round(movieJob.progress * 100)}%)
+              </ButtonLink>
+            ) : movieJob?.status === "queued" ? (
+              <ButtonLink to={paths.activity} variant="secondary" size="lg" icon={Download}>
+                Download queued
+              </ButtonLink>
+            ) : movieJob?.status === "done" ? (
+              <Button variant="secondary" size="lg" icon={Check} disabled>
+                Saved to server
+              </Button>
+            ) : (
+              <DownloadChoiceMenu
+                label="Download"
+                size="lg"
+                variant={streamable?.slug === seed.slug && streamable.ok ? "secondary" : "primary"}
+                align="left"
+                open={openMenuKey === `movie:${seed.slug}`}
+                onToggle={() => setOpenMenuKey((k) => (k === `movie:${seed.slug}` ? null : `movie:${seed.slug}`))}
+                onClose={() => setOpenMenuKey(null)}
+                canFastDownload
+                starting={startingKey === seed.slug}
+                onFastDownload={() => void handleDownload(seed.slug)}
+                holyarrsUrl={holyarrs_url}
+              />
+            ))}
+
+          {(isShow || local_path) && holyarrs_url && (
+            <ButtonAnchor
+              href={holyarrs_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant={local_path ? "secondary" : "primary"}
+              size="lg"
+              trailingIcon={ExternalLink}
+            >
+              Find in HolyArrs
+            </ButtonAnchor>
+          )}
+
+          <Button variant="ghost" size="lg" icon={Dices} disabled={shuffling} onClick={handleShuffleRadio}>
+            {shuffling ? "Tuning..." : "Surprise station"}
+          </Button>
+        </div>
+
+        {!isShow &&
+          movieJob &&
+          (movieJob.status === "downloading" || movieJob.status === "queued" || movieJob.status === "done") && (
+            <p className={styles.holyarrsFeedback}>
+              <Check aria-hidden />{" "}
+              {movieJob.status === "done"
+                ? "Saved directly to your server library (Vietsub)!"
+                : movieJob.status === "downloading"
+                  ? `Downloading (${Math.round(movieJob.progress * 100)}%) to your server library.`
+                  : "Queued for direct download to your server library."}{" "}
+              <Link to={paths.activity} className={styles.activityLink}>
+                View Activity →
+              </Link>
+            </p>
+          )}
+
+        {downloadError && <p className={styles.holyarrsError}>{downloadError}</p>}
+      </HeroFrame>
+      <div className={cx("container", styles.page)}>
+        {(seed.directors.length > 0 || seed.actors.length > 0) && (
+          <div className={styles.credits}>
+            {seed.directors.length > 0 && (
+              <div className={styles.creditRow}>
+                <span className={styles.creditLabel}>Director</span>
+                <div className={styles.creditList}>
+                  {seed.directors.map((dir) => (
+                    <span key={dir} className={styles.creditName}>
+                      {dir}
+                    </span>
+                  ))}
                 </div>
               </div>
+            )}
+            {seed.actors.length > 0 && (
+              <div className={styles.creditRow}>
+                <span className={styles.creditLabel}>Cast</span>
+                <div className={styles.creditList}>
+                  {seed.actors.slice(0, 10).map((actor) => (
+                    <Link
+                      key={actor}
+                      to={`${paths.explore}?q=${encodeURIComponent(actor)}`}
+                      className={styles.actorLink}
+                    >
+                      {actor}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        {isShow && (
+          <section className={styles.seasonsSection} aria-label="Seasons">
+            <div className={styles.seasonsHeader}>
+              <h2 className={styles.seasonsTitle}>
+                {seasonList.length > 1 ? `Seasons (${seasonList.length})` : "Episodes & Download"}
+              </h2>
+              <span className={styles.seasonsHint}>Select any season to view all episodes and download in Vietsub</span>
             </div>
+
+            <div className={styles.seasonsList}>
+              {seasonList.map((s) => {
+                const active = s.slug === expandedSeasonSlug;
+                const sJob = findLiveJob(s.slug);
+                return (
+                  <button
+                    key={s.slug}
+                    type="button"
+                    aria-expanded={active}
+                    className={cx(styles.seasonCard, active && styles.seasonCardActive)}
+                    onClick={() => {
+                      setExpandedSeasonSlug((prev) => (prev === s.slug ? null : s.slug));
+                      setDownloadError(null);
+                    }}
+                  >
+                    <div className={styles.seasonThumb} aria-hidden>
+                      <PosterArt
+                        seed={`${seed.name}-${s.label}`}
+                        src={`/api/explore/image/${encodeURIComponent(s.slug)}?kind=poster`}
+                        eager
+                      />
+                    </div>
+
+                    <div className={styles.seasonBody}>
+                      <div className={styles.seasonMetaRow}>
+                        {s.year > 0 && <span className={styles.seasonPill}>{s.year}</span>}
+                        <span className={styles.seasonPill}>Vietsub</span>
+                      </div>
+
+                      <div className={styles.seasonTitleBlock}>
+                        <span className={styles.seasonLabel}>{s.label}</span>
+                        {s.episode_current && (
+                          <span className={styles.seasonStatus}>
+                            <span className={styles.seasonStatusDot} aria-hidden />
+                            {s.episode_current}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className={styles.seasonFooter}>
+                        {sJob?.status === "downloading" ? (
+                          <Badge tone="glow">Downloading {Math.round(sJob.progress * 100)}%</Badge>
+                        ) : sJob?.status === "queued" ? (
+                          <Badge tone="accent">Queued</Badge>
+                        ) : active ? (
+                          <span className={cx(styles.seasonAction, styles.seasonActionActive)}>
+                            <span>Hide episodes</span>
+                            <ChevronUp aria-hidden />
+                          </span>
+                        ) : (
+                          <span className={styles.seasonAction}>
+                            <ListVideo aria-hidden />
+                            <span>Open episodes</span>
+                            <ArrowRight className={styles.seasonActionArrow} aria-hidden />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {expandedSeason && (
+              <div className={cx(styles.seasonPanelOuter, panelOpen && styles.seasonPanelOpen)}>
+                <div className={cx(styles.seasonPanelInner, panelSettled && styles.seasonPanelSettled)}>
+                  <div className={styles.seasonPanel}>
+                    <div className={styles.seasonPanelHeader}>
+                      <div className={styles.seasonPanelTitleWrap}>
+                        <h3 className={styles.seasonPanelTitle}>{expandedSeason.label}</h3>
+                        <span className={styles.seasonPanelMeta}>
+                          {[
+                            cachedEpisodes?.server_name || "Vietsub",
+                            expandedEpisodes.length > 0
+                              ? `${expandedEpisodes.length} episodes`
+                              : expandedSeason.episode_current,
+                            expandedSeason.year > 0 ? String(expandedSeason.year) : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </div>
+
+                      <div className={styles.seasonPanelActions}>
+                        {allExpandedOnServer ? (
+                          <Badge tone="success" icon={Check}>
+                            All on server
+                          </Badge>
+                        ) : expandedSeasonJob?.status === "downloading" ? (
+                          <ButtonLink to={paths.activity} size="sm" icon={Download}>
+                            Downloading ({Math.round(expandedSeasonJob.progress * 100)}%)
+                          </ButtonLink>
+                        ) : expandedSeasonJob?.status === "queued" ? (
+                          <ButtonLink to={paths.activity} variant="secondary" size="sm" icon={Download}>
+                            Queued
+                          </ButtonLink>
+                        ) : expandedSeasonJob?.status === "done" ? (
+                          <Badge tone="success" icon={Check}>
+                            Saved to server
+                          </Badge>
+                        ) : (
+                          <DownloadChoiceMenu
+                            label="Download Season"
+                            size="sm"
+                            variant="primary"
+                            align="right"
+                            open={openMenuKey === `season:${expandedSeason.slug}`}
+                            onToggle={() =>
+                              setOpenMenuKey((k) =>
+                                k === `season:${expandedSeason.slug}` ? null : `season:${expandedSeason.slug}`,
+                              )
+                            }
+                            onClose={() => setOpenMenuKey(null)}
+                            canFastDownload={!episodesLoading && expandedEpisodes.length > 0}
+                            starting={startingKey === expandedSeason.slug}
+                            onFastDownload={() => void handleDownload(expandedSeason.slug)}
+                            holyarrsUrl={holyarrs_url}
+                          />
+                        )}
+
+                        <button
+                          type="button"
+                          className={styles.closePanelBtn}
+                          aria-label="Collapse season episodes"
+                          onClick={() => setExpandedSeasonSlug(null)}
+                        >
+                          <X aria-hidden />
+                        </button>
+                      </div>
+                    </div>
+
+                    {episodesLoading ? (
+                      <ExploreEpisodesSkeleton count={4} />
+                    ) : episodesError ? (
+                      <Notice
+                        kind="error"
+                        title="Could not load episodes for this season."
+                        action={
+                          <Button
+                            variant="secondary"
+                            icon={RotateCw}
+                            onClick={() => setEpisodesRetryTick((n) => n + 1)}
+                          >
+                            Try again
+                          </Button>
+                        }
+                      >
+                        {episodesError}
+                      </Notice>
+                    ) : expandedEpisodes.length === 0 ? (
+                      <Notice title="No downloadable Vietsub episodes found for this season." />
+                    ) : (
+                      <ol key={expandedSeason.slug} className={styles.episodesList}>
+                        {expandedEpisodes.map((ep, idx) => {
+                          const epMenuKey = `ep:${expandedSeason.slug}:${ep.index}`;
+                          const epMenuOpen = openMenuKey === epMenuKey;
+                          return (
+                            <li
+                              key={`${ep.index}:${ep.slug}`}
+                              className={cx(styles.episodeItem, epMenuOpen && styles.episodeItemMenuOpen)}
+                              style={{ "--ep-i": Math.min(idx, 12) } as CSSProperties}
+                            >
+                              <ExploreDownloadEpisodeRow
+                                episode={ep}
+                                seasonSlug={expandedSeason.slug}
+                                seasonNum={cachedEpisodes?.season_num ?? expandedSeason.season_num ?? 1}
+                                showName={seed.name}
+                                fallbackArt={seed.backdrop || seed.poster}
+                                job={findLiveJob(expandedSeason.slug, ep.index)}
+                                starting={startingKey === `${expandedSeason.slug}:${ep.index}`}
+                                menuOpen={epMenuOpen}
+                                onToggleMenu={() => setOpenMenuKey((k) => (k === epMenuKey ? null : epMenuKey))}
+                                onCloseMenu={() => setOpenMenuKey(null)}
+                                onFastDownload={() => void handleDownload(expandedSeason.slug, ep.index)}
+                                holyarrsUrl={holyarrs_url}
+                              />
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        <section className={styles.radioSection} aria-label="Movie Radio similar picks">
+          <div className={styles.radioHeader}>
+            <div>
+              <h2 className={styles.radioTitle}>
+                <Radio className={styles.radioTitleIcon} aria-hidden />
+                {seed.name} Radio
+              </h2>
+              <p className={styles.radioSubtitle}>
+                Hybrid TMDB collaborative + genre, cast, plot &amp; MMR diversity ranking. Click any title to tune the
+                Radio deeper.
+              </p>
+            </div>
+          </div>
+
+          {radio.length === 0 ? (
+            <Notice title="No similar movies indexed yet — check back in a moment while the catalog finishes syncing." />
+          ) : (
+            <ul className={styles.radioGrid}>
+              {radio.map((item) => (
+                <li key={item.slug}>
+                  <MediaCard data={radioToMediaCard(item)} size="lg" />
+                </li>
+              ))}
+            </ul>
           )}
         </section>
-      )}
-
-      <section className={styles.radioSection} aria-label="Movie Radio similar picks">
-        <div className={styles.radioHeader}>
-          <div>
-            <h2 className={styles.radioTitle}>
-              <Radio className={styles.radioTitleIcon} aria-hidden />
-              {seed.name} Radio
-            </h2>
-            <p className={styles.radioSubtitle}>
-              Hybrid TMDB collaborative + genre, cast, plot &amp; MMR diversity ranking. Click any title to tune the
-              Radio deeper.
-            </p>
-          </div>
-        </div>
-
-        {radio.length === 0 ? (
-          <Notice title="No similar movies indexed yet — check back in a moment while the catalog finishes syncing." />
-        ) : (
-          <ul className={styles.radioGrid}>
-            {radio.map((item) => (
-              <li key={item.slug}>
-                <MediaCard data={radioToMediaCard(item)} size="lg" />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -932,12 +911,7 @@ function ExploreDownloadEpisodeRow({
   return (
     <div className={cx(styles.episodeRow, menuOpen && styles.episodeRowMenuOpen)}>
       <div className={styles.episodeStill}>
-        <PosterArt
-          ratio="wide"
-          seed={`${showName}-${code}`}
-          caption={code}
-          src={episode.still_url || fallbackArt}
-        />
+        <PosterArt ratio="wide" seed={`${showName}-${code}`} caption={code} src={episode.still_url || fallbackArt} />
       </div>
 
       <div className={styles.episodeText}>
@@ -956,16 +930,15 @@ function ExploreDownloadEpisodeRow({
       </div>
 
       <div className={styles.episodeAction}>
-        {episode.local_movie_id ? (
-          <ButtonLink to={paths.watch(episode.local_movie_id)} size="sm" variant="rose" icon={Play}>
-            Play
+        {episode.local_movie_id && (
+          <ButtonLink to={paths.watch(episode.local_movie_id)} size="sm" variant="secondary" icon={Play}>
+            Play from library
           </ButtonLink>
-        ) : (
-          episode.downloadable && (
-            <ButtonLink to={paths.explorePlay(seasonSlug, episode.index)} size="sm" variant="rose" icon={Play}>
-              Play
-            </ButtonLink>
-          )
+        )}
+        {episode.downloadable && (
+          <ButtonLink to={paths.explorePlay(seasonSlug, episode.index)} size="sm" variant="rose" icon={Play}>
+            Play now
+          </ButtonLink>
         )}
         {episode.local_movie_id ? (
           <Badge tone="success" icon={HardDrive}>

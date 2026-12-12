@@ -1,3 +1,4 @@
+import type { StreamLevel } from "./streamPlayback";
 import { ArrowLeft, Check, ChevronDown, Play, RotateCw, SkipForward, SlidersHorizontal } from "lucide-react";
 import { Link } from "react-router";
 import type { ChapterResponse } from "@/api";
@@ -32,10 +33,11 @@ interface PlayerOverlaysProps {
   resolution: ResolutionBadge | null;
   sourceHeight: number;
   streamBadge: string | null;
-  quality: QualityPreset;
+  streamLevels?: StreamLevel[];
+  quality: QualityPreset | number;
   qualityOpen: boolean;
   onToggleQuality: () => void;
-  onSelectQuality: (preset: QualityPreset) => void;
+  onSelectQuality: (preset: QualityPreset | number) => void;
   /** Set when the player is too small for pop-ups: the quality list opens as a sheet. */
   sheet: SheetPlacement | null;
   seekFlash: SeekFlash | null;
@@ -66,6 +68,7 @@ export function PlayerOverlays({
   sourceHeight,
   streamBadge,
   quality,
+  streamLevels,
   qualityOpen,
   onToggleQuality,
   onSelectQuality,
@@ -88,12 +91,12 @@ export function PlayerOverlays({
   const isError = phase.kind === "busy" || phase.kind === "failed";
   const isStarting = phase.kind === "starting";
 
-  const availableOptions = QUALITY_OPTIONS.filter(
+  const availableOptions = streamLevels ?? QUALITY_OPTIONS.filter(
     (opt) => opt.minSourceHeight === 0 || sourceHeight === 0 || sourceHeight >= opt.minSourceHeight,
   );
-  const selectedOpt = QUALITY_OPTIONS.find((opt) => opt.value === quality);
+  const selectedOpt = availableOptions.find((opt) => opt.value === quality);
   const triggerLabel =
-    quality === "auto"
+    quality === "auto" || quality === -1
       ? resolution
         ? `Auto · ${resolution.label}`
         : "Auto"
@@ -161,7 +164,7 @@ export function PlayerOverlays({
                           <span className={styles.qualityCopy}>
                             <span className={styles.qualityLabel}>{opt.label}</span>
                             <span className={styles.qualityDetail}>
-                              {opt.value === "auto" && resolution ? `Currently ${resolution.label}` : opt.detail}
+                              {(opt.value === "auto" || opt.value === -1) && resolution ? `Currently ${resolution.label}` : opt.detail}
                             </span>
                           </span>
                           {active && <Check className={styles.qualityCheck} aria-hidden />}
@@ -191,7 +194,7 @@ export function PlayerOverlays({
                           <span className={styles.qualityCopy}>
                             <span className={styles.qualityLabel}>{opt.label}</span>
                             <span className={styles.qualityDetail}>
-                              {opt.value === "auto" && resolution ? `Currently ${resolution.label}` : opt.detail}
+                              {(opt.value === "auto" || opt.value === -1) && resolution ? `Currently ${resolution.label}` : opt.detail}
                             </span>
                           </span>
                           {active && <Check className={styles.qualityCheck} aria-hidden />}

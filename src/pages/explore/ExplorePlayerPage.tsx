@@ -1,136 +1,154 @@
-import { useEffect, useRef, useState } from "react";
-import Hls, { Events } from "hls.js";
-import { ArrowLeft, ChevronLeft, ChevronRight, RotateCw } from "lucide-react";
-import { Link, useParams, useSearchParams } from "react-router";
-import { api, type ExploreStreamResponse } from "@/api";
+import { useEffect, useMemo, useState } from "react";
+import { RotateCw } from "lucide-react";
+import { useParams, useSearchParams } from "react-router";
+import { api, type ExploreStreamResponse, type ExploreSeasonEpisodesResponse } from "@/api";
 import { paths } from "@/app/paths";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { Notice } from "@/components/feedback/Notice";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import styles from "./ExplorePlayerPage.module.scss";
+import { episodeCode, type LibraryItem, type ShowGroup } from "@/lib/library";
+import { cx } from "@/lib/cx";
+import { WatchSurface } from "../watch/WatchSurface";
+import { readStreamProgress } from "../watch/streamPlayback";
+import styles from "../watch/WatchPage.module.scss";
+import { getCachedRadio } from "./exploreCache";
 
-const M3U8 = "application/vnd.apple.mpegurl";
+// The stream response determines which episodes exist. Library IDs from the
+// catalog must never redirect a streaming session to a downloaded file.
+function streamItems(slug: string, stream: ExploreStreamResponse, season: ExploreSeasonEpisodesResponse | null) {
+  const seed = getCachedRadio(slug)?.seed;
+  const series = stream.episode_count > 1 || stream.kind === "show";
+  const number = season?.season_num ?? 1;
+  const metadata = new Map(season?.episodes.map((ep) => [ep.index, ep]));
+  const items = Array.from({ length: Math.max(1, stream.episode_count) }, (_, index): LibraryItem => {
+    const ep = metadata.get(index);
+    const id = "explore:" + slug + ":" + index;
+    const label = index === stream.episode_index ? stream.episode_label : ep?.label;
+    const name = series ? ep?.name || label || "Episode " + (index + 1) : stream.name;
+    const episode = ep?.number ?? index + 1;
+    return {
+      id,
+      explore: { slug, index, poster: stream.poster },
+      name,
+      kind: series ? "episode" : "movie",
+      show: series ? stream.name : null,
+      season: series ? number : null,
+      episode: series ? episode : null,
+      episodeCode: series ? episodeCode(number, episode) : null,
+      year: seed?.year ?? null,
+      quality: null,
+      sizeBytes: 0,
+      source: { id, title: name, filename: "", size_bytes: 0 },
+      title: null,
+      still: ep?.still_url || stream.backdrop || null,
+      overview: ep?.overview ?? seed?.overview ?? null,
+      airDate: ep?.air_date || null,
+      runtimeMins: ep?.runtime_mins ?? null,
+    };
+  });
+  const show: ShowGroup | null = series
+    ? {
+        key: "explore:" + slug,
+        name: stream.name,
+        title: null,
+        episodes: items,
+        seasons: [number],
+        quality: null,
+        sizeBytes: 0,
+      }
+    : null;
+  return { items, show };
+}
 
-/** Plays an Explore movie or episode straight from the source in the browser, without downloading it. */
 export function ExplorePlayerPage() {
   const { slug = "" } = useParams();
-  const [searchParams] = useSearchParams();
-  const episodeIndex = Math.max(0, Math.floor(Number(searchParams.get("ep")) || 0));
-
+  const [params] = useSearchParams();
+  const requested = Number(params.get("ep"));
+  const index = Number.isSafeInteger(requested) && requested >= 0 ? requested : 0;
+  const { user } = useCurrentUser();
   const [stream, setStream] = useState<ExploreStreamResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [retryTick, setRetryTick] = useState(0);
-  const videoRef = useRef<HTMLVideoElement>(null);
-
+  const [season, setSeason] = useState<ExploreSeasonEpisodesResponse | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    setStream(null);
-    setError(null);
+    const { signal } = controller;
+    setFailed(false);
     api
-      .exploreStream(slug, episodeIndex, controller.signal)
-      .then((res) => {
-        if (!controller.signal.aborted) setStream(res);
+      .exploreStream(slug, index, signal)
+      .then((result) => {
+        if (!signal.aborted) setStream(result);
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError("This title has no stream to play right now.");
+        if (!signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [slug, episodeIndex, retryTick]);
-
+  }, [slug, index, retry]);
+  const series = stream && (stream.episode_count > 1 || stream.kind === "show");
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !stream) return;
-    if (Hls.isSupported()) {
-      const hls = new Hls({ maxBufferLength: 30 });
-      hls.on(Events.ERROR, (_event, data) => {
-        if (data.fatal) setError("The stream stopped loading. Try again in a moment.");
+    if (!series) return;
+    const controller = new AbortController();
+    api
+      .exploreEpisodes(slug, undefined, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setSeason(data);
+      })
+      .catch(() => {
+        /* The stream still supplies episode numbers. */
       });
-      hls.loadSource(stream.url);
-      hls.attachMedia(video);
-      void video.play().catch(() => undefined);
-      return () => hls.destroy();
-    }
-    if (video.canPlayType(M3U8)) {
-      video.src = stream.url;
-      void video.play().catch(() => undefined);
-      return () => {
-        video.removeAttribute("src");
-        video.load();
-      };
-    }
-    setError("This browser cannot play the stream.");
-    return undefined;
-  }, [stream]);
-
-  const isSeries = (stream?.episode_count ?? 0) > 1;
-  const hasPrev = isSeries && episodeIndex > 0;
-  const hasNext = isSeries && stream !== null && episodeIndex < stream.episode_count - 1;
-
-  return (
-    <div className={styles.page}>
-      <div className={styles.topBar}>
-        <Link to={paths.exploreRadio(slug)} className={styles.back}>
-          <ArrowLeft aria-hidden /> Back to details
-        </Link>
-        {stream && (
-          <div className={styles.titleBlock}>
-            <h1 className={styles.title}>{stream.name}</h1>
-            {isSeries && <span className={styles.episode}>{stream.episode_label}</span>}
-          </div>
-        )}
-      </div>
-
-      {error ? (
+    return () => controller.abort();
+  }, [slug, series]);
+  const model = useMemo(() => {
+    if (!stream) return null;
+    const { items, show } = streamItems(slug, stream, season);
+    const progressById = readStreamProgress(items, user?.id);
+    return { items, show, progressById };
+  }, [slug, stream, season, user?.id]);
+  const current = stream?.episode_index ?? 0;
+  const item = model?.items[current];
+  if (failed)
+    return (
+      <div className={cx("container", styles.message)}>
         <Notice
           kind="error"
-          title="Can't play this"
+          title="This stream is unavailable."
           action={
-            <Button variant="secondary" icon={RotateCw} onClick={() => setRetryTick((n) => n + 1)}>
+            <Button
+              icon={RotateCw}
+              onClick={() => {
+                setFailed(false);
+                setStream(null);
+                setRetry((n) => n + 1);
+              }}
+            >
               Try again
             </Button>
           }
         >
-          {error}
+          <ButtonLink to={paths.exploreRadio(slug)}>Back to details</ButtonLink>
         </Notice>
-      ) : (
-        <div className={styles.stage}>
-          <video
-            ref={videoRef}
-            className={styles.video}
-            controls
-            playsInline
-            poster={stream?.backdrop || undefined}
-          />
+      </div>
+    );
+  if (!model || !item || !stream)
+    return (
+      <div className={styles.stage}>
+        <div className={cx(styles.frame, styles.frameLoading)} role="status">
+          <span className="visually-hidden">Opening the stream</span>
         </div>
-      )}
-
-      {isSeries && (
-        <div className={styles.episodeNav}>
-          {hasPrev ? (
-            <ButtonLink to={paths.explorePlay(slug, episodeIndex - 1)} variant="secondary" icon={ChevronLeft}>
-              Previous episode
-            </ButtonLink>
-          ) : (
-            <span />
-          )}
-          <span className={styles.position}>
-            {episodeIndex + 1} / {stream?.episode_count}
-          </span>
-          {hasNext ? (
-            <ButtonLink to={paths.explorePlay(slug, episodeIndex + 1)} variant="rose" trailingIcon={ChevronRight}>
-              Next episode
-            </ButtonLink>
-          ) : (
-            <span />
-          )}
-        </div>
-      )}
-
-      {stream && (
-        <p className={styles.note}>
-          Streaming from the source ({stream.server_name}). Nothing is saved to your server, and where you
-          stopped is not remembered.
-        </p>
-      )}
-    </div>
+      </div>
+    );
+  return (
+    <WatchSurface
+      item={item}
+      show={model.show}
+      streamUrl={stream.url}
+      progressById={model.progressById}
+      startSecs={model.progressById.get(item.id)?.resume_secs ?? 0}
+      savedAudioTrack={null}
+      savedSubtitleTrack={null}
+      prev={model.items[current - 1] ?? null}
+      next={model.items[current + 1] ?? null}
+      backTo={paths.exploreRadio(slug)}
+    />
   );
 }

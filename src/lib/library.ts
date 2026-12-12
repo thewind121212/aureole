@@ -9,6 +9,8 @@ export type Quality = "4K" | "1080p" | "720p" | "480p";
 export const QUALITIES: readonly Quality[] = ["4K", "1080p", "720p", "480p"];
 
 export interface LibraryItem {
+  /** External episodes use their own route, even when a local copy exists. */
+  explore?: { slug: string; index: number; poster: string };
   id: MediaId;
   kind: "movie" | "episode";
   /** Movie title, or the episode's own title when the file names one. */

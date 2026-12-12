@@ -83,8 +83,8 @@ export function Navbar() {
         <div className={styles.actions}>
           <IconButton
             icon={Search}
-            label="Search the library"
-            onClick={() => navigate(paths.home, { state: { focusSearch: Date.now() } })}
+            label="Search library and Explore"
+            onClick={() => navigate(paths.search(), { state: { focusSearch: Date.now() } })}
           />
           <div className={styles.activityWrap}>
             <IconButton

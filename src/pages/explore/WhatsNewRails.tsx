@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { api, type ExploreNewItem, type ExploreWhatsNewResponse } from "@/api";
 import type { MediaCardData } from "@/components/media/cardModels";
-import { MediaCard } from "@/components/media/MediaCard";
+import { ExploreCard as MediaCard } from "./AvailableCard";
 import { MediaRail } from "@/components/media/MediaRail";
 import { plural } from "@/lib/format";
 import { exploreToMediaCard } from "./exploreCard";

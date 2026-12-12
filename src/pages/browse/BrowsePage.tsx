@@ -1,11 +1,14 @@
+import { HeroFrame } from "@/components/media/HeroFrame";
+import { useHeroTrailer } from "@/components/media/useHeroTrailer";
+import hero from "@/components/media/Hero.module.scss";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle, Sparkles, Star } from "lucide-react";
+import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle, Star } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useActivity } from "@/app/Activity";
 import { itemCard, showCard, showProgressStats, type MediaCardData } from "@/components/media/cardModels";
 import { DownloadingPosterCard } from "@/components/media/DownloadingPosterCard";
 import { MediaCard } from "@/components/media/MediaCard";
-import { PosterArt } from "@/components/media/PosterArt";
+import { GlobalSearch } from "@/pages/search/GlobalSearch";
 import { Notice } from "@/components/feedback/Notice";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -13,7 +16,7 @@ import { ChoiceGroup, type Choice } from "@/components/ui/ChoiceGroup";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SelectMenu, type SelectOption } from "@/components/ui/SelectMenu";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { useLibrary } from "@/hooks/useLibrary";
+import { useSearchLibrary } from "@/pages/search/SearchLibrary";
 import { cx } from "@/lib/cx";
 import { formatDuration, plural } from "@/lib/format";
 import {
@@ -113,7 +116,7 @@ function sortEntries(entries: readonly BrowseEntry[], mode: SortMode): BrowseEnt
 
 /** Browse every movie or TV show with a Cinema Spotlight, watch progress, filters and surprise picker. */
 export function BrowsePage({ kind }: { kind: Kind }) {
-  const { status, error, reload, library } = useLibrary();
+  const { status, error, reload, library, local } = useSearchLibrary();
   const navigate = useNavigate();
   const text = copy[kind];
   const downloads = useActivity()?.downloads;
@@ -121,18 +124,14 @@ export function BrowsePage({ kind }: { kind: Kind }) {
     if (kind === "vietnam") {
       return groupDownloads(
         (downloads ?? []).filter(
-          (download) =>
-            download.kind === "movie" && download.original_language?.trim().toLowerCase() === "vi",
+          (download) => download.kind === "movie" && download.original_language?.trim().toLowerCase() === "vi",
         ),
       );
     }
     const wanted = kind === "movies" ? "movie" : "show";
     return groupDownloads((downloads ?? []).filter((download) => download.kind === wanted));
   }, [downloads, kind]);
-  const pendingDownloads = useMemo(
-    () => downloadGroups.filter((group) => !group.inLibrary),
-    [downloadGroups],
-  );
+  const pendingDownloads = useMemo(() => downloadGroups.filter((group) => !group.inLibrary), [downloadGroups]);
   // Titles that can already be played while more of them downloads, by HolyArrs id,
   // so their normal card gets a downloading badge.
   const libraryDownloads = useMemo(() => {
@@ -331,222 +330,203 @@ export function BrowsePage({ kind }: { kind: Kind }) {
     return parts;
   }, [library, counts, kind, text.noun]);
 
+  const title = spotlight?.titleId != null ? local.find((e) => e.title?.id === spotlight.titleId)?.title : null;
+  const trailer = useHeroTrailer(title?.tmdb_id || title?.trailer_key ? title.id : undefined, title?.trailer_key);
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
   return (
-    <div className={cx("container", styles.page)}>
-      {status === "loading" && (
-        <>
-          <Skeleton className={styles.spotlightSkeleton} />
-          <div className={styles.grid} role="status">
-            <span className="visually-hidden">Loading</span>
-            {Array.from({ length: 10 }, (_, i) => (
-              <Skeleton key={i} className={styles.skeleton} />
-            ))}
-          </div>
-        </>
-      )}
-
-      {error && (
-        <Notice
-          kind="error"
-          title="The library could not be loaded."
-          action={
-            <Button variant="secondary" icon={RotateCw} onClick={reload}>
-              Try again
-            </Button>
-          }
-        >
-          {error.message}
-        </Notice>
-      )}
-
-      {library && entries.length === 0 && pendingDownloads.length === 0 && <Notice title={text.empty} />}
-
+    <>
       {spotlight && (
-        <section className={styles.spotlight} aria-label="Featured pick">
-          <div key={spotlight.id} className={styles.spotlightInner}>
-            {spotlight.backdrop ? (
-              <img src={spotlight.backdrop} alt="" className={styles.backdrop} aria-hidden />
+        <HeroFrame seed={spotlight.title} backdrop={spotlight.backdrop} trailer={trailer} aria-label="Featured pick">
+          <p className={hero.eyebrow}>
+            {spotlight.status === "in-progress" ? "Continue watching" : "Featured"} · {text.title}
+          </p>
+          <h2 className={hero.title}>
+            {spotlight.logo && failedLogo !== spotlight.logo ? (
+              <img
+                src={spotlight.logo}
+                alt={spotlight.title}
+                className={hero.logo}
+                onError={() => setFailedLogo(spotlight.logo)}
+              />
             ) : (
-              <div className={styles.backdropFallback} aria-hidden />
+              spotlight.title
             )}
-            <div className={styles.scrim} aria-hidden />
-
-            <div className={cx(styles.spotlightBody, !spotlight.backdrop && spotlight.poster && styles.spotlightWithPoster)}>
-              <div className={styles.spotlightCopy}>
-                <div className={styles.spotlightBadges}>
-                  {spotlight.status === "in-progress" && (
-                    <Badge tone="glow" icon={Sparkles}>
-                      Continue watching
-                    </Badge>
-                  )}
-                  {spotlight.status === "watched" && (
-                    <Badge tone="success" icon={Check}>
-                      Watched
-                    </Badge>
-                  )}
-                  {spotlight.score !== null && (
-                    <Badge tone="warning" icon={Star}>
-                      {spotlight.score.toFixed(1)}
-                    </Badge>
-                  )}
-                  {spotlight.quality && (
-                    <Badge tone={spotlight.quality === "4K" ? "glow" : "neutral"}>{spotlight.quality}</Badge>
-                  )}
-                </div>
-
-                {spotlight.logo ? (
-                  <h2 className={styles.logoTitle}>
-                    <img src={spotlight.logo} alt={spotlight.title} className={styles.logo} />
-                  </h2>
-                ) : (
-                  <h2 className={styles.spotlightTitle}>{spotlight.title}</h2>
-                )}
-
-                {(spotlight.meta.length > 0 || spotlight.genres.length > 0) && (
-                  <p className={styles.spotlightMeta}>
-                    {spotlight.meta.map((part) => (
-                      <span key={part}>{part}</span>
-                    ))}
-                    {spotlight.genres.length > 0 && <span>{spotlight.genres.join(" · ")}</span>}
-                  </p>
-                )}
-
-                {spotlight.overview && <p className={styles.spotlightOverview}>{spotlight.overview}</p>}
-
-                {(spotlight.progressPercent !== undefined || spotlight.status === "watched") && (
-                  <div className={styles.spotlightProgress}>
-                    <div className={styles.spotlightProgressRow}>
-                      <span className={cx(styles.progressTag, spotlight.status === "watched" && styles.progressDone)}>
-                        {spotlight.status === "watched" && <Check aria-hidden />}
-                        {spotlight.progressLabel}
-                      </span>
-                      {spotlight.progressPercent !== undefined && !spotlight.progressLabel?.includes("%") && (
-                        <span className={styles.progressPct}>{Math.round(spotlight.progressPercent)}%</span>
-                      )}
-                    </div>
-                    <ProgressBar
-                      value={spotlight.status === "watched" ? 100 : (spotlight.progressPercent ?? 0)}
-                      label={spotlight.progressLabel ?? "Watch progress"}
-                    />
-                  </div>
-                )}
-
-                <div className={styles.spotlightActions}>
-                  {spotlight.playTo && (
-                    <ButtonLink to={spotlight.playTo} size="lg" icon={Play}>
-                      {spotlight.playLabel}
-                    </ButtonLink>
-                  )}
-                  <ButtonLink to={spotlight.to} variant="secondary" size="lg" icon={Info}>
-                    Details
-                  </ButtonLink>
-                  {spotlightPool.length > 1 && (
-                    <Button variant="ghost" size="lg" icon={Shuffle} onClick={shuffleSpotlight}>
-                      Surprise me
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {!spotlight.backdrop && spotlight.poster && (
-                <div className={styles.spotlightPoster} aria-hidden>
-                  <PosterArt seed={spotlight.title} title={spotlight.title} src={spotlight.poster} eager />
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {(entries.length > 0 || pendingDownloads.length > 0) && (
-        <>
-          <header className={styles.header}>
-            <div className={styles.headingGroup}>
-              <h1 className={styles.title}>{text.title}</h1>
-              {summaryParts.length > 0 && (
-                <p className={styles.summary}>
-                  {summaryParts.map((part) => (
-                    <span key={part}>{part}</span>
-                  ))}
-                </p>
-              )}
-            </div>
-
-            {entries.length > 1 && (
-              <Button variant="secondary" icon={Dices} onClick={pickForMe}>
-                Pick for me
-              </Button>
+          </h2>
+          <span className={hero.underline} aria-hidden />
+          <ul className={hero.meta}>
+            {spotlight.meta.map((part) => (
+              <li key={part}>{part}</li>
+            ))}
+            {spotlight.score !== null && (
+              <li>
+                <Star className={hero.star} aria-hidden />
+                {spotlight.score.toFixed(1)}
+              </li>
             )}
-          </header>
-
-          {entries.length > 0 && (
-            <div className={styles.toolbar}>
-              <div className={styles.filters}>
-                {statusChoices.length > 1 && (
-                  <ChoiceGroup
-                    label="Watch status"
-                    variant="segmented"
-                    choices={statusChoices}
-                    value={activeStatus}
-                    onChange={setStatusFilter}
-                  />
-                )}
-                {qualityChoices.length > 0 && (
-                  <ChoiceGroup
-                    label="Quality"
-                    variant="segmented"
-                    choices={qualityChoices}
-                    value={activeQuality}
-                    onChange={setQualityFilter}
-                  />
+            {spotlight.genres.length > 0 && <li>{spotlight.genres.join(" · ")}</li>}
+            {spotlight.quality && (
+              <li>
+                <Badge tone="glow">{spotlight.quality}</Badge>
+              </li>
+            )}
+          </ul>
+          {spotlight.overview && <p className={cx(hero.summary, hero.overview)}>{spotlight.overview}</p>}
+          {(spotlight.progressPercent !== undefined || spotlight.status === "watched") && (
+            <div className={styles.spotlightProgress}>
+              <div className={styles.spotlightProgressRow}>
+                <span className={cx(styles.progressTag, spotlight.status === "watched" && styles.progressDone)}>
+                  {spotlight.status === "watched" && <Check aria-hidden />}
+                  {spotlight.progressLabel}
+                </span>
+                {spotlight.progressPercent !== undefined && !spotlight.progressLabel?.includes("%") && (
+                  <span className={styles.progressPct}>{Math.round(spotlight.progressPercent)}%</span>
                 )}
               </div>
-
-              <SelectMenu
-                label="Sort order"
-                icon={ArrowUpDown}
-                options={SORT_OPTIONS}
-                value={sort}
-                onChange={setSort}
-                align="right"
+              <ProgressBar
+                value={spotlight.status === "watched" ? 100 : (spotlight.progressPercent ?? 0)}
+                label={spotlight.progressLabel ?? "Watch progress"}
               />
             </div>
           )}
 
-          {visibleEntries.length === 0 &&
-          !(activeStatus === "all" && activeQuality === "all" && pendingDownloads.length > 0) ? (
-            <Notice
-              title="Nothing matches those filters."
-              action={
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setStatusFilter("all");
-                    setQualityFilter("all");
-                  }}
-                >
-                  Clear filters
-                </Button>
-              }
-            />
-          ) : (
-            <ul key={`${kind}:${activeStatus}:${activeQuality}:${sort}`} className={styles.grid}>
-              {visibleEntries.map((entry) => (
-                <li key={entry.id}>
-                  <MediaCard data={withDownload(entry)} size="lg" />
-                </li>
+          <div className={hero.actions}>
+            {spotlight.playTo && (
+              <ButtonLink to={spotlight.playTo} size="lg" icon={Play}>
+                {spotlight.playLabel}
+              </ButtonLink>
+            )}
+            <ButtonLink to={spotlight.to} variant="secondary" size="lg" icon={Info}>
+              Details
+            </ButtonLink>
+            {trailer.button}
+            {spotlightPool.length > 1 && (
+              <Button variant="ghost" size="lg" icon={Shuffle} onClick={shuffleSpotlight}>
+                Surprise me
+              </Button>
+            )}
+          </div>
+          <GlobalSearch />
+        </HeroFrame>
+      )}
+      <div className={cx("container", styles.page)}>
+        {status === "loading" && (
+          <>
+            <Skeleton className={styles.spotlightSkeleton} />
+            <div className={styles.grid} role="status">
+              <span className="visually-hidden">Loading</span>
+              {Array.from({ length: 10 }, (_, i) => (
+                <Skeleton key={i} className={styles.skeleton} />
               ))}
-              {activeStatus === "all" &&
-                activeQuality === "all" &&
-                pendingDownloads.map((group) => (
-                  <li key={`dl-${group.titleId}`}>
-                    <DownloadingPosterCard group={group} />
+            </div>
+          </>
+        )}
+
+        {error && (
+          <Notice
+            kind="error"
+            title="The library could not be loaded."
+            action={
+              <Button variant="secondary" icon={RotateCw} onClick={reload}>
+                Try again
+              </Button>
+            }
+          >
+            {error.message}
+          </Notice>
+        )}
+
+        {library && entries.length === 0 && pendingDownloads.length === 0 && <Notice title={text.empty} />}
+
+        {(entries.length > 0 || pendingDownloads.length > 0) && (
+          <>
+            <header className={styles.header}>
+              <div className={styles.headingGroup}>
+                <h1 className={styles.title}>{text.title}</h1>
+                {summaryParts.length > 0 && (
+                  <p className={styles.summary}>
+                    {summaryParts.map((part) => (
+                      <span key={part}>{part}</span>
+                    ))}
+                  </p>
+                )}
+              </div>
+
+              {entries.length > 1 && (
+                <Button variant="secondary" icon={Dices} onClick={pickForMe}>
+                  Pick for me
+                </Button>
+              )}
+            </header>
+
+            {entries.length > 0 && (
+              <div className={styles.toolbar}>
+                <div className={styles.filters}>
+                  {statusChoices.length > 1 && (
+                    <ChoiceGroup
+                      label="Watch status"
+                      variant="segmented"
+                      choices={statusChoices}
+                      value={activeStatus}
+                      onChange={setStatusFilter}
+                    />
+                  )}
+                  {qualityChoices.length > 0 && (
+                    <ChoiceGroup
+                      label="Quality"
+                      variant="segmented"
+                      choices={qualityChoices}
+                      value={activeQuality}
+                      onChange={setQualityFilter}
+                    />
+                  )}
+                </div>
+
+                <SelectMenu
+                  label="Sort order"
+                  icon={ArrowUpDown}
+                  options={SORT_OPTIONS}
+                  value={sort}
+                  onChange={setSort}
+                  align="right"
+                />
+              </div>
+            )}
+
+            {visibleEntries.length === 0 &&
+            !(activeStatus === "all" && activeQuality === "all" && pendingDownloads.length > 0) ? (
+              <Notice
+                title="Nothing matches those filters."
+                action={
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setStatusFilter("all");
+                      setQualityFilter("all");
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : (
+              <ul key={`${kind}:${activeStatus}:${activeQuality}:${sort}`} className={styles.grid}>
+                {visibleEntries.map((entry) => (
+                  <li key={entry.id}>
+                    <MediaCard data={withDownload(entry)} size="lg" />
                   </li>
                 ))}
-            </ul>
-          )}
-        </>
-      )}
-    </div>
+                {activeStatus === "all" &&
+                  activeQuality === "all" &&
+                  pendingDownloads.map((group) => (
+                    <li key={`dl-${group.titleId}`}>
+                      <DownloadingPosterCard group={group} />
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+    </>
   );
 }

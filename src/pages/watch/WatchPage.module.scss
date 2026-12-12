@@ -1,8 +1,12 @@
+@use "sass:map";
+
+$player-glow: map.get($colors, "glow");
+
 .message {
   padding-block: space(16);
 }
 
-// A dark band behind the player with a soft glow in the title's colours.
+// The shared frame glow stays outside the video.
 .stage {
   position: relative;
   isolation: isolate;
@@ -14,8 +18,8 @@
     inset: 0;
     z-index: -1;
     background:
-      radial-gradient(55% 80% at 50% 45%, hsl(var(--h, 260) 70% 45% / 0.2), transparent 72%),
-      radial-gradient(35% 60% at 85% 80%, hsl(var(--h2, 200) 70% 45% / 0.12), transparent 72%);
+      radial-gradient(ellipse at 50% 90%, rgba($player-glow, 0.28), transparent 72%),
+      radial-gradient(ellipse at 50% 40%, rgba($player-glow, 0.12), transparent 80%);
     pointer-events: none;
   }
 
@@ -49,14 +53,14 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   margin-inline: auto;
+  box-shadow:
+    0 0 0 1px rgba($player-glow, 0.25),
+    0 24px 60px -30px rgba($player-glow, 0.55);
   background: #000;
 
   @include respond("md") {
     max-width: max(480px, calc((100dvh - var(--nav-height) - #{space(20)}) * 16 / 9));
     border-radius: radius("xl");
-    box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.06),
-      0 30px 90px -20px rgba(0, 0, 0, 0.85);
   }
 
   &:fullscreen {
@@ -80,7 +84,6 @@
     height: min(56.25vw, calc(100dvh - var(--nav-height) - #{space(10)}));
     aspect-ratio: auto;
     border-radius: 0;
-    box-shadow: none;
   }
 }
 
