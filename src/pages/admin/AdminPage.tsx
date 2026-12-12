@@ -1,3 +1,4 @@
+import { useSessionCache } from "@/app/SessionCache";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Activity,
@@ -44,6 +45,7 @@ type PendingConfirm = {
 };
 
 export function AdminPage() {
+  const cache = useSessionCache();
   const { isSuperAdmin } = useCurrentUser();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -195,6 +197,7 @@ export function AdminPage() {
     setActionError(null);
     try {
       const result = await api.rescanMovies();
+      cache.invalidateLibrary();
       setServerNote(`Library rescanned: ${plural(result.discovered, "file")} found.`);
       await load();
     } catch (cause) {
@@ -210,6 +213,7 @@ export function AdminPage() {
     setActionError(null);
     try {
       const updated = await api.refreshCatalog();
+      cache.invalidateLibrary();
       setCatalog(updated);
       setServerNote(
         updated.connected

@@ -1,3 +1,4 @@
+import { SessionCacheProvider } from "./SessionCache";
 import { RotateCw } from "lucide-react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { Notice } from "@/components/feedback/Notice";
@@ -36,8 +37,10 @@ export function RequireAccount() {
     return <Navigate to={paths.choosePassword} replace state={{ next: here }} />;
   }
   return (
-    <ActivityProvider>
-      <Outlet />
-    </ActivityProvider>
+    <SessionCacheProvider key={user.id}>
+      <ActivityProvider>
+        <Outlet />
+      </ActivityProvider>
+    </SessionCacheProvider>
   );
 }

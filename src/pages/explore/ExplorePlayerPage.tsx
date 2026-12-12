@@ -1,3 +1,4 @@
+import { useSessionCache } from "@/app/SessionCache";
 import { useEffect, useMemo, useState } from "react";
 import { RotateCw } from "lucide-react";
 import { useParams, useSearchParams } from "react-router";
@@ -66,6 +67,7 @@ export function ExplorePlayerPage() {
   const requested = Number(params.get("ep"));
   const index = Number.isSafeInteger(requested) && requested >= 0 ? requested : 0;
   const { user } = useCurrentUser();
+  const cache = useSessionCache();
   const [stream, setStream] = useState<ExploreStreamResponse | null>(null);
   const [season, setSeason] = useState<ExploreSeasonEpisodesResponse | null>(null);
   const [failed, setFailed] = useState(false);
@@ -74,6 +76,17 @@ export function ExplorePlayerPage() {
     const controller = new AbortController();
     const { signal } = controller;
     setFailed(false);
+    const prepared = cache.stream;
+    if (
+      !retry &&
+      prepared &&
+      prepared.until > Date.now() &&
+      prepared.result.slug === slug &&
+      prepared.result.episode_index === index
+    ) {
+      setStream(prepared.result);
+      return;
+    }
     api
       .exploreStream(slug, index, signal)
       .then((result) => {
@@ -83,7 +96,7 @@ export function ExplorePlayerPage() {
         if (!signal.aborted) setFailed(true);
       });
     return () => controller.abort();
-  }, [slug, index, retry]);
+  }, [slug, index, retry, cache]);
   const series = stream && (stream.episode_count > 1 || stream.kind === "show");
   useEffect(() => {
     if (!series) return;

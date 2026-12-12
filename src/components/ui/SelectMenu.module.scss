@@ -64,9 +64,13 @@
   position: absolute;
   z-index: z("overlay");
   top: calc(100% + #{space(2)});
-  display: grid;
-  gap: 2px;
-  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: min(210px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: 320px;
+  overflow: hidden;
   padding: space(2);
   background: rgba(20, 22, 30, 0.96);
   border-color: color("border-strong");
@@ -76,14 +80,81 @@
   @include enter(pop-in, "fast", 0ms, $ease-spring);
 }
 
+.searchable {
+  animation: none;
+  width: min(280px, calc(100vw - 24px));
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  padding-inline: space(3) space(2);
+  margin-bottom: space(2);
+  border: 1px solid color("border-strong");
+  border-radius: radius("md");
+  background: color("bg");
+  color: color("text-muted");
+  &:focus-within {
+    border-color: color("accent");
+  }
+  svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+  input {
+    height: 40px;
+    min-width: 0;
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-size: 16px;
+    color: color("text");
+  }
+  button {
+    @include reset-button;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    color: color("text-muted");
+    &:hover {
+      color: color("text");
+    }
+  }
+}
+
+.options {
+  position: relative;
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+
+.empty {
+  padding: space(4);
+  text-align: center;
+  @include muted("sm");
+}
+
 .right {
-  right: 0;
   transform-origin: top right;
 }
 
 .left {
   left: 0;
   transform-origin: top left;
+}
+
+.above {
+  top: auto;
+  bottom: calc(100% + #{space(2)});
+  transform-origin: bottom center;
 }
 
 .option {

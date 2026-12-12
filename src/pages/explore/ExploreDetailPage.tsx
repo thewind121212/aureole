@@ -1,3 +1,4 @@
+import { useSessionCache } from "@/app/SessionCache";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
@@ -8,7 +9,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  Dices,
+  Layers,
   Download,
   ExternalLink,
   HardDrive,
@@ -20,7 +21,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import {
   api,
   type ExploreDownloadJob,
@@ -61,14 +62,12 @@ interface TrailEntry {
 /** Movie/show discovery detail + on-demand season episode downloads (Vietsub) + Movie Radio. */
 export function ExploreDetailPage() {
   const { slug = "" } = useParams();
-  const navigate = useNavigate();
 
   const [data, setData] = useState<ExploreRadioResponse | null>(() => (slug ? getCachedRadio(slug) : null));
   const [loading, setLoading] = useState(() => !(slug && getCachedRadio(slug)));
   const [error, setError] = useState<string | null>(null);
   const [retryTick, setRetryTick] = useState(0);
   const [trail, setTrail] = useState<TrailEntry[]>([]);
-  const [shuffling, setShuffling] = useState(false);
 
   // Expanded season panel (collapsed by default; click a season to fetch episodes on demand).
   const [expandedSeasonSlug, setExpandedSeasonSlug] = useState<string | null>(null);
@@ -120,20 +119,23 @@ export function ExploreDetailPage() {
 
   // Whether the opened movie (or the opened season's first episode) streams in the browser.
   const [streamable, setStreamable] = useState<{ slug: string; ok: boolean } | null>(null);
+  const cache = useSessionCache();
   const seedSlug = data?.seed.slug;
   useEffect(() => {
     if (!seedSlug) return;
     const controller = new AbortController();
     api
       .exploreStream(seedSlug, 0, controller.signal)
-      .then(() => {
-        if (!controller.signal.aborted) setStreamable({ slug: seedSlug, ok: true });
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        cache.stream = { result, until: Date.now() + 30_000 };
+        setStreamable({ slug: seedSlug, ok: true });
       })
       .catch(() => {
         if (!controller.signal.aborted) setStreamable({ slug: seedSlug, ok: false });
       });
     return () => controller.abort();
-  }, [seedSlug]);
+  }, [seedSlug, cache]);
 
   useEffect(() => {
     setExpandedSeasonSlug(null);
@@ -243,19 +245,6 @@ export function ExploreDetailPage() {
     return () => controller.abort();
   }, [expandedSeasonSlug, expandedSeason?.season_num, cachedEpisodes, episodesRetryTick]);
 
-  const handleShuffleRadio = async () => {
-    if (shuffling) return;
-    setShuffling(true);
-    try {
-      const { slug: nextSlug } = await api.exploreSurprise();
-      navigate(paths.exploreRadio(nextSlug));
-    } catch {
-      // Ignore temporary errors.
-    } finally {
-      setShuffling(false);
-    }
-  };
-
   const handleDownload = async (targetSlug: string, episodeIdx?: number) => {
     const key = episodeIdx !== undefined ? `${targetSlug}:${episodeIdx}` : targetSlug;
     if (startingKey === key) return;
@@ -334,7 +323,13 @@ export function ExploreDetailPage() {
 
   return (
     <>
-      <HeroFrame seed={seed.name} backdrop={seed.backdrop} trailer={trailer} aria-label={seed.name}>
+      <HeroFrame
+        seed={seed.name}
+        poster={seed.poster ?? null}
+        backdrop={seed.backdrop}
+        trailer={trailer}
+        aria-label={seed.name}
+      >
         <div className={styles.navBar}>
           <Link to={paths.home} className={styles.backLink}>
             <ArrowLeft aria-hidden /> Back to Home
@@ -387,7 +382,7 @@ export function ExploreDetailPage() {
           {seed.genres.map((g) => (
             <Link
               key={g.slug}
-              to={`${paths.home}?genres=${encodeURIComponent(g.slug)}#discover`}
+              to={`${paths.allMovie}?genres=${encodeURIComponent(g.slug)}`}
               className={styles.tagPill}
             >
               {g.name}
@@ -396,7 +391,7 @@ export function ExploreDetailPage() {
           {seed.countries.map((c) => (
             <Link
               key={c.slug}
-              to={`${paths.home}?countries=${encodeURIComponent(c.slug)}#discover`}
+              to={`${paths.allMovie}?countries=${encodeURIComponent(c.slug)}`}
               className={cx(styles.tagPill, styles.countryPill)}
             >
               {c.name}
@@ -462,9 +457,9 @@ export function ExploreDetailPage() {
             </ButtonAnchor>
           )}
 
-          <Button variant="ghost" size="lg" icon={Dices} disabled={shuffling} onClick={handleShuffleRadio}>
-            {shuffling ? "Tuning..." : "Surprise station"}
-          </Button>
+          <ButtonAnchor variant="ghost" size="lg" icon={Layers} href="#similar-titles">
+            More like that
+          </ButtonAnchor>
         </div>
 
         {!isShow &&
@@ -711,7 +706,7 @@ export function ExploreDetailPage() {
           </section>
         )}
 
-        <section className={styles.radioSection} aria-label="Movie Radio similar picks">
+        <section id="similar-titles" className={styles.radioSection} aria-label="Similar titles">
           <div className={styles.radioHeader}>
             <div>
               <h2 className={styles.radioTitle}>

@@ -142,7 +142,6 @@ export function GlobalSearch({ initial = "" }: { initial?: string }) {
       <button className={ui.cancel} type="button" onClick={close}>
         Cancel
       </button>
-      <p className={styles.searchHint}>Search your library and Explore</p>
       {visible && (
         <div
           className={ui.results}

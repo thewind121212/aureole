@@ -738,6 +738,7 @@
 // ------------------------------------------------------------- Radio Section
 
 .radioSection {
+  scroll-margin-top: calc(var(--nav-height) + #{space(4)});
   display: grid;
   gap: space(5);
 }

@@ -4,7 +4,6 @@ import { useActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { showCard } from "@/components/media/cardModels";
 import { ContinueCard } from "@/components/media/ContinueCard";
-import { DownloadingPosterCard } from "@/components/media/DownloadingPosterCard";
 import { MediaCard } from "@/components/media/MediaCard";
 import { MediaRail } from "@/components/media/MediaRail";
 import { RailSkeleton } from "@/components/media/RailSkeleton";
@@ -18,7 +17,7 @@ import { ExplorePage } from "../explore/ExplorePage";
 import styles from "./HomePage.module.scss";
 
 export function HomePage() {
-  const { status, error, reload, library, pending, forgetProgress } = useSearchLibrary();
+  const { status, error, reload, library, forgetProgress } = useSearchLibrary();
   const { isSuperAdmin } = useCurrentUser();
   const activity = useActivity();
   const [forgetting, setForgetting] = useState<string | null>(null);
@@ -42,7 +41,7 @@ export function HomePage() {
     <ExplorePage
       featured={featured}
       libraryLoading={status === "loading"}
-      beforeTabs={
+      beforeRecommendations={
         <>
           {error && (
             <Notice
@@ -84,17 +83,6 @@ export function HomePage() {
             </div>
           )}
           <ChapterScanBanner scan={activity?.chapter_scan} />
-          {pending.length > 0 && (
-            <MediaRail title="Downloading" total={pending.length} shape="poster-lg">
-              {pending.map(({ group, card }) =>
-                group ? (
-                  <DownloadingPosterCard key={group.titleId} group={group} />
-                ) : (
-                  <MediaCard key={card.id} data={card} size="lg" />
-                ),
-              )}
-            </MediaRail>
-          )}
         </>
       }
       afterRecommended={

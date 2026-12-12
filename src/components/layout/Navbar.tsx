@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Activity, Search, ShieldCheck } from "lucide-react";
+import { Activity, ShieldCheck } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { useActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
@@ -13,6 +13,7 @@ import styles from "./Navbar.module.scss";
 
 const links = [
   { to: paths.home, label: "Home", end: true },
+  { to: paths.allMovie, label: "All Movie", end: true },
   { to: paths.movies, label: "Movies", end: false },
   { to: paths.shows, label: "TV Shows", end: false },
   { to: paths.live, label: "Live TV", end: false },
@@ -80,11 +81,6 @@ export function Navbar() {
         </nav>
 
         <div className={styles.actions}>
-          <IconButton
-            icon={Search}
-            label="Search library and Explore"
-            onClick={() => navigate(paths.search(), { state: { focusSearch: Date.now() } })}
-          />
           <div className={styles.activityWrap}>
             <IconButton
               icon={Activity}

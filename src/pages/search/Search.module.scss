@@ -1,6 +1,6 @@
 .results {
   position: absolute;
-  top: calc(100% - #{space(4)});
+  top: calc(100% + #{space(2)});
   width: 100%;
   max-height: min(42dvh, 390px);
   overflow: auto;

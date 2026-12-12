@@ -1,3 +1,4 @@
+import { HeroPlaceholder } from "@/components/media/HeroSkeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
@@ -335,83 +336,96 @@ export function BrowsePage({ kind }: { kind: Kind }) {
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
   return (
     <>
-      {spotlight && (
-        <HeroFrame seed={spotlight.title} backdrop={spotlight.backdrop} trailer={trailer} aria-label="Featured pick">
-          <p className={hero.eyebrow}>
-            {spotlight.status === "in-progress" ? "Continue watching" : "Featured"} · {text.title}
-          </p>
-          <h2 className={hero.title}>
-            {spotlight.logo && failedLogo !== spotlight.logo ? (
-              <img
-                src={spotlight.logo}
-                alt={spotlight.title}
-                className={hero.logo}
-                onError={() => setFailedLogo(spotlight.logo)}
-              />
-            ) : (
-              spotlight.title
-            )}
-          </h2>
-          <span className={hero.underline} aria-hidden />
-          <ul className={hero.meta}>
-            {spotlight.meta.map((part) => (
-              <li key={part}>{part}</li>
-            ))}
-            {spotlight.score !== null && (
-              <li>
-                <Star className={hero.star} aria-hidden />
-                {spotlight.score.toFixed(1)}
-              </li>
-            )}
-            {spotlight.genres.length > 0 && <li>{spotlight.genres.join(" · ")}</li>}
-            {spotlight.quality && (
-              <li>
-                <Badge tone="glow">{spotlight.quality}</Badge>
-              </li>
-            )}
-          </ul>
-          {spotlight.overview && <p className={cx(hero.summary, hero.overview)}>{spotlight.overview}</p>}
-          {(spotlight.progressPercent !== undefined || spotlight.status === "watched") && (
-            <div className={styles.spotlightProgress}>
-              <div className={styles.spotlightProgressRow}>
-                <span className={cx(styles.progressTag, spotlight.status === "watched" && styles.progressDone)}>
-                  {spotlight.status === "watched" && <Check aria-hidden />}
-                  {spotlight.progressLabel}
-                </span>
-                {spotlight.progressPercent !== undefined && !spotlight.progressLabel?.includes("%") && (
-                  <span className={styles.progressPct}>{Math.round(spotlight.progressPercent)}%</span>
+      {(spotlight || status === "loading") && (
+        <HeroFrame
+          seed={spotlight?.title ?? "Aureole"}
+          poster={spotlight ? (spotlight.poster ?? null) : undefined}
+          backdrop={spotlight?.backdrop}
+          trailer={trailer}
+          aria-label="Featured pick"
+        >
+          {spotlight ? (
+            <>
+              <p className={hero.eyebrow}>
+                {spotlight.status === "in-progress" ? "Continue watching" : "Featured"} · {text.title}
+              </p>
+              <h2 className={hero.title}>
+                {spotlight.logo && failedLogo !== spotlight.logo ? (
+                  <img
+                    src={spotlight.logo}
+                    alt={spotlight.title}
+                    className={hero.logo}
+                    onError={() => setFailedLogo(spotlight.logo)}
+                  />
+                ) : (
+                  spotlight.title
+                )}
+              </h2>
+              <span className={hero.underline} aria-hidden />
+              <ul className={hero.meta}>
+                {spotlight.meta.map((part) => (
+                  <li key={part}>{part}</li>
+                ))}
+                {spotlight.score !== null && (
+                  <li>
+                    <Star className={hero.star} aria-hidden />
+                    {spotlight.score.toFixed(1)}
+                  </li>
+                )}
+                {spotlight.genres.length > 0 && <li>{spotlight.genres.join(" · ")}</li>}
+                {spotlight.quality && (
+                  <li>
+                    <Badge tone="glow">{spotlight.quality}</Badge>
+                  </li>
+                )}
+              </ul>
+              {spotlight.overview && <p className={cx(hero.summary, hero.overview)}>{spotlight.overview}</p>}
+              {(spotlight.progressPercent !== undefined || spotlight.status === "watched") && (
+                <div className={styles.spotlightProgress}>
+                  <div className={styles.spotlightProgressRow}>
+                    <span className={cx(styles.progressTag, spotlight.status === "watched" && styles.progressDone)}>
+                      {spotlight.status === "watched" && <Check aria-hidden />}
+                      {spotlight.progressLabel}
+                    </span>
+                    {spotlight.progressPercent !== undefined && !spotlight.progressLabel?.includes("%") && (
+                      <span className={styles.progressPct}>{Math.round(spotlight.progressPercent)}%</span>
+                    )}
+                  </div>
+                  <ProgressBar
+                    value={spotlight.status === "watched" ? 100 : (spotlight.progressPercent ?? 0)}
+                    label={spotlight.progressLabel ?? "Watch progress"}
+                  />
+                </div>
+              )}
+
+              <div className={hero.actions}>
+                {spotlight.playTo && (
+                  <ButtonLink to={spotlight.playTo} size="lg" icon={Play}>
+                    {spotlight.playLabel}
+                  </ButtonLink>
+                )}
+                <ButtonLink to={spotlight.to} variant="secondary" size="lg" icon={Info}>
+                  Details
+                </ButtonLink>
+                {trailer.button}
+                {spotlightPool.length > 1 && (
+                  <Button variant="ghost" size="lg" icon={Shuffle} onClick={shuffleSpotlight}>
+                    Surprise me
+                  </Button>
                 )}
               </div>
-              <ProgressBar
-                value={spotlight.status === "watched" ? 100 : (spotlight.progressPercent ?? 0)}
-                label={spotlight.progressLabel ?? "Watch progress"}
-              />
-            </div>
+            </>
+          ) : (
+            <HeroPlaceholder label={`Loading ${text.title}`} />
           )}
-
-          <div className={hero.actions}>
-            {spotlight.playTo && (
-              <ButtonLink to={spotlight.playTo} size="lg" icon={Play}>
-                {spotlight.playLabel}
-              </ButtonLink>
-            )}
-            <ButtonLink to={spotlight.to} variant="secondary" size="lg" icon={Info}>
-              Details
-            </ButtonLink>
-            {trailer.button}
-            {spotlightPool.length > 1 && (
-              <Button variant="ghost" size="lg" icon={Shuffle} onClick={shuffleSpotlight}>
-                Surprise me
-              </Button>
-            )}
-          </div>
           <GlobalSearch />
         </HeroFrame>
       )}
       <div className={cx("container", styles.page)}>
         {status === "loading" && (
           <>
-            <Skeleton className={styles.spotlightSkeleton} />
+            <Skeleton className={styles.headingSkeleton} />
+            <Skeleton className={styles.toolbarSkeleton} />
             <div className={styles.grid} role="status">
               <span className="visually-hidden">Loading</span>
               {Array.from({ length: 10 }, (_, i) => (

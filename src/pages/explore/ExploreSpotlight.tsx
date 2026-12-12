@@ -83,6 +83,7 @@ export function ExploreSpotlight({
   return (
     <HeroFrame
       seed={item?.name ?? "Explore"}
+      poster={item ? (item.poster ?? null) : undefined}
       backdrop={item?.backdrop}
       trailer={trailer}
       aria-label="Explore spotlight"

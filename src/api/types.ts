@@ -551,6 +551,8 @@ export interface ExploreFacetsResponse {
 }
 
 export interface ExploreCatalogParams {
+  /** Single page of suggestions. Totals cover this preview only. */
+  preview?: boolean;
   q?: string;
   kind?: ExploreKind;
   genres?: string[];

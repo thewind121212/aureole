@@ -41,7 +41,7 @@ import { ExploreCard as MediaCard } from "./AvailableCard";
 import { MediaRail } from "@/components/media/MediaRail";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { ChoiceGroup, type Choice } from "@/components/ui/ChoiceGroup";
+import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { SelectMenu, type SelectOption } from "@/components/ui/SelectMenu";
 import { cx } from "@/lib/cx";
 import {
@@ -62,15 +62,13 @@ import {
   updateCachedCatalogScroll,
 } from "./exploreCache";
 import { exploreToMediaCard, radioToMediaCard } from "./exploreCard";
-import { ExploreCardSkeleton, ExploreGridSkeleton, ExploreRailSkeleton } from "./ExploreSkeletons";
+import { ExploreGridPlaceholders, ExploreGridSkeleton, ExploreRailSkeleton } from "./ExploreSkeletons";
 import { ExploreSpotlight } from "./ExploreSpotlight";
 import { DEFAULT_TASTE_PREFS, isTasteCustomized, TuneTasteModal } from "./TuneTasteModal";
 import { WhatsNewRails } from "./WhatsNewRails";
 import styles from "./ExplorePage.module.scss";
 
 const PAGE_SIZE = 36;
-
-type ExploreTab = "recommended" | "browse";
 
 const SORT_OPTIONS: readonly SelectOption<ExploreSort>[] = [
   { value: "recommended", label: "Recommended for you" },
@@ -270,25 +268,25 @@ function formatCount(n: number): string {
   return n.toLocaleString("en-US");
 }
 
-/** Explore: 2-tab discovery experience — Netflix-style Recommended rails (+ clean filter-free Collections) & full Browse All catalog. */
 export function ExplorePage({
-  featured,
-  libraryLoading,
-  beforeTabs,
+  catalog = false,
+  featured = null,
+  libraryLoading = false,
+  beforeRecommendations,
   afterRecommended,
 }: {
-  featured: Featured | null;
-  libraryLoading: boolean;
-  beforeTabs: ReactNode;
-  afterRecommended: ReactNode;
+  catalog?: boolean;
+  featured?: Featured | null;
+  libraryLoading?: boolean;
+  beforeRecommendations?: ReactNode;
+  afterRecommended?: ReactNode;
 }) {
   const navigate = useNavigate();
   const navigation = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  const tabParam = searchParams.get("tab");
-  const collectionParam = searchParams.get("collection");
+  const collectionParam = catalog ? null : searchParams.get("collection");
   const activeCollection = useMemo(() => resolveCollection(collectionParam), [collectionParam]);
 
   const kind = (searchParams.get("kind") as ExploreKind) || "all";
@@ -308,12 +306,7 @@ export function ExplorePage({
   const hasActiveFilters = Boolean(
     query || kind !== "all" || genres.length > 0 || country || era !== "any" || minRating !== "0" || lang || theatrical,
   );
-  const activeTab: ExploreTab = activeCollection
-    ? "recommended"
-    : tabParam === "browse" || hasActiveFilters || sort !== "recommended"
-      ? "browse"
-      : "recommended";
-  const needsCatalogGrid = activeTab === "browse" || Boolean(activeCollection);
+  const needsCatalogGrid = catalog || Boolean(activeCollection);
 
   const [showAllGenres, setShowAllGenres] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(true);
@@ -339,7 +332,7 @@ export function ExplorePage({
   const [prefsError, setPrefsError] = useState<string | null>(null);
   const [prefsTick, setPrefsTick] = useState(0);
 
-  // Infinite scroll state (shared cleanly by Browse All and filter-free Collection view)
+  // Infinite scroll state (shared cleanly by the catalog and filter-free Collection view)
   const [items, setItems] = useState<ExploreTitle[]>(() => initialCatalog?.items ?? []);
   const [totalItems, setTotalItems] = useState(() => initialCatalog?.totalItems ?? 0);
   const [page, setPage] = useState(() => initialCatalog?.page ?? 1);
@@ -412,7 +405,6 @@ export function ExplorePage({
       const next = new URLSearchParams(searchParams);
       next.delete("page");
       next.delete("collection");
-      next.set("tab", "browse");
       for (const [k, v] of Object.entries(patch)) {
         if (!v || v === "all" || v === "any" || v === "0") {
           if (k === "genre_mode" && v === "any") {
@@ -431,7 +423,7 @@ export function ExplorePage({
 
   const openBrowseWith = useCallback(
     (params: Record<string, string>) => {
-      const next = new URLSearchParams({ tab: "browse", ...params });
+      const next = new URLSearchParams(params);
       setSearchParams(next, { replace: true, preventScrollReset: true });
       requestAnimationFrame(() => scrollToSection("discover"));
     },
@@ -454,47 +446,42 @@ export function ExplorePage({
     });
   }, [setSearchParams]);
 
-  const switchTab = useCallback(
-    (nextTab: ExploreTab) => {
-      if (nextTab === activeTab && !activeCollection) return;
-      if (nextTab === "recommended") {
-        setSearchParams(new URLSearchParams(), { replace: true, preventScrollReset: true });
-      } else {
-        setSearchParams(new URLSearchParams({ tab: "browse" }), { replace: true, preventScrollReset: true });
-      }
-      requestAnimationFrame(() => scrollToSection("discover"));
-    },
-    [activeTab, activeCollection, setSearchParams],
-  );
-
-  // Load facets once per session (and poll gently only while background indexing is active).
+  // Home only needs the filter lists when the taste editor opens.
+  const needsFacets = catalog || tasteModalOpen;
   useEffect(() => {
+    if (!needsFacets) return;
     const cached = reloadTick === 0 ? getCachedFacets() : null;
-    if (cached && !cached.sync.syncing && cached.sync.indexed >= 200) {
+    if (cached && !cached.sync.syncing && cached.sync.indexed > 0) {
       setFacets(cached);
       return;
     }
-    let cancelled = false;
+    let controller: AbortController | undefined;
     let timer: number | undefined;
-    const load = () => {
-      api
-        .exploreFacets()
-        .then((data) => {
-          if (cancelled) return;
-          setCachedFacets(data);
-          setFacets(data);
-          if (data.sync.syncing || data.sync.indexed < 200) {
-            timer = window.setTimeout(load, 4500);
-          }
-        })
-        .catch(() => undefined);
+    const load = async () => {
+      window.clearTimeout(timer);
+      controller?.abort();
+      if (document.hidden) return;
+      const request = new AbortController();
+      controller = request;
+      try {
+        const data = await api.exploreFacets(request.signal);
+        if (request.signal.aborted) return;
+        setCachedFacets(data);
+        setFacets(data);
+        if (data.sync.syncing || !data.sync.indexed) timer = window.setTimeout(load, 4500);
+        else document.removeEventListener("visibilitychange", load);
+      } catch {
+        // Keep any previously loaded filters available.
+      }
     };
-    load();
+    document.addEventListener("visibilitychange", load);
+    void load();
     return () => {
-      cancelled = true;
+      document.removeEventListener("visibilitychange", load);
+      controller?.abort();
       window.clearTimeout(timer);
     };
-  }, [reloadTick]);
+  }, [needsFacets, reloadTick]);
 
   // Load per-user Tune Taste preferences once per session.
   useEffect(() => {
@@ -517,6 +504,7 @@ export function ExplorePage({
 
   // 1. Fast local-SQLite Spotlight + Trending + Hidden Gems + Acclaimed (paints immediately, zero upstream calls).
   useEffect(() => {
+    if (catalog) return;
     const cached = getCachedDiscovery();
     if (cached) {
       setDiscovery(cached);
@@ -537,10 +525,11 @@ export function ExplorePage({
         if (!controller.signal.aborted) setDiscoveryLoading(false);
       });
     return () => controller.abort();
-  }, [reloadTick, prefsTick]);
+  }, [catalog, reloadTick, prefsTick]);
 
   // 2. Independent personalized "Recommended for you" rail (streams in without blocking Spotlight or Trending).
   useEffect(() => {
+    if (catalog) return;
     const cached = getCachedForYou();
     if (cached) {
       setForYou(cached);
@@ -561,11 +550,11 @@ export function ExplorePage({
         if (!controller.signal.aborted) setForYouLoading(false);
       });
     return () => controller.abort();
-  }, [reloadTick, prefsTick]);
+  }, [catalog, reloadTick, prefsTick]);
 
   // 3. Lazy-load "Because you watched" only when the user scrolls near it (never blocks top-of-page paint).
   useEffect(() => {
-    if (activeTab !== "recommended" || activeCollection || becauseVisible) return;
+    if (needsCatalogGrid || becauseVisible) return;
     const node = becauseSlotRef.current;
     if (!node) return;
     const observer = new IntersectionObserver(
@@ -579,7 +568,7 @@ export function ExplorePage({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [activeTab, activeCollection, becauseVisible]);
+  }, [needsCatalogGrid, becauseVisible]);
 
   useEffect(() => {
     if (!becauseVisible) return;
@@ -605,7 +594,7 @@ export function ExplorePage({
     return () => controller.abort();
   }, [becauseVisible, reloadTick, prefsTick]);
 
-  // Fetch page 1 for Browse All or an opened Collection (instant hit if already cached).
+  // Fetch page 1 for the catalog or an opened Collection (instant hit if already cached).
   useEffect(() => {
     if (!needsCatalogGrid) return;
     const cached = getCachedCatalog(baseFilterKey);
@@ -656,7 +645,7 @@ export function ExplorePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsCatalogGrid, filterKey]);
 
-  // Fetch subsequent pages on infinite scroll (for Browse All or Collection view).
+  // Fetch subsequent pages on infinite scroll (for the catalog or Collection view).
   useEffect(() => {
     if (!needsCatalogGrid || page <= 1 || page <= loadedPageRef.current) return;
     const controller = new AbortController();
@@ -716,7 +705,7 @@ export function ExplorePage({
   };
 
   const clearFilters = () => {
-    setSearchParams(new URLSearchParams({ tab: "browse" }), { replace: true, preventScrollReset: true });
+    setSearchParams(new URLSearchParams(), { replace: true, preventScrollReset: true });
   };
 
   const handleSaveTastePrefs = async (next: ExploreTastePrefs) => {
@@ -751,7 +740,7 @@ export function ExplorePage({
 
   const countryOptions = useMemo<SelectOption<string>[]>(() => {
     const list: SelectOption<string>[] = [{ value: "", label: "Any country" }];
-    for (const c of facets?.countries.slice(0, 30) ?? []) {
+    for (const c of facets?.countries ?? []) {
       list.push({ value: c.slug, label: `${c.name} (${formatCount(c.count)})` });
     }
     return list;
@@ -763,30 +752,26 @@ export function ExplorePage({
   }, [facets, showAllGenres]);
 
   const sync = facets?.sync;
+  const hasTitles = sync?.indexed || discovery?.spotlight.length || discovery?.trending.length ||
+    discovery?.hidden_gems.length || discovery?.acclaimed.length;
   const syncPct = sync && sync.target > 0 ? Math.min(100, Math.round((sync.indexed / sync.target) * 100)) : 0;
-
-  const tabChoices = useMemo<readonly Choice<ExploreTab>[]>(
-    () => [
-      { value: "recommended", label: "Recommended" },
-      { value: "browse", label: "Browse All", count: sync && sync.indexed > 0 ? sync.indexed : undefined },
-    ],
-    [sync],
-  );
 
   return (
     <>
-      <ExploreSpotlight
-        featured={featured}
-        libraryLoading={libraryLoading}
-        items={discovery?.spotlight ?? []}
-        compact={Boolean(activeCollection)}
-        loading={discoveryLoading}
-      />
+      {!catalog && (
+        <ExploreSpotlight
+          featured={featured}
+          libraryLoading={libraryLoading}
+          items={discovery?.spotlight ?? []}
+          compact={Boolean(activeCollection)}
+          loading={discoveryLoading}
+        />
+      )}
       <div className={cx("container", styles.page)}>
-        {!activeCollection && beforeTabs}
+        {!needsCatalogGrid && beforeRecommendations}
         <header id="discover" className={styles.hero}>
-          <ChoiceGroup label="Discover" variant="tabs" choices={tabChoices} value={activeTab} onChange={switchTab} />
-          {sync?.syncing && (
+          {catalog && <h1 className={styles.title}>All Movie</h1>}
+          {catalog && sync?.syncing && (
             <Badge tone="glow">
               Syncing {formatCount(sync.indexed)} / {formatCount(sync.target)} ({syncPct}%)
             </Badge>
@@ -808,7 +793,7 @@ export function ExplorePage({
             <Button
               variant="primary"
               icon={Dices}
-              disabled={surpriseLoading || !sync || sync.indexed === 0}
+              disabled={surpriseLoading || !hasTitles}
               onClick={handleSurpriseRadio}
             >
               {surpriseLoading ? "Tuning..." : "Surprise Radio"}
@@ -837,7 +822,7 @@ export function ExplorePage({
               )}
             </div>
 
-            {loadingInitial && <ExploreGridSkeleton count={10} label={`Loading ${activeCollection.title}`} />}
+            {loadingInitial && <ExploreGridSkeleton label={`Loading ${activeCollection.title}`} />}
 
             {!loadingInitial && error && (
               <Notice
@@ -879,12 +864,7 @@ export function ExplorePage({
                       <MediaCard data={exploreToMediaCard(item)} size="lg" />
                     </li>
                   ))}
-                  {loadingMore &&
-                    Array.from({ length: 5 }, (_, i) => (
-                      <li key={`more-${i}`}>
-                        <ExploreCardSkeleton />
-                      </li>
-                    ))}
+                  {loadingMore && <ExploreGridPlaceholders existing={items.length} />}
                 </ul>
 
                 <div ref={sentinelRef} className={styles.sentinel} aria-hidden />
@@ -895,7 +875,7 @@ export function ExplorePage({
               </>
             )}
           </section>
-        ) : activeTab === "recommended" ? (
+        ) : !catalog ? (
           <div className={styles.discoveryHub}>
             {/* What's new: arrivals and new episodes found by the hourly refresh */}
             <WhatsNewRails />
@@ -1113,6 +1093,8 @@ export function ExplorePage({
                   <div className={styles.selectRow}>
                     <SelectMenu
                       label="Country"
+                      searchable
+                      align="left"
                       options={countryOptions}
                       value={country}
                       onChange={(next) => updateParams({ countries: next || null })}
@@ -1131,6 +1113,7 @@ export function ExplorePage({
                     />
                     <SelectMenu
                       label="Language"
+                      searchable
                       options={LANG_OPTIONS}
                       value={lang}
                       onChange={(next) => updateParams({ lang: next || null })}
@@ -1204,7 +1187,7 @@ export function ExplorePage({
               )}
             </div>
 
-            {loadingInitial && <ExploreGridSkeleton count={10} label="Loading Explore titles" />}
+            {loadingInitial && <ExploreGridSkeleton label="Loading Explore titles" />}
 
             {!loadingInitial && error && (
               <Notice
@@ -1269,12 +1252,7 @@ export function ExplorePage({
                       <MediaCard data={exploreToMediaCard(item)} size="lg" />
                     </li>
                   ))}
-                  {loadingMore &&
-                    Array.from({ length: 5 }, (_, i) => (
-                      <li key={`more-${i}`}>
-                        <ExploreCardSkeleton />
-                      </li>
-                    ))}
+                  {loadingMore && <ExploreGridPlaceholders existing={items.length} />}
                 </ul>
 
                 <div ref={sentinelRef} className={styles.sentinel} aria-hidden />

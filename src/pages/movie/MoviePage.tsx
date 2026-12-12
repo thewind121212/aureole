@@ -20,6 +20,7 @@ import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
+import { HeroSkeleton } from "@/components/media/HeroSkeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
@@ -45,7 +46,7 @@ export function MoviePage() {
   const { status, error, reload, library, forgetProgress } = useLibrary();
   const item = library?.items.find((candidate) => candidate.id === movieId && candidate.kind === "movie");
 
-  if (status === "loading") return <MovieSkeleton />;
+  if (status === "loading") return <HeroSkeleton label="Loading the movie" />;
   if (error) {
     return (
       <div className={cx("container", styles.message)}>
@@ -201,7 +202,13 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
 
   return (
     <article style={artStyle(item.name)}>
-      <HeroFrame seed={item.name} backdrop={backdrop} trailer={trailer} aria-label={item.name}>
+      <HeroFrame
+        seed={item.name}
+        poster={title?.poster_url ?? null}
+        backdrop={backdrop}
+        trailer={trailer}
+        aria-label={item.name}
+      >
         <p className={hero.eyebrow}>Movie</p>
         <h1 className={hero.title}>
           {title?.logo_url && !logoFailed ? (
@@ -505,18 +512,4 @@ function formatAudioTrack(track: MediaProbe["audio_tracks"][number]): string {
 
 function formatOffsetShort(ms: number): string {
   return `${ms > 0 ? "+" : "−"}${(Math.abs(ms) / 1000).toFixed(1)}s`;
-}
-
-function MovieSkeleton() {
-  return (
-    <div className={cx("container", styles.skeleton)} role="status">
-      <span className="visually-hidden">Loading the movie</span>
-      <Skeleton className={styles.skeletonPoster} />
-      <div className={styles.skeletonCopy}>
-        <Skeleton className={styles.skeletonTitle} />
-        <Skeleton className={styles.skeletonLine} />
-        <Skeleton className={styles.skeletonLine} />
-      </div>
-    </div>
-  );
 }

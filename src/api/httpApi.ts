@@ -100,6 +100,7 @@ export const httpApi: AureoleApi = {
   exploreCatalog: (params, signal) => {
     const query = new URLSearchParams();
     if (params.q?.trim()) query.set("q", params.q.trim());
+    if (params.preview) query.set("preview", "true");
     if (params.kind && params.kind !== "all") query.set("kind", params.kind);
     if (params.genres && params.genres.length > 0) query.set("genres", params.genres.join(","));
     if (params.genre_mode && params.genre_mode !== "all") query.set("genre_mode", params.genre_mode);

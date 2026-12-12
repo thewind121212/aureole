@@ -13,7 +13,7 @@ import styles from "./WatchPage.module.scss";
 export function WatchPage() {
   const { movieId = "" } = useParams();
   const [params] = useSearchParams();
-  const { status, error, reload, library } = useLibrary();
+  const { status, error, reload, library } = useLibrary({ playback: true });
   // The library reloads by itself when HolyArrs changes files. If it swaps
   // the file being watched for a better copy, the film keeps playing.
   const opened = useRef<LibraryItem | null>(null);

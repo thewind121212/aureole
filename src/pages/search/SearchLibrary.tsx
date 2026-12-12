@@ -1,3 +1,4 @@
+import { normalizeSearch as normalize } from "@/lib/search";
 import { createContext, use, useMemo } from "react";
 import { Outlet } from "react-router";
 import type { ExploreTitle, ExploreKind } from "@/api";
@@ -14,15 +15,6 @@ export const KIND_CHOICES: readonly { value: ExploreKind; label: string }[] = [
   { value: "anime", label: "Anime" },
 ];
 
-export function normalize(text: string) {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replaceAll("đ", "d")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
 type Entry = {
   card: MediaCardData;
   kind: string;

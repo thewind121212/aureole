@@ -1,3 +1,4 @@
+import { useSessionCache } from "@/app/SessionCache";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { api, type MediaId } from "@/api";
 import { useActivity } from "@/app/Activity";
@@ -8,28 +9,52 @@ import { useAsync } from "./useAsync";
  * The library and this account's progress, loaded together. When the server
  * says files or titles changed, it loads again in the background.
  */
-export function useLibrary() {
+export function useLibrary({ playback = false } = {}) {
+  const cache = useSessionCache();
+  const revision = useActivity()?.revision;
   const result = useAsync(async (signal) => {
+    const now = Date.now();
+    const snapshot = cache.library;
+    const reuse = snapshot && snapshot.until > now && snapshot.revision === revision;
+    // The player reads fresh resume positions and never leaves pre-play progress behind.
+    if (playback) cache.progress = undefined;
+    const saved = cache.progress;
+    let titlesAvailable = true;
     const [movies, progress, titles] = await Promise.all([
-      api.listMovies(signal),
-      api.listProgress(signal),
-      // Without HolyArrs the library still works, with names from file names.
-      api.listTitles(signal).catch((error: unknown) => {
-        if (signal.aborted) throw error;
-        return [];
-      }),
+      reuse ? snapshot.movies : api.listMovies(signal),
+      reuse && saved && saved.until > now ? saved.rows : api.listProgress(signal),
+      reuse
+        ? snapshot.titles
+        : api.listTitles(signal).catch((error: unknown) => {
+            if (signal.aborted) throw error;
+            titlesAvailable = false;
+            return [];
+          }),
     ]);
+    if (!signal.aborted && titlesAvailable) {
+      if (!reuse) cache.library = { movies, titles, revision, until: now + 60_000 };
+      if (!playback && progress !== saved?.rows) cache.progress = { rows: progress, until: now + 10_000 };
+    }
     return { movies, progress, titles };
   }, []);
-  const { data, mutate, refresh } = result;
+  const { data, mutate, refresh, reload } = result;
 
-  const revision = useActivity()?.revision;
-  const seenRevision = useRef<number | undefined>(undefined);
+  const seenRevision = useRef(revision);
   useEffect(() => {
     if (revision === undefined) return;
-    if (seenRevision.current !== undefined && seenRevision.current !== revision) refresh();
+    if (seenRevision.current !== undefined && seenRevision.current !== revision) {
+      cache.invalidateLibrary();
+      refresh();
+    } else if (cache.library && cache.library.revision === undefined) {
+      cache.library.revision = revision;
+    }
     seenRevision.current = revision;
-  }, [revision, refresh]);
+  }, [revision, refresh, cache, data]);
+
+  const reloadLibrary = useCallback(() => {
+    cache.invalidateLibrary();
+    reload();
+  }, [cache, reload]);
 
   const library = useMemo(() => {
     if (!data) return null;
@@ -47,18 +72,19 @@ export function useLibrary() {
   const forgetProgress = useCallback(
     async (movieId: MediaId) => {
       await api.forgetProgress(movieId);
+      cache.progress = undefined;
       mutate((current) => ({
         ...current,
         progress: current.progress.filter((entry) => entry.movie_id !== movieId),
       }));
     },
-    [mutate],
+    [mutate, cache],
   );
 
   return {
     status: result.status,
     error: result.error,
-    reload: result.reload,
+    reload: reloadLibrary,
     library,
     forgetProgress,
   };

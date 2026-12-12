@@ -6,13 +6,13 @@ import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
+import { HeroSkeleton } from "@/components/media/HeroSkeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
 import { CastRail } from "@/components/media/CastRail";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useLibrary } from "@/hooks/useLibrary";
 import { artStyle } from "@/lib/art";
 import { cx } from "@/lib/cx";
@@ -28,7 +28,7 @@ export function ShowPage() {
   const { status, error, reload, library } = useLibrary();
   const show = library?.shows.find((group) => group.key === key);
 
-  if (status === "loading") return <ShowSkeleton />;
+  if (status === "loading") return <HeroSkeleton label="Loading the show" />;
   if (error) {
     return (
       <div className={cx("container", styles.message)}>
@@ -142,7 +142,13 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
 
   return (
     <article style={artStyle(show.name)}>
-      <HeroFrame seed={show.name} backdrop={backdrop} trailer={trailer} aria-label={show.name}>
+      <HeroFrame
+        seed={show.name}
+        poster={title?.poster_url ?? null}
+        backdrop={backdrop}
+        trailer={trailer}
+        aria-label={show.name}
+      >
         <p className={hero.eyebrow}>TV Show</p>
         <h1 className={hero.title}>
           {title?.logo_url && !logoFailed ? (
@@ -299,19 +305,5 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
         </div>
       )}
     </article>
-  );
-}
-
-function ShowSkeleton() {
-  return (
-    <div className={cx("container", styles.skeleton)} role="status">
-      <span className="visually-hidden">Loading the show</span>
-      <Skeleton className={styles.skeletonPoster} />
-      <div className={styles.skeletonCopy}>
-        <Skeleton className={styles.skeletonTitle} />
-        <Skeleton className={styles.skeletonLine} />
-        <Skeleton className={styles.skeletonLine} />
-      </div>
-    </div>
   );
 }

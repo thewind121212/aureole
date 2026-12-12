@@ -6,7 +6,7 @@ import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { HeroPlaceholder } from "@/components/media/HeroSkeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { cx } from "@/lib/cx";
 import { formatBytes, formatClock, formatDuration } from "@/lib/format";
@@ -31,11 +31,17 @@ export function Hero({ featured, loading, controls }: HeroProps) {
   const trailer = useHeroTrailer(canTrailer ? title?.id : undefined, title?.trailer_key);
 
   return (
-    <HeroFrame seed={seed} backdrop={backdrop} trailer={trailer} aria-labelledby={titleId}>
+    <HeroFrame
+      seed={seed}
+      poster={featured ? (title?.poster_url ?? null) : undefined}
+      backdrop={backdrop}
+      trailer={trailer}
+      aria-labelledby={titleId}
+    >
       {featured ? (
         <FeaturedCopy featured={featured} titleId={titleId} trailerButton={trailer.button} controls={controls} />
       ) : loading ? (
-        <CopySkeleton titleId={titleId} />
+        <HeroPlaceholder titleId={titleId} label="Loading your library" />
       ) : (
         <WelcomeCopy titleId={titleId} />
       )}
@@ -134,8 +140,8 @@ function FeaturedCopy({
             Start over
           </ButtonLink>
         ) : (
-          <ButtonLink size="lg" variant="secondary" icon={ListVideo} to={paths.browseAll}>
-            Browse All
+          <ButtonLink size="lg" variant="secondary" icon={ListVideo} to={paths.allMovie}>
+            All Movie
           </ButtonLink>
         )}
         {trailerButton}
@@ -159,20 +165,6 @@ function WelcomeCopy({ titleId }: { titleId: string }) {
       </h1>
       <span aria-hidden className={styles.underline} />
       <p className={styles.summary}>Films and shows from your own server, on every screen.</p>
-    </>
-  );
-}
-
-function CopySkeleton({ titleId }: { titleId: string }) {
-  return (
-    <>
-      <h1 id={titleId} className="visually-hidden">
-        Loading your library
-      </h1>
-      <Skeleton className={styles.skeletonEyebrow} />
-      <Skeleton className={styles.skeletonTitle} />
-      <Skeleton className={styles.skeletonLine} />
-      <Skeleton className={styles.skeletonButton} />
     </>
   );
 }

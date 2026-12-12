@@ -40,8 +40,8 @@ export function FeatureBanner({ items, isSuperAdmin }: FeatureBannerProps) {
           remembers where everyone in the house stopped.
         </p>
         <div className={styles.actions}>
-          <ButtonLink variant="light" size="sm" trailingIcon={ArrowRight} to={paths.browseAll}>
-            Browse All
+          <ButtonLink variant="light" size="sm" trailingIcon={ArrowRight} to={paths.allMovie}>
+            All Movie
           </ButtonLink>
           {isSuperAdmin && (
             <ButtonLink to={paths.admin} variant="secondary" size="sm" icon={ShieldCheck}>

@@ -1,7 +1,8 @@
 import { useLocation } from "react-router";
 import { useEffect, useState, useLayoutEffect } from "react";
 import { api, type ExploreKind, type ExploreTitle } from "@/api";
-import { useSearchLibrary, normalize } from "./SearchLibrary";
+import { normalizeSearch as normalize } from "@/lib/search";
+import { useSearchLibrary } from "./SearchLibrary";
 
 // Keep a few result pages in memory for Back navigation. Availability always
 // comes from the live library and queue, never from this catalog snapshot.
@@ -36,7 +37,7 @@ export function useResults(q: string, kind: ExploreKind = "all", preview = false
     const timer = setTimeout(
       () => {
         api
-          .exploreCatalog({ q, kind, page, limit: preview ? 8 : 36 }, controller.signal)
+          .exploreCatalog({ q, kind, page, preview, limit: preview ? 5 : 36 }, controller.signal)
           .then((data) => {
             if (!controller.signal.aborted)
               setResult((prev) => ({

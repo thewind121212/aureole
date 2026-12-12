@@ -1,3 +1,6 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { HeroSkeleton } from "@/components/media/HeroSkeleton";
+import catalog from "./ExplorePage.module.scss";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cx } from "@/lib/cx";
 import styles from "./ExploreSkeletons.module.scss";
@@ -19,13 +22,7 @@ export function ExploreCardSkeleton({ className }: { className?: string }) {
 }
 
 /** Matches one horizontal `MediaRail` shelf + header + `See all` / arrow controls. */
-export function ExploreRailSkeleton({
-  withSubtitle = false,
-  count = 7,
-}: {
-  withSubtitle?: boolean;
-  count?: number;
-}) {
+export function ExploreRailSkeleton({ withSubtitle = false, count = 7 }: { withSubtitle?: boolean; count?: number }) {
   return (
     <div className={styles.rail} aria-hidden>
       <div className={styles.railHead}>
@@ -80,101 +77,78 @@ export function ExploreRecommendedSkeleton() {
   );
 }
 
-/** Matches the responsive Browse All / Collection poster grid. */
-export function ExploreGridSkeleton({ count = 10, label = "Loading titles" }: { count?: number; label?: string }) {
+// Read the actual auto-fill tracks so skeletons follow the same breakpoints as posters.
+export function ExploreGridPlaceholders({ existing = 0 }: { existing?: number }) {
+  const first = useRef<HTMLLIElement>(null);
+  const [columns, setColumns] = useState(1);
+
+  useLayoutEffect(() => {
+    const grid = first.current?.parentElement;
+    if (!grid) return;
+    const measure = () => setColumns(getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, []);
+
+  const count = existing ? columns - (existing % columns) : columns * 2;
+  return Array.from({ length: count }, (_, i) => (
+    <li key={i} ref={i === 0 ? first : undefined} aria-hidden>
+      <ExploreCardSkeleton />
+    </li>
+  ));
+}
+
+export function ExploreGridSkeleton({ label }: { label: string }) {
   return (
-    <div className={styles.grid} role="status" aria-label={label}>
+    <div role="status" aria-label={label}>
       <span className="visually-hidden">{label}</span>
-      {Array.from({ length: count }, (_, i) => (
-        <ExploreCardSkeleton key={i} />
-      ))}
+      <ul className={catalog.grid}>
+        <ExploreGridPlaceholders />
+      </ul>
     </div>
   );
 }
 
-/** Full cinema skeleton for `/explore/:slug`: NavBar + Hero (poster + meta + actions) + Seasons + Radio grid. */
 export function ExploreDetailSkeleton() {
   return (
-    <div className={cx("container", styles.detailPage)} role="status" aria-label="Loading title details">
-      <span className="visually-hidden">Loading title details</span>
-
-      <div className={styles.detailNav}>
-        <Skeleton className={styles.backPill} />
-      </div>
-
-      <section className={styles.detailHero} aria-hidden>
-        <div className={styles.detailHeroBody}>
-          <Skeleton className={styles.detailPoster} />
-
-          <div className={styles.detailMeta}>
-            <div className={styles.detailBadges}>
-              <Skeleton className={styles.badgePillSm} />
-              <Skeleton className={styles.badgePillXs} />
-              <Skeleton className={styles.badgePillSm} />
-              <Skeleton className={styles.badgePillMd} />
-            </div>
-
-            <div className={styles.detailTitles}>
-              <Skeleton className={styles.detailTitle} />
-              <Skeleton className={styles.detailOrigin} />
-            </div>
-
-            <div className={styles.detailTags}>
-              <Skeleton className={styles.tagPillA} />
-              <Skeleton className={styles.tagPillB} />
-              <Skeleton className={styles.tagPillC} />
-              <Skeleton className={styles.tagPillB} />
-              <Skeleton className={styles.tagPillA} />
-            </div>
-
-            <div className={styles.detailOverview}>
-              <Skeleton className={styles.lineFull} />
-              <Skeleton className={styles.lineLong} />
-              <Skeleton className={styles.lineMid} />
-            </div>
-
-            <Skeleton className={styles.detailCredits} />
-
-            <div className={styles.detailActions}>
-              <Skeleton className={styles.actionPrimary} />
-              <Skeleton className={styles.actionSecondary} />
-            </div>
+    <>
+      <HeroSkeleton label="Loading title details" withBackLink />
+      <div className={cx("container", styles.detailPage)}>
+        <section className={styles.detailSeasons} aria-hidden>
+          <div className={styles.railHeadLeft}>
+            <Skeleton className={styles.sectionTitle} />
+            <Skeleton className={styles.sectionSubtitle} />
           </div>
-        </div>
-      </section>
-
-      <section className={styles.detailSeasons} aria-hidden>
-        <div className={styles.railHeadLeft}>
-          <Skeleton className={styles.sectionTitle} />
-          <Skeleton className={styles.sectionSubtitle} />
-        </div>
-        <div className={styles.seasonsGrid}>
-          {Array.from({ length: 2 }, (_, i) => (
-            <div key={i} className={styles.seasonCard}>
-              <Skeleton className={styles.seasonPoster} />
-              <div className={styles.seasonBody}>
-                <Skeleton className={styles.seasonPill} />
-                <Skeleton className={styles.seasonTitle} />
-                <Skeleton className={styles.seasonStatus} />
-                <Skeleton className={styles.seasonCta} />
+          <div className={styles.seasonsGrid}>
+            {Array.from({ length: 2 }, (_, i) => (
+              <div key={i} className={styles.seasonCard}>
+                <Skeleton className={styles.seasonPoster} />
+                <div className={styles.seasonBody}>
+                  <Skeleton className={styles.seasonPill} />
+                  <Skeleton className={styles.seasonTitle} />
+                  <Skeleton className={styles.seasonStatus} />
+                  <Skeleton className={styles.seasonCta} />
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
 
-      <section className={styles.detailRadio} aria-hidden>
-        <div className={styles.railHeadLeft}>
-          <Skeleton className={styles.radioHeading} />
-          <Skeleton className={styles.radioSubtitle} />
-        </div>
-        <div className={styles.grid}>
-          {Array.from({ length: 8 }, (_, i) => (
-            <ExploreCardSkeleton key={i} />
-          ))}
-        </div>
-      </section>
-    </div>
+        <section className={styles.detailRadio} aria-hidden>
+          <div className={styles.railHeadLeft}>
+            <Skeleton className={styles.radioHeading} />
+            <Skeleton className={styles.radioSubtitle} />
+          </div>
+          <div className={styles.grid}>
+            {Array.from({ length: 8 }, (_, i) => (
+              <ExploreCardSkeleton key={i} />
+            ))}
+          </div>
+        </section>
+      </div>
+    </>
   );
 }
 

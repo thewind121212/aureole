@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Check, ChevronDown, type LucideIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Check, ChevronDown, Search, X, type LucideIcon } from "lucide-react";
 import { cx } from "@/lib/cx";
+import { normalizeSearch } from "@/lib/search";
 import styles from "./SelectMenu.module.scss";
 
 export interface SelectOption<T extends string> {
@@ -10,7 +11,6 @@ export interface SelectOption<T extends string> {
 }
 
 interface SelectMenuProps<T extends string> {
-  /** Accessible label describing what this menu controls. */
   label: string;
   options: readonly SelectOption<T>[];
   value: T;
@@ -18,9 +18,10 @@ interface SelectMenuProps<T extends string> {
   icon?: LucideIcon;
   align?: "left" | "right";
   className?: string;
+  /** Long lists get a filter automatically. */
+  searchable?: boolean;
 }
 
-/** Custom accessible dropdown menu without native browser `<select>` chrome. */
 export function SelectMenu<T extends string>({
   label,
   options,
@@ -29,83 +30,137 @@ export function SelectMenu<T extends string>({
   icon: Icon,
   align = "right",
   className,
+  searchable = options.length >= 7,
 }: SelectMenuProps<T>) {
   const [open, setOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(() => Math.max(0, options.findIndex((o) => o.value === value)));
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
-
-  const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value));
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((o) => o.value === value),
+  );
   const selected = options[selectedIndex];
+  const showSearch = searchable || query.length > 0;
+  const needle = normalizeSearch(query).replaceAll(" ", "");
+  const filtered = needle
+    ? options.filter((option) =>
+        [option.label, option.value].some((text) => normalizeSearch(text).replaceAll(" ", "").includes(needle)),
+      )
+    : options;
+  const active = Math.min(activeIndex, filtered.length - 1);
+  const activeId = active >= 0 ? `${listId}-opt-${active}` : undefined;
+
+  function filter(text: string) {
+    setQuery(text);
+    setActiveIndex(text ? 0 : selectedIndex);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }
+
+  function close() {
+    setOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  }
+
+  function choose(index: number) {
+    const option = filtered[index];
+    if (!option) return;
+    close();
+    if (option.value !== value) onChange(option.value);
+  }
 
   useEffect(() => {
     if (!open) return;
-    setActiveIndex(selectedIndex);
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
+    const outside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
-    const handleKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [open, selectedIndex]);
-
-  useEffect(() => {
-    if (open) {
-      listRef.current?.focus();
-    }
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
 
-  const choose = (index: number) => {
-    const picked = options[index];
-    if (!picked) return;
-    onChange(picked.value);
-    setOpen(false);
-    triggerRef.current?.focus();
-  };
+  // Anchor the panel inside the visible viewport, including above a phone keyboard.
+  useLayoutEffect(() => {
+    const panel = menuRef.current;
+    const root = rootRef.current;
+    const list = listRef.current;
+    if (!open || !panel || !root || !list) return;
+    const viewport = window.visualViewport;
+    const position = () => {
+      const rect = root.getBoundingClientRect();
+      const margin = 12;
+      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-bottom")) || 0;
+      const top = viewport?.offsetTop ?? 0;
+      const below = top + (viewport?.height ?? window.innerHeight) - rect.bottom - margin - 8;
+      const above = rect.top - Math.max(nav, top) - margin - 8;
+      const up = below < (showSearch ? 320 : Math.min(list.scrollHeight + 18, 320)) && above > below;
+      panel.style.maxHeight = Math.max(0, Math.min(320, up ? above : below)) + "px";
+      panel.classList.toggle(styles.above!, up);
+      const preferred = align === "left" ? rect.left : rect.right - panel.offsetWidth;
+      const rightLimit = document.documentElement.clientWidth - margin - panel.offsetWidth;
+      panel.style.left = Math.max(margin, Math.min(preferred, rightLimit)) - rect.left + "px";
+    };
+    position();
+    (inputRef.current ?? list).focus({ preventScroll: true });
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, { passive: true });
+    viewport?.addEventListener("resize", position);
+    viewport?.addEventListener("scroll", position);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position);
+      viewport?.removeEventListener("resize", position);
+      viewport?.removeEventListener("scroll", position);
+    };
+  }, [open, align, options.length, showSearch]);
 
-  const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      setOpen(true);
-    }
-  };
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const option = list?.children[active] as HTMLElement | undefined;
+    if (!open || !list || !option) return;
+    const top = option.offsetTop;
+    const bottom = top + option.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+  }, [open, active, query]);
 
-  const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowDown") {
+  function handleKey(event: KeyboardEvent<HTMLElement>) {
+    event.stopPropagation();
+    if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+    const key = event.key;
+    if (key === "Tab") {
+      close();
+    } else if (key === "Escape") {
       event.preventDefault();
-      setActiveIndex((idx) => (idx + 1) % options.length);
-    } else if (event.key === "ArrowUp") {
+      close();
+    } else if (key === "ArrowDown" || key === "ArrowUp") {
       event.preventDefault();
-      setActiveIndex((idx) => (idx - 1 + options.length) % options.length);
-    } else if (event.key === "Home") {
+      if (filtered.length)
+        setActiveIndex((active + (key === "ArrowDown" ? 1 : -1) + filtered.length) % filtered.length);
+    } else if ((key === "Home" || key === "End") && !query) {
       event.preventDefault();
-      setActiveIndex(0);
-    } else if (event.key === "End") {
+      setActiveIndex(key === "Home" ? 0 : Math.max(0, filtered.length - 1));
+    } else if (key === "Enter" || (!showSearch && key === " ")) {
       event.preventDefault();
-      setActiveIndex(Math.max(0, options.length - 1));
-    } else if (event.key === "Enter" || event.key === " ") {
+      choose(active);
+    } else if (!showSearch && key.length === 1) {
       event.preventDefault();
-      choose(activeIndex);
-    } else if (event.key === "Tab") {
-      setOpen(false);
+      filter(key);
     }
-  };
+  }
 
   return (
-    <div ref={rootRef} className={cx(styles.root, className)}>
+    <div
+      ref={rootRef}
+      className={cx(styles.root, className)}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -113,39 +168,89 @@ export function SelectMenu<T extends string>({
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => setOpen((was) => !was)}
-        onKeyDown={onTriggerKeyDown}
+        aria-controls={open ? listId : undefined}
+        onClick={() => {
+          filter("");
+          setOpen(!open);
+        }}
+        onKeyDown={(event) => {
+          if (event.metaKey || event.ctrlKey || event.altKey || event.nativeEvent.isComposing) return;
+          const typed = event.key.length === 1 && event.key !== " ";
+          if (typed || ["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
+            event.preventDefault();
+            event.stopPropagation();
+            filter(typed ? event.key : "");
+            setOpen(true);
+          }
+        }}
       >
         {Icon && <Icon className={styles.leadIcon} aria-hidden />}
         <span className={styles.value}>{selected?.label ?? ""}</span>
         <ChevronDown className={cx(styles.chevron, open && styles.chevronOpen)} aria-hidden />
       </button>
-
       {open && (
         <div
-          ref={listRef}
-          id={listId}
-          role="listbox"
-          tabIndex={-1}
-          aria-label={label}
-          aria-activedescendant={`${listId}-opt-${activeIndex}`}
-          className={cx(styles.menu, styles[align])}
-          onKeyDown={onListKeyDown}
+          ref={menuRef}
+          className={cx(styles.menu, styles[align], showSearch && styles.searchable)}
+          onKeyDown={handleKey}
         >
-          {options.map((option, index) => {
-            const isSelected = option.value === value;
-            const isFocused = index === activeIndex;
-            return (
+          {showSearch && (
+            <div className={styles.search}>
+              <Search aria-hidden />
+              <input
+                ref={inputRef}
+                role="combobox"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={`Search ${label.toLowerCase()}`}
+                placeholder={`Search ${label.toLowerCase()}…`}
+                aria-expanded="true"
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={activeId}
+                value={query}
+                onChange={(event) => filter(event.target.value)}
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  tabIndex={-1}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    filter("");
+                    inputRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  <X aria-hidden />
+                </button>
+              )}
+            </div>
+          )}
+          <div
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            tabIndex={-1}
+            aria-label={label}
+            aria-activedescendant={showSearch ? undefined : activeId}
+            className={styles.options}
+          >
+            {filtered.map((option, index) => (
               <button
                 key={option.value}
                 id={`${listId}-opt-${index}`}
                 type="button"
                 role="option"
-                aria-selected={isSelected}
+                aria-selected={option.value === value}
                 tabIndex={-1}
-                className={cx(styles.option, isSelected && styles.selected, isFocused && styles.focused)}
-                onMouseEnter={() => setActiveIndex(index)}
+                className={cx(
+                  styles.option,
+                  option.value === value && styles.selected,
+                  index === active && styles.focused,
+                )}
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(index)}
               >
                 <span className={styles.optionCopy}>
@@ -153,11 +258,16 @@ export function SelectMenu<T extends string>({
                   {option.hint && <span className={styles.optionHint}>{option.hint}</span>}
                 </span>
                 <span className={styles.check} aria-hidden>
-                  {isSelected && <Check />}
+                  {option.value === value && <Check />}
                 </span>
               </button>
-            );
-          })}
+            ))}
+          </div>
+          {!filtered.length && (
+            <p role="status" className={styles.empty}>
+              No matches found
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -17,14 +17,27 @@ export function useLiveChannels() {
   const [, setTick] = useState(0);
 
   useEffect(() => {
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    return () => window.clearInterval(timer);
+    let timer: number | undefined;
+    let tick: number | undefined;
+    const schedule = () => {
+      window.clearInterval(timer);
+      window.clearInterval(tick);
+      if (document.hidden) return;
+      timer = window.setInterval(refresh, REFRESH_MS);
+      tick = window.setInterval(() => setTick((n) => n + 1), TICK_MS);
+    };
+    const visibilityChanged = () => {
+      schedule();
+      if (!document.hidden) refresh();
+    };
+    schedule();
+    document.addEventListener("visibilitychange", visibilityChanged);
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+    };
   }, [refresh]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setTick((n) => n + 1), TICK_MS);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const serverNow = state.data?.now;
   useEffect(() => {

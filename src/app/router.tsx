@@ -1,3 +1,4 @@
+import { PlayerError } from "./PlayerError";
 import { createBrowserRouter, Navigate, useLocation } from "react-router";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { AppShell } from "@/components/layout/AppShell";
@@ -6,6 +7,7 @@ import { SignInPage } from "@/pages/account/SignInPage";
 import { AdminPage } from "@/pages/admin/AdminPage";
 import { BrowsePage } from "@/pages/browse/BrowsePage";
 import { ExploreDetailPage } from "@/pages/explore/ExploreDetailPage";
+import { ExplorePage } from "@/pages/explore/ExplorePage";
 import { paths } from "./paths";
 import { SearchLibrary } from "@/pages/search/SearchLibrary";
 import { SearchPage } from "@/pages/search/SearchPage";
@@ -18,10 +20,30 @@ import { QueuePage } from "@/pages/queue/QueuePage";
 import { ShowPage } from "@/pages/show/ShowPage";
 import { RequireAccount } from "./RequireAccount";
 
-// Keep bookmarked Explore filters and collections working on Home.
-function ExploreRedirect() {
-  const { search, hash } = useLocation();
-  return <Navigate replace to={{ pathname: paths.home, search, hash }} />;
+// Preserve old Explore and Home filter links without keeping the tab UI.
+function HomeRoute() {
+  const { pathname, search, hash } = useLocation();
+  const params = new URLSearchParams(search);
+  const catalog =
+    !params.has("collection") &&
+    (params.get("tab") === "browse" ||
+      ["q", "kind", "genres", "countries", "era", "min_rating", "lang", "theatrical", "sort"].some((key) =>
+        params.has(key),
+      ));
+  if (catalog || pathname !== paths.home || params.has("tab")) {
+    params.delete("tab");
+    return (
+      <Navigate
+        replace
+        to={{
+          pathname: catalog ? paths.allMovie : paths.home,
+          search: params.toString(),
+          hash: hash === "#discover" ? "" : hash,
+        }}
+      />
+    );
+  }
+  return <HomePage />;
 }
 
 export const router = createBrowserRouter([
@@ -38,9 +60,10 @@ export const router = createBrowserRouter([
             children: [
               { path: "movies", element: <BrowsePage kind="movies" /> },
               { path: "shows", element: <BrowsePage kind="shows" /> },
-              { index: true, element: <HomePage /> },
+              { index: true, element: <HomeRoute /> },
+              { path: paths.allMovie, element: <ExplorePage catalog /> },
               { path: "search", element: <SearchPage /> },
-              { path: "explore", element: <ExploreRedirect /> },
+              { path: "explore", element: <HomeRoute /> },
             ],
           },
           {
@@ -48,10 +71,16 @@ export const router = createBrowserRouter([
             path: "watch/:movieId",
             // Shown while the player's code loads when the page is opened straight on a /watch address.
             hydrateFallbackElement: <FullPageLoader label="Opening the player" />,
+            errorElement: <PlayerError />,
             lazy: async () => ({ Component: (await import("@/pages/watch/WatchPage")).WatchPage }),
           },
           { path: "explore/:slug", element: <ExploreDetailPage /> },
-          { path: "explore/:slug/play", hydrateFallbackElement: <FullPageLoader label="Opening the player" />, lazy: async () => ({ Component: (await import("@/pages/explore/ExplorePlayerPage")).ExplorePlayerPage }) },
+          {
+            path: "explore/:slug/play",
+            hydrateFallbackElement: <FullPageLoader label="Opening the player" />,
+            errorElement: <PlayerError />,
+            lazy: async () => ({ Component: (await import("@/pages/explore/ExplorePlayerPage")).ExplorePlayerPage }),
+          },
           { path: "vietnam", element: <Navigate to={paths.home} replace /> },
           { path: "vietnam/*", element: <Navigate to={paths.home} replace /> },
           { path: "movies/:movieId", element: <MoviePage /> },
@@ -61,6 +90,7 @@ export const router = createBrowserRouter([
             // Like the movie player, hls.js loads only when a channel is opened.
             path: "live/:channelId",
             hydrateFallbackElement: <FullPageLoader label="Opening Live TV" />,
+            errorElement: <PlayerError />,
             lazy: async () => ({ Component: (await import("@/pages/live/LiveWatchPage")).LiveWatchPage }),
           },
           { path: "people/:personId", element: <PersonPage /> },
