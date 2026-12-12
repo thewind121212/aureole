@@ -5,7 +5,7 @@ import { cx } from "@/lib/cx";
 import styles from "./Button.module.scss";
 
 export interface ButtonLook {
-  variant?: "primary" | "secondary" | "ghost" | "light" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "light" | "danger" | "rose";
   size?: "sm" | "md" | "lg";
   /** Fill the width of the parent. */
   block?: boolean;

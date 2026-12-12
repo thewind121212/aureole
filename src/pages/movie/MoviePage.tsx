@@ -11,13 +11,15 @@ import {
   RotateCcw,
   RotateCw,
   Star,
+  Trash2,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { api, type MediaProbe, type ProgressResponse, type SubtitleTrackResponse } from "@/api";
 import { useActivity, useRefreshActivity } from "@/app/Activity";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { BannerTrailer } from "@/components/media/BannerTrailer";
@@ -35,6 +37,7 @@ import { artStyle } from "@/lib/art";
 import { cx } from "@/lib/cx";
 import { formatBytes, formatClock, formatDuration } from "@/lib/format";
 import { CONTINUE_MIN_SECS, watchedPercent, type LibraryItem } from "@/lib/library";
+import { clearExploreSessionCache } from "@/pages/explore/exploreCache";
 import {
   findTranslateJob,
   hasEnglishTrack,
@@ -95,6 +98,7 @@ export function MoviePage() {
       others={others}
       progressById={library.progressById}
       onForget={forgetProgress}
+      onDeleted={reload}
     />
   );
 }
@@ -105,9 +109,12 @@ interface MovieDetailsProps {
   others: readonly LibraryItem[];
   progressById: ReadonlyMap<string, ProgressResponse>;
   onForget: (movieId: string) => Promise<void>;
+  onDeleted: () => void;
 }
 
-function MovieDetails({ item, progress, others, progressById, onForget }: MovieDetailsProps) {
+function MovieDetails({ item, progress, others, progressById, onForget, onDeleted }: MovieDetailsProps) {
+  const navigate = useNavigate();
+  const { isSuperAdmin } = useCurrentUser();
   const title = item.title;
   const backdrop = title?.backdrop_url ?? null;
   const [backdropLoaded, setBackdropLoaded] = useState(false);
@@ -121,6 +128,9 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
   const [probeLoading, setProbeLoading] = useState(true);
   const [clearing, setClearing] = useState(false);
   const [clearError, setClearError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [translateSubmitting, setTranslateSubmitting] = useState(false);
   const [translateError, setTranslateError] = useState<string | null>(null);
   const activity = useActivity();
@@ -187,6 +197,20 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
       setClearError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setClearing(false);
+    }
+  };
+
+  const handleDeleteMovie = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await api.deleteMovie(item.id);
+      clearExploreSessionCache();
+      onDeleted();
+      navigate(paths.movies, { replace: true });
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : String(cause));
+      setDeleting(false);
     }
   };
 
@@ -362,7 +386,47 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
                   {clearing ? "Clearing…" : progress.finished ? "Mark unwatched" : "Clear progress"}
                 </Button>
               )}
+              {isSuperAdmin && !confirmDelete && (
+                <Button
+                  variant="ghost"
+                  size="lg"
+                  icon={Trash2}
+                  onClick={() => {
+                    setConfirmDelete(true);
+                    setDeleteError(null);
+                  }}
+                >
+                  Remove
+                </Button>
+              )}
             </div>
+            {confirmDelete && (
+              <div className={styles.deleteConfirm} role="alertdialog" aria-label="Confirm remove movie">
+                <p className={styles.deleteConfirmText}>
+                  Delete <strong>{item.name}</strong> permanently from disk, downloads, and HolyArrs?
+                </p>
+                <div className={styles.deleteConfirmActions}>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    icon={Trash2}
+                    disabled={deleting}
+                    onClick={() => void handleDeleteMovie()}
+                  >
+                    {deleting ? "Deleting…" : "Delete permanently"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={deleting}
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+            {deleteError && <p className={styles.inlineError}>{deleteError}</p>}
             {clearError && <p className={styles.inlineError}>{clearError}</p>}
             {translateError && <p className={styles.inlineError}>{translateError}</p>}
           </div>
@@ -493,7 +557,7 @@ function MovieDetails({ item, progress, others, progressById, onForget }: MovieD
         <div className={cx("container", styles.more)}>
           <MediaRail title="More movies" subtitle="Other films on your server." total={others.length}>
             {others.map((movie) => (
-              <MediaCard key={movie.id} data={itemCard(movie, progressById.get(movie.id))} />
+              <MediaCard key={movie.id} data={itemCard(movie, progressById.get(movie.id))} size="lg" />
             ))}
           </MediaRail>
         </div>

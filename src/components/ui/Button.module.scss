@@ -72,6 +72,18 @@
   }
 }
 
+// Play: the rose of Aureole's download ring, so "watch this" stands apart from the violet actions.
+.rose {
+  background: linear-gradient(135deg, #ff5470, #ff3fa4);
+  color: #fff;
+  box-shadow: 0 10px 30px -12px rgba(255, 84, 112, 0.9);
+
+  &:hover {
+    background: linear-gradient(135deg, #ff6a83, #ff57b0);
+    box-shadow: 0 12px 34px -10px rgba(255, 84, 112, 1);
+  }
+}
+
 .secondary {
   background: color("surface-raised");
   border-color: color("border-strong");

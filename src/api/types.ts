@@ -51,6 +51,7 @@ export interface ShowcaseTitle {
   kind: TitleKind;
   name: string;
   year: number | null;
+  original_language?: string | null;
   overview: string | null;
   genres: string[];
   score: number | null;
@@ -65,6 +66,7 @@ export interface TitleSummary {
   kind: TitleKind;
   name: string;
   year: number | null;
+  original_language?: string | null;
   overview: string | null;
   genres: string[];
   /** Members' average out of 10. */
@@ -294,6 +296,7 @@ export interface DownloadSummary {
   kind: TitleKind;
   name: string;
   year: number | null;
+  original_language?: string | null;
   /** Whether the title already has files to watch. */
   in_library: boolean;
   phase: DownloadPhase;
@@ -362,6 +365,7 @@ export interface ActivityResponse {
   downloads: DownloadSummary[];
   chapter_scan?: ChapterScanSnapshot;
   subtitle_translate?: SubtitleTranslateSnapshot;
+  explore_downloads?: ExploreDownloadSnapshot;
 }
 
 export interface CatalogStatusResponse {
@@ -474,4 +478,249 @@ export interface LiveWatchResponse {
   /** The live playlist; ready a few seconds after a cold start. */
   playlist: string;
   channel: LiveChannel;
+}
+
+export interface ExploreTag {
+  slug: string;
+  name: string;
+}
+
+export type ExploreKind = "all" | "movie" | "show" | "anime";
+export type ExploreSort = "recommended" | "rating" | "newest" | "popular" | "updated";
+
+export interface ExploreTitle {
+  slug: string;
+  source: string;
+  name: string;
+  origin_name: string;
+  kind: "movie" | "show" | "anime" | string;
+  year: number;
+  quality: string;
+  lang: string;
+  episode_current: string;
+  duration: string;
+  theatrical: boolean;
+  tmdb_id: string;
+  imdb_id: string;
+  rating: number;
+  vote_count: number;
+  poster: string;
+  backdrop: string;
+  genres: ExploreTag[];
+  countries: ExploreTag[];
+  actors: string[];
+  directors: string[];
+  overview: string;
+  modified_at: string;
+  updated_at: number;
+  season_count: number;
+}
+
+export interface ExploreSeasonSummary {
+  slug: string;
+  source: string;
+  season_num: number;
+  label: string;
+  year: number;
+  episode_current: string;
+  quality: string;
+}
+
+export interface ExploreFacetItem {
+  slug: string;
+  name: string;
+  count: number;
+}
+
+export interface ExploreSyncStatus {
+  syncing: boolean;
+  indexed: number;
+  target: number;
+  movies: number;
+  shows: number;
+  anime: number;
+  phase: string;
+}
+
+export interface ExploreFacetsResponse {
+  genres: ExploreFacetItem[];
+  countries: ExploreFacetItem[];
+  min_year: number;
+  max_year: number;
+  sync: ExploreSyncStatus;
+}
+
+export interface ExploreCatalogParams {
+  q?: string;
+  kind?: ExploreKind;
+  genres?: string[];
+  genre_mode?: "all" | "any";
+  countries?: string[];
+  year_from?: number;
+  year_to?: number;
+  min_rating?: number;
+  quality?: string;
+  lang?: string;
+  theatrical?: boolean;
+  sort?: ExploreSort;
+  apply_prefs?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface ExploreCatalogResponse {
+  page: number;
+  limit: number;
+  total_items: number;
+  total_pages: number;
+  items: ExploreTitle[];
+}
+
+export interface ExploreRadioItem extends ExploreTitle {
+  match_pct: number;
+  reasons: string[];
+}
+
+export interface HolyArrsTitleStatus {
+  in_library: boolean;
+  tracked: boolean;
+  holyarrs_id?: number;
+  downloading: boolean;
+  download_progress?: number;
+}
+
+export interface HolyArrsRequestResult {
+  status: "added" | "searching" | "already_in_library" | string;
+  holyarrs_id?: number;
+  holyarrs_url?: string;
+  message: string;
+}
+
+export interface ExploreRadioResponse {
+  seed: ExploreTitle;
+  seasons: ExploreSeasonSummary[];
+  moods: string[];
+  local_path?: string;
+  holyarrs_url?: string;
+  holyarrs_status?: HolyArrsTitleStatus;
+  radio: ExploreRadioItem[];
+}
+
+export interface ExploreEpisodeItem {
+  index: number;
+  number: number;
+  label: string;
+  slug: string;
+  downloadable: boolean;
+  name?: string;
+  overview?: string;
+  air_date?: string;
+  runtime_mins?: number;
+  still_url?: string;
+  local_movie_id?: string;
+}
+
+export interface ExploreSeasonEpisodesResponse {
+  slug: string;
+  season_num: number;
+  server_name: string;
+  episodes: ExploreEpisodeItem[];
+}
+
+export interface ExploreForYouResponse {
+  personalized: boolean;
+  taste_summary: string[];
+  items: ExploreRadioItem[];
+}
+
+export type ExploreEraPref = "any" | "modern" | "recent" | "classics";
+
+export interface ExploreTastePrefs {
+  min_rating: number;
+  formats: ("movie" | "show" | "anime")[];
+  loved_genres: string[];
+  hidden_genres: string[];
+  loved_countries: string[];
+  hidden_countries: string[];
+  era: ExploreEraPref;
+}
+
+export interface ExploreBecauseShelf {
+  seed_slug: string;
+  seed_name: string;
+  seed_poster?: string;
+  items: ExploreRadioItem[];
+}
+
+export interface ExploreSuggestionsResponse {
+  for_you: ExploreForYouResponse;
+  because_you_watched: ExploreBecauseShelf[];
+  trending: ExploreTitle[];
+  hidden_gems: ExploreTitle[];
+  acclaimed: ExploreTitle[];
+}
+
+/** GET /api/explore/stream/{slug}?ep=N: a movie or episode the browser plays straight from the source. */
+export interface ExploreStreamResponse {
+  slug: string;
+  name: string;
+  kind: string;
+  poster: string;
+  backdrop: string;
+  server_name: string;
+  /** Position in the episode list, as `ExploreEpisodeItem.index`. */
+  episode_index: number;
+  episode_label: string;
+  episode_count: number;
+  /** The source's HLS playlist. */
+  url: string;
+}
+
+/** A title in Explore's "What's new", with when it became new (Unix seconds). */
+export interface ExploreNewItem extends ExploreTitle {
+  new_at: number;
+}
+
+/** GET /api/explore/whats-new: arrivals and shows with new episodes in the last `since_days` days. */
+export interface ExploreWhatsNewResponse {
+  since_days: number;
+  new_titles: ExploreNewItem[];
+  new_episodes: ExploreNewItem[];
+}
+
+export interface ExploreDiscoveryResponse {
+  spotlight: ExploreTitle[];
+  trending: ExploreTitle[];
+  hidden_gems: ExploreTitle[];
+  acclaimed: ExploreTitle[];
+}
+
+export interface ExploreBecauseResponse {
+  shelf?: ExploreBecauseShelf | null;
+}
+
+export type ExploreDownloadStatus = "queued" | "downloading" | "done" | "failed" | "cancelled";
+
+export interface ExploreDownloadJob {
+  id: string;
+  slug: string;
+  episode_idx?: number;
+  title: string;
+  kind: string;
+  year: number;
+  status: ExploreDownloadStatus;
+  progress: number;
+  episode_label: string;
+  episode_done: number;
+  episode_total: number;
+  bytes_written: number;
+  destination?: string;
+  error?: string;
+}
+
+export interface ExploreDownloadSnapshot {
+  enabled: boolean;
+  active: ExploreDownloadJob | null;
+  queued: ExploreDownloadJob[];
+  recent: ExploreDownloadJob[];
 }

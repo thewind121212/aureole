@@ -8,9 +8,19 @@ export function RailSkeleton({ shape = "poster", count = 6 }: { shape?: "poster"
     <div className={styles.rail} aria-hidden>
       <Skeleton className={styles.title} />
       <div className={cx(styles.track, styles[shape])}>
-        {Array.from({ length: count }, (_, i) => (
-          <Skeleton key={i} className={styles.card} />
-        ))}
+        {Array.from({ length: count }, (_, i) =>
+          shape === "poster" ? (
+            <div key={i} className={styles.posterCard}>
+              <Skeleton className={styles.posterArt} />
+              <div className={styles.posterBody}>
+                <Skeleton className={styles.posterTitle} />
+                <Skeleton className={styles.posterMeta} />
+              </div>
+            </div>
+          ) : (
+            <Skeleton key={i} className={styles.card} />
+          ),
+        )}
       </div>
     </div>
   );

@@ -5,6 +5,9 @@ import { ChoosePasswordPage } from "@/pages/account/ChoosePasswordPage";
 import { SignInPage } from "@/pages/account/SignInPage";
 import { AdminPage } from "@/pages/admin/AdminPage";
 import { BrowsePage } from "@/pages/browse/BrowsePage";
+import { ExploreDetailPage } from "@/pages/explore/ExploreDetailPage";
+import { ExplorePlayerPage } from "@/pages/explore/ExplorePlayerPage";
+import { ExplorePage } from "@/pages/explore/ExplorePage";
 import { HomePage } from "@/pages/home/HomePage";
 import { LivePage } from "@/pages/live/LivePage";
 import { MoviePage } from "@/pages/movie/MoviePage";
@@ -31,7 +34,12 @@ export const router = createBrowserRouter([
             hydrateFallbackElement: <FullPageLoader label="Opening the player" />,
             lazy: async () => ({ Component: (await import("@/pages/watch/WatchPage")).WatchPage }),
           },
+          { path: "explore", element: <ExplorePage /> },
+          { path: "explore/:slug", element: <ExploreDetailPage /> },
+          { path: "explore/:slug/play", element: <ExplorePlayerPage /> },
           { path: "movies", element: <BrowsePage kind="movies" /> },
+          { path: "vietnam", element: <Navigate to="/explore" replace /> },
+          { path: "vietnam/*", element: <Navigate to="/explore" replace /> },
           { path: "movies/:movieId", element: <MoviePage /> },
           { path: "shows", element: <BrowsePage kind="shows" /> },
           { path: "shows/:show", element: <ShowPage /> },

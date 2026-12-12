@@ -31,6 +31,10 @@ export interface MediaCardData {
   progressLabel?: string;
   /** True when the movie or every episode in the show is finished. */
   watched?: boolean;
+  /** Set while more of a title already in the library is downloading: "S01E05", "3 eps". */
+  downloading?: { label: string; detail: string };
+  /** Set on a title that is new to Explore: "NEW", or "EP 4" for a show's new episode. */
+  fresh?: { label: string; detail: string };
   genres?: string[];
   overview?: string | null;
 }

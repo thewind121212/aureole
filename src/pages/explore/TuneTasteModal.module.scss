@@ -1,0 +1,338 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: space(4);
+  background: rgba(5, 7, 12, 0.74);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: fadeIn 160ms ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dialog {
+  width: min(680px, 100%);
+  max-height: min(86vh, 820px);
+  display: flex;
+  flex-direction: column;
+  border-radius: radius("xl");
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background:
+    radial-gradient(circle at 0% 0%, rgba(124, 58, 237, 0.14), transparent 45%),
+    color("surface-raised");
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  animation: dialogIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: space(4);
+  padding: space(5) space(6) space(4);
+  border-bottom: 1px solid color("border");
+}
+
+.headerText {
+  display: grid;
+  gap: space(1);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color("accent");
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.title {
+  @include heading("lg", 700);
+  margin: 0;
+}
+
+.subtitle {
+  @include muted("sm");
+  margin: 0;
+}
+
+.closeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: color("text-muted");
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #fff;
+  }
+}
+
+.body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: grid;
+  gap: space(5);
+  padding: space(5) space(6);
+}
+
+.section {
+  display: grid;
+  gap: space(3);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: space(2);
+}
+
+.sectionLabel {
+  font-size: font-size("xs");
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: color("text");
+}
+
+.sectionHint,
+.legend {
+  font-size: font-size("xs");
+  color: color("text-muted");
+
+  b {
+    color: color("text");
+    font-weight: 600;
+  }
+}
+
+.legendLove {
+  color: #34d399;
+  font-weight: 600;
+}
+
+.legendHide {
+  color: #fb7185;
+  font-weight: 600;
+}
+
+.pillRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: color("text");
+  font-size: font-size("xs");
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease, transform 120ms ease;
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  &:hover {
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.09);
+  }
+}
+
+.pillActive {
+  border-color: color("accent");
+  background: color-mix(in srgb, #{color("accent")} 22%, transparent);
+  color: #fff;
+
+  &:hover {
+    border-color: color("accent");
+    background: color-mix(in srgb, #{color("accent")} 30%, transparent);
+  }
+}
+
+.starIcon {
+  color: #fbbf24;
+  fill: #fbbf24;
+}
+
+.chipCloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.035);
+  color: color("text-muted");
+  font-size: font-size("xs");
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+
+  svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+  }
+
+  &:hover {
+    border-color: rgba(255, 255, 255, 0.26);
+    color: color("text");
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+.chipLove {
+  border-color: rgba(52, 211, 153, 0.6);
+  background: rgba(16, 185, 129, 0.18);
+  color: #ecfdf5;
+  font-weight: 600;
+
+  &:hover {
+    border-color: rgba(52, 211, 153, 0.85);
+    background: rgba(16, 185, 129, 0.26);
+    color: #fff;
+  }
+}
+
+.heartIcon {
+  color: #34d399;
+  fill: #34d399;
+}
+
+.chipHide {
+  border-color: rgba(251, 113, 133, 0.55);
+  background: rgba(244, 63, 94, 0.14);
+  color: #fda4af;
+  text-decoration: line-through;
+
+  &:hover {
+    border-color: rgba(251, 113, 133, 0.8);
+    background: rgba(244, 63, 94, 0.22);
+    color: #fecdd3;
+  }
+}
+
+.moreBtn {
+  padding: 6px 12px;
+  border-radius: radius("pill");
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: color("text-muted");
+  font-size: font-size("xs");
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.4);
+  }
+}
+
+.error {
+  margin: 0;
+  font-size: font-size("xs");
+  color: #fb7185;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding: space(4) space(6);
+  border-top: 1px solid color("border");
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.resetBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: radius("md");
+  background: transparent;
+  color: color("text-muted");
+  font-size: font-size("xs");
+  font-weight: 600;
+  cursor: pointer;
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  &:hover:not(:disabled) {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+}

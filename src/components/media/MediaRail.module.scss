@@ -15,6 +15,63 @@
   }
 }
 
+.trackWrap {
+  position: relative;
+  min-width: 0;
+
+  &:hover .edgeBtn,
+  &:focus-within .edgeBtn {
+    opacity: 1;
+  }
+}
+
+.edgeBtn {
+  position: absolute;
+  top: 0;
+  bottom: 52px;
+  z-index: 12;
+  display: none;
+  place-items: center;
+  width: 52px;
+  border: 0;
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: opacity 180ms ease, background-color 180ms ease, transform 160ms ease;
+
+  @include respond("md") {
+    display: grid;
+  }
+
+  svg {
+    width: 28px;
+    height: 28px;
+    padding: 5px;
+    border-radius: radius("pill");
+    background: rgba(10, 12, 18, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(8px);
+    transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
+  }
+
+  &:hover svg {
+    transform: scale(1.08);
+    border-color: color("accent");
+    background: color-mix(in srgb, #{color("accent")} 28%, rgba(10, 12, 18, 0.92));
+  }
+}
+
+.edgePrev {
+  left: -4px;
+  background: linear-gradient(to right, rgba(12, 13, 18, 0.88) 0%, rgba(12, 13, 18, 0.45) 55%, transparent 100%);
+}
+
+.edgeNext {
+  right: -4px;
+  background: linear-gradient(to left, rgba(12, 13, 18, 0.88) 0%, rgba(12, 13, 18, 0.45) 55%, transparent 100%);
+}
+
 // Padding gives the hover glow room inside the scroll box; the negative
 // margin keeps the cards aligned with the section edges.
 .track {
@@ -23,10 +80,21 @@
   @include stagger-children(40ms, 10, 50ms, scale-in, "slow");
 }
 
-.poster {
-  @include scroll-row(clamp(165px, 16vw, 224px), 5);
+.poster,
+.posterLg {
+  @include scroll-row(clamp(185px, 48vw, 230px), 3);
+
+  @include respond("md") {
+    grid-auto-columns: 245px;
+    gap: space(4);
+  }
+
+  @include respond("xl") {
+    grid-auto-columns: 280px;
+    gap: space(4);
+  }
 }
 
 .wide {
-  @include scroll-row(clamp(260px, 24vw, 360px), 5);
+  @include scroll-row(clamp(260px, 24vw, 360px), 4);
 }

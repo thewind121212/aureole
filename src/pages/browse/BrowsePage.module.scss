@@ -253,17 +253,17 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: space(4);
+  gap: space(4) space(3);
   @include stagger-children(35ms, 16, 40ms, scale-in, "slow");
 
   @include respond("md") {
-    grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
-    gap: space(5);
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: space(5) space(4);
   }
 
   @include respond("xl") {
-    grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
-    gap: space(6);
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: space(5) space(4);
   }
 }
 

@@ -1,0 +1,1043 @@
+.page {
+  display: grid;
+  gap: space(6);
+  padding-block: space(6) space(16);
+}
+
+.errorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+// --------------------------------------------------------------- Nav & Trail
+
+.navBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  color: color("text-muted");
+  font-size: font-size("sm");
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    color: color("text");
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+  padding: 6px 14px;
+  border-radius: radius("pill");
+  background: color("surface");
+  border: 1px solid color("border");
+  font-size: font-size("xs");
+}
+
+.trailIcon {
+  width: 14px;
+  height: 14px;
+  color: color("accent");
+  flex: none;
+}
+
+.trailItem {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+}
+
+.trailSep {
+  color: color("text-subtle");
+}
+
+.trailLink {
+  color: color("text-muted");
+  text-decoration: none;
+
+  &:hover {
+    color: color("text");
+    text-decoration: underline;
+  }
+}
+
+.trailCurrent {
+  color: color("text");
+  font-weight: 600;
+}
+
+// ---------------------------------------------------------------- Seed Hero
+
+.hero {
+  position: relative;
+  border-radius: radius("xl");
+  border: 1px solid color("border");
+  background: color("surface");
+  box-shadow: shadow("raised");
+}
+
+.heroBg {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.heroBackdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  filter: blur(2px) saturate(1.1);
+  transform: scale(1.03);
+}
+
+.heroScrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(96deg, rgba(7, 8, 12, 0.96) 0%, rgba(7, 8, 12, 0.86) 52%, rgba(7, 8, 12, 0.56) 100%),
+    linear-gradient(to top, rgba(7, 8, 12, 0.96) 0%, rgba(7, 8, 12, 0.38) 60%, rgba(7, 8, 12, 0.52) 100%);
+}
+
+.heroBody {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: space(6);
+  align-items: start;
+  padding: clamp(#{space(5)}, 3.5vw, #{space(8)});
+
+  @include respond("md") {
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+}
+
+.heroPoster {
+  max-width: 210px;
+  border-radius: radius("lg");
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+}
+
+.heroMeta {
+  display: grid;
+  gap: space(3);
+  min-width: 0;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+}
+
+.seedTitle {
+  @include heading("2xl", 700);
+  text-wrap: balance;
+}
+
+.seedOrigin {
+  @include muted("md");
+  margin-top: -#{space(2)};
+}
+
+.clickableTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.tagPill {
+  padding: 4px 11px;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: font-size("xs");
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
+
+  &:hover {
+    background: color("accent-soft");
+    border-color: color("accent");
+    color: #fff;
+  }
+}
+
+.countryPill {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.32);
+}
+
+.overview {
+  font-size: font-size("md");
+  line-height: 1.62;
+  color: rgba(234, 234, 234, 0.88);
+  max-width: 74ch;
+}
+
+.ctaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(3);
+  margin-top: space(1);
+}
+
+.holyarrsFeedback {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+  font-size: font-size("sm");
+  color: color("success");
+
+  svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+}
+
+.activityLink {
+  color: color("text");
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.holyarrsError {
+  font-size: font-size("sm");
+  color: #f87171;
+}
+
+.credits {
+  display: grid;
+  gap: space(2);
+  padding-top: space(2);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.creditRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: space(2);
+  font-size: font-size("sm");
+}
+
+.creditLabel {
+  color: color("text-subtle");
+  font-weight: 600;
+  min-width: 68px;
+}
+
+.creditList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(1) space(2);
+  flex: 1;
+}
+
+.creditName {
+  color: color("text");
+}
+
+.actorLink {
+  color: rgba(234, 234, 234, 0.84);
+  text-decoration: none;
+  padding: 2px 8px;
+  border-radius: radius("md");
+  background: rgba(255, 255, 255, 0.06);
+  font-size: font-size("xs");
+
+  &:hover {
+    background: color("accent-soft");
+    color: #fff;
+  }
+}
+
+// ------------------------------------------------------------- Seasons Picker
+
+.seasonsSection {
+  display: grid;
+  gap: space(4);
+}
+
+.seasonsHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: space(2) space(4);
+}
+
+.seasonsTitle {
+  @include heading("xl", 700);
+}
+
+.seasonsHint {
+  @include muted("sm");
+}
+
+.seasonsList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: space(4);
+}
+
+.seasonCard {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: space(4);
+  width: 100%;
+  padding: space(3);
+  border-radius: radius("xl");
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, #{color("accent")} 65%, rgba(255, 255, 255, 0.2));
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025));
+    transform: translateY(-3px);
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.36);
+
+    .seasonThumb img {
+      transform: scale(1.06);
+    }
+
+    .seasonAction {
+      color: #fff;
+    }
+
+    .seasonActionArrow {
+      transform: translateX(4px);
+    }
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.seasonCardActive {
+  border-color: color("accent");
+  background:
+    radial-gradient(110% 110% at 0% 0%, color-mix(in srgb, #{color("accent")} 22%, transparent), transparent 62%),
+    color("surface");
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #{color("accent")} 45%, transparent),
+    0 16px 34px rgba(0, 0, 0, 0.34);
+
+  &:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.seasonThumb {
+  flex: none;
+  width: 82px;
+  border-radius: radius("lg");
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+
+  img {
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.seasonBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: space(2);
+  min-width: 0;
+  flex: 1;
+  padding-block: 2px;
+}
+
+.seasonMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.seasonPill {
+  padding: 2px 8px;
+  border-radius: radius("pill");
+  font-size: font-size("2xs");
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  background: rgba(255, 255, 255, 0.07);
+  color: color("text-muted");
+}
+
+.seasonTitleBlock {
+  display: grid;
+  gap: 4px;
+}
+
+.seasonLabel {
+  @include heading("lg", 700);
+  color: color("text");
+  line-height: 1.2;
+}
+
+.seasonStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: font-size("sm");
+  font-weight: 500;
+  line-height: 1.35;
+  color: color("text-muted");
+  white-space: normal;
+  overflow: visible;
+}
+
+.seasonStatusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+  flex: none;
+}
+
+.seasonFooter {
+  display: flex;
+  align-items: center;
+  padding-top: space(1);
+}
+
+.seasonAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: font-size("xs");
+  font-weight: 600;
+  color: color-mix(in srgb, #{color("accent")} 80%, #fff);
+  transition: color 160ms ease;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+}
+
+.seasonActionActive {
+  padding: 4px 11px;
+  border-radius: radius("pill");
+  background: color-mix(in srgb, #{color("accent")} 22%, transparent);
+  border: 1px solid color-mix(in srgb, #{color("accent")} 55%, transparent);
+  color: #fff;
+}
+
+.seasonActionArrow {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+// Smooth grid-row accordion animation for the episode drawer.
+.seasonPanelOuter {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition:
+    grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease,
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.seasonPanelOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.seasonPanelInner {
+  overflow: hidden;
+}
+
+.seasonPanelSettled {
+  overflow: visible;
+}
+
+.seasonPanel {
+  display: grid;
+  gap: space(5);
+  padding: space(5);
+  border-radius: radius("xl");
+  background:
+    linear-gradient(180deg, color-mix(in srgb, #{color("accent")} 7%, #{color("surface")}), #{color("surface")} 140px);
+  border: 1px solid color-mix(in srgb, #{color("accent")} 32%, #{color("border")});
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+}
+
+.seasonPanelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding-bottom: space(3);
+  border-bottom: 1px solid color("border");
+}
+
+.seasonPanelTitleWrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: space(2) space(3);
+}
+
+.seasonPanelTitle {
+  @include heading("lg", 700);
+}
+
+.seasonPanelMeta {
+  @include muted("sm");
+}
+
+.seasonPanelActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+}
+
+.closePanelBtn {
+  @include reset-button;
+  @include focus-ring;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: radius("md");
+  color: color("text-muted");
+  background: rgba(255, 255, 255, 0.05);
+  transition: background-color 140ms ease, color 140ms ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: color("text");
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@keyframes episodeReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.episodesList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: space(2);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+
+  @include respond("xl") {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: space(3);
+  }
+}
+
+.episodeItem {
+  position: relative;
+  animation: episodeReveal 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--ep-i, 0) * 32ms);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.episodeItemMenuOpen {
+  z-index: 30;
+}
+
+.episodeRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(112px, 36%) minmax(0, 1fr);
+  grid-template-areas:
+    "still text"
+    "still action";
+  align-items: center;
+  gap: space(2) space(4);
+  padding: space(2);
+  border-radius: radius("lg");
+  background: color("surface-raised");
+  border: 1px solid color("border");
+  transition: border-color 160ms ease, background-color 160ms ease, transform 180ms ease;
+
+  &:hover {
+    border-color: color("border-strong");
+    background: color-mix(in srgb, #{color("surface-raised")} 85%, rgba(255, 255, 255, 0.06));
+    transform: translateY(-1px);
+
+    .episodeStill img {
+      transform: scale(1.04);
+    }
+  }
+
+  @include respond("md") {
+    grid-template-columns: 180px minmax(0, 1fr) auto;
+    grid-template-areas: "still text action";
+    gap: space(4);
+    padding: space(3);
+  }
+}
+
+.episodeRowMenuOpen {
+  border-color: color("accent");
+  transform: none;
+
+  &:hover {
+    transform: none;
+  }
+}
+
+.episodeStill {
+  grid-area: still;
+  position: relative;
+  overflow: hidden;
+  border-radius: radius("md");
+
+  img {
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.episodeText {
+  grid-area: text;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: space(1);
+  min-width: 0;
+}
+
+.episodeHeading {
+  display: flex;
+  gap: space(2);
+  font-weight: 600;
+  font-size: font-size("sm");
+}
+
+.episodeNumber {
+  color: color("text-muted");
+  font-variant-numeric: tabular-nums;
+}
+
+.episodeName {
+  line-height: 1.35;
+}
+
+.episodeMeta {
+  @include muted("xs");
+
+  span + span::before {
+    content: "•";
+    margin-inline: space(1);
+    color: color("text-subtle");
+  }
+}
+
+.episodeOverview {
+  @include line-clamp(2);
+  margin-top: 2px;
+  font-size: font-size("xs");
+  line-height: 1.45;
+  color: color("text-muted");
+}
+
+.episodeAction {
+  grid-area: action;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+  justify-content: flex-start;
+
+  @include respond("md") {
+    justify-content: flex-end;
+  }
+}
+
+// ------------------------------------------------------------- Download Choice Menu
+
+@keyframes menuPop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dlMenuWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.dlMenuPopover {
+  position: absolute;
+  top: calc(100% + 8px);
+  z-index: 40;
+  min-width: 252px;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border-radius: radius("lg");
+  background: rgba(18, 20, 28, 0.96);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+  animation: menuPop 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dlMenuLeft {
+  left: 0;
+}
+
+.dlMenuRight {
+  right: 0;
+}
+
+.dlMenuOption {
+  display: flex;
+  align-items: center;
+  gap: space(3);
+  width: 100%;
+  padding: space(2) space(3);
+  border: 0;
+  border-radius: radius("md");
+  background: transparent;
+  color: color("text");
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.dlMenuIcon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: radius("md");
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+  color: color("text");
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.dlMenuIconFast {
+  background: color-mix(in srgb, #{color("accent")} 22%, transparent);
+  color: color("accent");
+}
+
+.dlMenuCopy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dlMenuTitle {
+  font-size: font-size("sm");
+  font-weight: 600;
+  color: color("text");
+}
+
+.dlMenuSub {
+  font-size: font-size("2xs");
+  color: color("text-muted");
+  line-height: 1.3;
+}
+
+// ------------------------------------------------------------- Radio Section
+
+.radioSection {
+  display: grid;
+  gap: space(5);
+}
+
+.radioHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: space(3);
+}
+
+.radioTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  @include heading("xl", 700);
+}
+
+.radioTitleIcon {
+  width: 22px;
+  height: 22px;
+  color: color("accent");
+}
+
+.radioSubtitle {
+  @include muted("sm");
+  margin-top: 4px;
+  max-width: 66ch;
+}
+
+.radioGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: space(4) space(3);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+
+  @include respond("md") {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: space(5) space(4);
+  }
+
+  @include respond("xl") {
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: space(5) space(4);
+  }
+}
+
+.radioCard {
+  position: relative;
+
+  &:hover {
+    .radioArt {
+      transform: translateY(-3px);
+      border-color: color("border-strong");
+      box-shadow: shadow("raised");
+    }
+
+    .tunePill {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .radioQuickPlay {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+
+.radioCardLink {
+  display: grid;
+  gap: space(2);
+  color: inherit;
+  text-decoration: none;
+}
+
+.radioArt {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: radius("xl");
+  overflow: hidden;
+  border: 1px solid color("border");
+  background: color("surface");
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.matchPill {
+  position: absolute;
+  top: space(2);
+  left: space(2);
+  padding: 2px 8px;
+  border-radius: radius("pill");
+  background: rgba(16, 185, 129, 0.92);
+  color: #03150d;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ratingPill {
+  position: absolute;
+  top: space(2);
+  right: space(2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: radius("md");
+  background: rgba(10, 12, 18, 0.84);
+  color: #fbbf24;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+
+  svg {
+    width: 11px;
+    height: 11px;
+    fill: currentColor;
+  }
+}
+
+.tunePill {
+  position: absolute;
+  left: space(2);
+  bottom: space(2);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: radius("pill");
+  background: rgba(10, 12, 18, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 160ms ease, transform 160ms ease;
+
+  svg {
+    width: 12px;
+    height: 12px;
+    color: color("accent");
+  }
+}
+
+.radioQuickPlay {
+  position: absolute;
+  right: space(2);
+  bottom: 92px;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: color("accent");
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 160ms ease, transform 160ms ease;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+    margin-left: 2px;
+  }
+}
+
+.radioBody {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding-inline: 2px;
+}
+
+.radioCardTitle {
+  font-size: font-size("sm");
+  font-weight: 600;
+  line-height: 1.3;
+  @include line-clamp(2);
+}
+
+.radioCardMeta {
+  @include muted("xs");
+}
+
+.reasonChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.reasonChip {
+  padding: 2px 6px;
+  border-radius: radius("sm");
+  background: color("surface-raised");
+  border: 1px solid color("border");
+  color: color("text-muted");
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tmdbChip {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #34d399;
+  font-weight: 600;
+}

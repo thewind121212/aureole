@@ -7,13 +7,15 @@ import {
   Play,
   RotateCw,
   Star,
+  Trash2,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { api, type MediaId, type ProgressResponse } from "@/api";
 import { useActivity, useRefreshActivity } from "@/app/Activity";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { BannerTrailer } from "@/components/media/BannerTrailer";
@@ -27,6 +29,7 @@ import { artStyle } from "@/lib/art";
 import { cx } from "@/lib/cx";
 import { plural } from "@/lib/format";
 import { nextUp, pendingEpisodes, seasonsWithPending, type ShowGroup } from "@/lib/library";
+import { clearExploreSessionCache } from "@/pages/explore/exploreCache";
 import { findTranslateJob } from "@/pages/queue/chapterScan";
 import { EpisodeRow, PendingEpisodeRow } from "./EpisodeRow";
 import styles from "./ShowPage.module.scss";
@@ -63,15 +66,18 @@ export function ShowPage() {
       </div>
     );
   }
-  return <ShowDetails show={show} progressById={library.progressById} />;
+  return <ShowDetails show={show} progressById={library.progressById} onDeleted={reload} />;
 }
 
 interface ShowDetailsProps {
   show: ShowGroup;
   progressById: ReadonlyMap<MediaId, ProgressResponse>;
+  onDeleted: () => void;
 }
 
-function ShowDetails({ show, progressById }: ShowDetailsProps) {
+function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
+  const navigate = useNavigate();
+  const { isSuperAdmin } = useCurrentUser();
   const title = show.title;
   const up = nextUp(show.episodes, progressById);
   const [season, setSeason] = useState(() => String(up?.item.season ?? show.seasons[0] ?? 1));
@@ -89,6 +95,23 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
   const translateConfigured = Boolean(subtitleTranslate?.configured);
   const [translateNotice, setTranslateNotice] = useState<string | null>(null);
   const [queueingSeason, setQueueingSeason] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletingShow, setDeletingShow] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDeleteShow = async () => {
+    setDeletingShow(true);
+    setDeleteError(null);
+    try {
+      await api.deleteMovies(show.episodes.map((ep) => ep.id));
+      clearExploreSessionCache();
+      onDeleted();
+      navigate(paths.shows, { replace: true });
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : String(cause));
+      setDeletingShow(false);
+    }
+  };
 
   const handleTranslateSeason = async () => {
     const targets = seasonRows
@@ -260,8 +283,49 @@ function ShowDetails({ show, progressById }: ShowDetailsProps) {
                   {trailerOn ? "Stop trailer" : "Watch trailer"}
                 </Button>
               )}
+              {isSuperAdmin && !confirmDelete && (
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  icon={Trash2}
+                  onClick={() => {
+                    setConfirmDelete(true);
+                    setDeleteError(null);
+                  }}
+                >
+                  Remove show
+                </Button>
+              )}
               {up && <p className={styles.upNext}>{up.item.name}</p>}
             </div>
+            {confirmDelete && (
+              <div className={styles.deleteConfirm} role="alertdialog" aria-label="Confirm remove show">
+                <p className={styles.deleteConfirmText}>
+                  Delete <strong>{show.name}</strong> and all {plural(show.episodes.length, "episode")} permanently from
+                  disk, downloads, and HolyArrs?
+                </p>
+                <div className={styles.deleteConfirmActions}>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    icon={Trash2}
+                    disabled={deletingShow}
+                    onClick={() => void handleDeleteShow()}
+                  >
+                    {deletingShow ? "Deleting…" : "Delete permanently"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={deletingShow}
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+            {deleteError && <p className={styles.deleteError}>{deleteError}</p>}
           </div>
         </div>
       </header>

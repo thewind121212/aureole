@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { MediaId, ProgressResponse } from "@/api";
 import { itemCard } from "@/components/media/cardModels";
+import { DownloadingPosterCard } from "@/components/media/DownloadingPosterCard";
 import { MediaCard } from "@/components/media/MediaCard";
 import { MediaRail } from "@/components/media/MediaRail";
 import { ChoiceGroup, type Choice } from "@/components/ui/ChoiceGroup";
-import { countByQuality, QUALITIES, type LibraryItem, type Quality } from "@/lib/library";
+import { countByQuality, QUALITIES, type DownloadGroup, type LibraryItem, type Quality } from "@/lib/library";
 import { LIBRARY_SECTION_ID } from "../sectionIds";
 import styles from "./LibraryBrowser.module.scss";
 
@@ -16,10 +17,11 @@ const kindLabels: Record<Kind, string> = { movie: "Movies", episode: "Episodes" 
 interface LibraryBrowserProps {
   items: readonly LibraryItem[];
   progressById: ReadonlyMap<MediaId, ProgressResponse>;
+  downloadingMovies?: readonly DownloadGroup[];
 }
 
 /** The whole library, narrowed by type and by the quality in the file name. */
-export function LibraryBrowser({ items, progressById }: LibraryBrowserProps) {
+export function LibraryBrowser({ items, progressById, downloadingMovies = [] }: LibraryBrowserProps) {
   const [pickedKind, setPickedKind] = useState<Kind>("movie");
   const [picked, setPicked] = useState<QualityFilter>("all");
 
@@ -34,6 +36,7 @@ export function LibraryBrowser({ items, progressById }: LibraryBrowserProps) {
   // A quality the other type does not have falls back to All.
   const quality: QualityFilter = picked !== "all" && !counts.has(picked) ? "all" : picked;
   const visible = quality === "all" ? ofKind : ofKind.filter((item) => item.quality === quality);
+  const inlineDownloads = kind === "movie" && quality === "all" ? downloadingMovies : [];
 
   const qualities: Choice<QualityFilter>[] = [
     { value: "all", label: "All", count: ofKind.length },
@@ -45,7 +48,7 @@ export function LibraryBrowser({ items, progressById }: LibraryBrowserProps) {
       id={LIBRARY_SECTION_ID}
       title="Your library"
       subtitle="Everything on your server, by type and quality."
-      total={visible.length}
+      total={visible.length + inlineDownloads.length}
       resetKey={`${kind}:${quality}`}
       actions={
         kinds.length > 1 && (
@@ -63,7 +66,10 @@ export function LibraryBrowser({ items, progressById }: LibraryBrowserProps) {
       }
     >
       {visible.map((item) => (
-        <MediaCard key={`${kind}:${quality}:${item.id}`} data={itemCard(item, progressById.get(item.id))} />
+        <MediaCard key={`${kind}:${quality}:${item.id}`} data={itemCard(item, progressById.get(item.id))} size="lg" />
+      ))}
+      {inlineDownloads.map((group) => (
+        <DownloadingPosterCard key={`dl-${group.titleId}`} group={group} />
       ))}
     </MediaRail>
   );

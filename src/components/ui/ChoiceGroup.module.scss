@@ -83,4 +83,28 @@
       box-shadow: 0 6px 18px -8px color("accent");
     }
   }
+
+  // The count is a small badge, so it stays readable on the purple of the picked choice.
+  // Every state keeps the same padding, so choices do not change width when picked.
+  .count {
+    min-width: 18px;
+    padding: 1px 6px;
+    border-radius: radius("pill");
+    background: rgba(255, 255, 255, 0.06);
+    color: color("text-muted");
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    @include transition(color, background-color);
+  }
+
+  .choice:hover .count {
+    color: color("text");
+  }
+
+  .choice[aria-pressed="true"] .count {
+    background: rgba(255, 255, 255, 0.24);
+    color: #fff;
+  }
 }

@@ -8,11 +8,31 @@
   @include enter(fade-up, "slow");
 }
 
+.identity {
+  display: flex;
+  align-items: center;
+  gap: space(3);
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.leading {
+  flex: none;
+}
+
 // Wide enough to keep the title on one line; the controls wrap below it
 // on narrow screens instead of squeezing it.
 .text {
-  flex: 1 1 14rem;
   min-width: 0;
+}
+
+.eyebrow {
+  margin: 0 0 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: color("accent");
 }
 
 .title {

@@ -1,49 +1,61 @@
 .card {
-  @include surface("surface", "lg");
-  @include glow-on-hover;
-  display: flex;
-  flex-direction: column;
   min-width: 0;
-  overflow: hidden;
 }
 
-.large {
-  border-radius: radius("xl");
+.link {
+  display: grid;
+  gap: space(2);
+  color: inherit;
+  text-decoration: none;
+  outline: none;
 
-  .body {
-    padding: space(4) space(4) space(3);
-  }
-
-  .title {
-    font-size: font-size("md");
-  }
-
-  .meta {
-    font-size: font-size("xs");
-  }
-
-  .footer {
-    padding: space(3) space(4) space(4);
+  &:focus-visible .artWrap {
+    box-shadow: 0 0 0 2px color("bg"), 0 0 0 4px color("accent");
   }
 }
 
 .artWrap {
   position: relative;
+  border-radius: radius("lg");
   overflow: hidden;
-}
-
-.artLink {
-  position: relative;
-  display: block;
-  overflow: hidden;
+  border: 1px solid color("border");
+  background: color("surface");
+  box-shadow: shadow("card");
+  @include transition(transform, border-color, box-shadow);
 
   img {
     @include transition(transform);
   }
 }
 
-.card:hover .artLink img {
-  transform: scale(1.06);
+.large {
+  .artWrap {
+    border-radius: radius("xl");
+  }
+
+  .title {
+    font-size: font-size("sm");
+  }
+
+  .meta {
+    font-size: font-size("xs");
+  }
+}
+
+.link:hover {
+  .artWrap {
+    transform: translateY(-3px);
+    border-color: color("border-strong");
+    box-shadow: shadow("glow");
+
+    img {
+      transform: scale(1.05);
+    }
+  }
+
+  .title {
+    color: #fff;
+  }
 }
 
 .badges {
@@ -63,6 +75,72 @@
   gap: space(1);
 }
 
+// More of this title is still downloading: the same rose as the downloading cards,
+// shaped like the other poster badges.
+@keyframes downloadingNudge {
+  0%,
+  100% {
+    transform: translateY(-1px);
+  }
+  50% {
+    transform: translateY(1.5px);
+  }
+}
+
+.downloading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding-inline: 6px space(2);
+  border: 1px solid rgba(255, 84, 112, 0.7);
+  border-radius: radius("sm");
+  background: rgba(40, 8, 18, 0.72);
+  backdrop-filter: blur(6px);
+  color: #ff8fa3;
+  font-size: font-size("2xs");
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 0 12px -2px rgba(255, 84, 112, 0.55);
+
+  svg {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    animation: downloadingNudge 1.6s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    svg {
+      animation: none;
+    }
+  }
+}
+
+// "NEW" / "EP 4" on a title that just arrived in Explore: cyan, to stand apart from
+// the rose of a download and the amber of a rating.
+.fresh {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding-inline: space(2);
+  border: 1px solid rgba(85, 230, 255, 0.7);
+  border-radius: radius("sm");
+  background: rgba(4, 28, 36, 0.74);
+  backdrop-filter: blur(6px);
+  color: #8ff0ff;
+  font-size: font-size("2xs");
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 0 12px -2px rgba(85, 230, 255, 0.5);
+}
+
 // Slides up softly over the lower poster on hover with genres and brief overview.
 .peek {
   position: absolute;
@@ -77,7 +155,7 @@
   pointer-events: none;
   @include transition(opacity, transform);
 
-  .card:hover & {
+  .link:hover & {
     opacity: 1;
     transform: none;
   }
@@ -118,53 +196,36 @@
 .body {
   display: grid;
   gap: 3px;
-  padding: space(3, 3, 2);
+  padding-inline: 2px;
+  min-width: 0;
 }
 
 .title {
   @include line-clamp(1);
   font-size: font-size("sm");
   font-weight: 600;
-
-  a:hover {
-    color: color("accent-hover");
-  }
+  line-height: 1.3;
+  color: color("text");
+  @include transition(color);
 }
 
 .meta {
   @include line-clamp(1);
   @include muted("2xs");
+  line-height: 1.35;
 
   span + span::before {
-    content: "•";
-    margin-inline: space(1);
+    content: "·";
+    margin-inline: 6px;
     color: color("text-subtle");
   }
 }
 
 .status {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 2px;
-  font-size: font-size("2xs");
   font-weight: 600;
   color: color("glow");
-  @include line-clamp(1);
-
-  svg {
-    width: 12px;
-    height: 12px;
-    flex: none;
-  }
 }
 
 .statusWatched {
   color: color("success");
-}
-
-.footer {
-  margin-top: auto;
-  padding: space(2, 3, 3);
-  border-top: 1px solid color("border");
 }

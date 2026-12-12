@@ -318,6 +318,17 @@ export function downloadTimeLeft(download: DownloadSummary): string | null {
   return `About ${formatDuration(download.eta_secs)} left`;
 }
 
+/** Vietnamese-specific diacritics (Ă/Â/Đ/Ê/Ô/Ơ/Ư & stacked tone marks) for uncatalogued fallback. */
+const VIETNAMESE_CHARS = /[ăâđêôơưĂÂĐÊÔƠƯảãạắằẳẵặấầẩẫậẻẽẹếềểễệỉĩịỏõọốồổỗộớờởỡợủũụứừửữựỷỹỵẢÃẠẮẰẲẴẶẤẦẨẪẬẺẼẸẾỀỂỄỆỈĨỊỎÕỌỐỒỔỖỘỚỜỞỠỢỦŨỤỨỪỬỮỰỶỸỴ]/;
+
+/** True when a movie originates from Vietnam (HolyArrs `original_language === "vi"` or Vietnamese filename). */
+export function isVietnameseMovie(item: LibraryItem): boolean {
+  if (item.kind !== "movie") return false;
+  const lang = item.title?.original_language?.trim().toLowerCase();
+  if (lang) return lang === "vi" || lang === "vie";
+  return VIETNAMESE_CHARS.test(item.name) || VIETNAMESE_CHARS.test(item.source.filename);
+}
+
 /** A download's place in the flow: busy, waiting or stuck, for its colour. */
 export function downloadTone(download: DownloadSummary): "active" | "waiting" | "stuck" {
   if (download.phase === "downloading" || download.phase === "importing") return "active";
@@ -395,6 +406,18 @@ export function downloadGroupProgress(group: DownloadGroup): number {
     return group.downloads.reduce((sum, download) => sum + download.progress, 0) / group.downloads.length;
   }
   return group.downloads.reduce((sum, download) => sum + download.progress * download.size_bytes, 0) / total;
+}
+
+/**
+ * The short badge for a library card while more of the title is still on its way:
+ * "S01E05" for one episode, "3 eps" for several, else "Downloading".
+ */
+export function downloadBadgeLabel(group: DownloadGroup): string {
+  const episodes = group.downloads.flatMap((download) => download.episodes);
+  const only = episodes.length === 1 ? episodes[0] : undefined;
+  if (only) return episodeCode(only.season, only.episode);
+  if (episodes.length > 1) return `${episodes.length} eps`;
+  return "Downloading";
 }
 
 /** "2 downloading · 2 queued · 31%", or the lead's own label when there is one download. */

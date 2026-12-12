@@ -4,6 +4,19 @@ import type {
   ActivityResponse,
   AdminSessionResponse,
   CatalogStatusResponse,
+  ExploreBecauseResponse,
+  ExploreCatalogResponse,
+  ExploreDiscoveryResponse,
+  ExploreStreamResponse,
+  ExploreWhatsNewResponse,
+  ExploreDownloadJob,
+  ExploreFacetsResponse,
+  ExploreForYouResponse,
+  ExploreRadioResponse,
+  ExploreSeasonEpisodesResponse,
+  ExploreSuggestionsResponse,
+  ExploreTastePrefs,
+  HolyArrsRequestResult,
   LiveChannelsResponse,
   LiveGuideResponse,
   LiveWatchResponse,
@@ -83,6 +96,58 @@ export const httpApi: AureoleApi = {
     apiFetch<LiveWatchResponse>("/api/live/watch", { method: "POST", json: { channel: channelId } }),
   leaveLive: (viewer, keepalive) =>
     apiFetch<void>(`/api/live/watch/${id(viewer)}`, { method: "DELETE", keepalive }),
+  exploreFacets: (signal) => apiFetch<ExploreFacetsResponse>("/api/explore/facets", { signal }),
+  exploreCatalog: (params, signal) => {
+    const query = new URLSearchParams();
+    if (params.q?.trim()) query.set("q", params.q.trim());
+    if (params.kind && params.kind !== "all") query.set("kind", params.kind);
+    if (params.genres && params.genres.length > 0) query.set("genres", params.genres.join(","));
+    if (params.genre_mode && params.genre_mode !== "all") query.set("genre_mode", params.genre_mode);
+    if (params.countries && params.countries.length > 0) query.set("countries", params.countries.join(","));
+    if (params.year_from && params.year_from > 0) query.set("year_from", String(params.year_from));
+    if (params.year_to && params.year_to > 0) query.set("year_to", String(params.year_to));
+    if (params.min_rating && params.min_rating > 0) query.set("min_rating", String(params.min_rating));
+    if (params.quality) query.set("quality", params.quality);
+    if (params.lang) query.set("lang", params.lang);
+    if (params.theatrical) query.set("theatrical", "true");
+    if (params.sort) query.set("sort", params.sort);
+    if (params.apply_prefs) query.set("apply_prefs", "true");
+    if (params.page && params.page > 1) query.set("page", String(params.page));
+    if (params.limit && params.limit > 0) query.set("limit", String(params.limit));
+    const suffix = query.size > 0 ? `?${query}` : "";
+    return apiFetch<ExploreCatalogResponse>(`/api/explore/catalog${suffix}`, { signal });
+  },
+  exploreForYou: (limit = 20, signal) =>
+    apiFetch<ExploreForYouResponse>(`/api/explore/for-you?limit=${limit}`, { signal }),
+  exploreSuggestions: (signal) =>
+    apiFetch<ExploreSuggestionsResponse>("/api/explore/suggestions", { signal }),
+  exploreShelfDiscovery: (signal) =>
+    apiFetch<ExploreDiscoveryResponse>("/api/explore/shelves/discovery", { signal }),
+  exploreShelfForYou: (signal) =>
+    apiFetch<ExploreForYouResponse>("/api/explore/shelves/for-you", { signal }),
+  exploreShelfBecause: (signal) =>
+    apiFetch<ExploreBecauseResponse>("/api/explore/shelves/because", { signal }),
+  explorePrefs: (signal) =>
+    apiFetch<ExploreTastePrefs>("/api/explore/prefs", { signal }),
+  saveExplorePrefs: (prefs) =>
+    apiFetch<ExploreTastePrefs>("/api/explore/prefs", { method: "PUT", json: prefs }),
+  exploreRadio: (slug, limit = 24, signal) =>
+    apiFetch<ExploreRadioResponse>(`/api/explore/radio/${id(slug)}?limit=${limit}`, { signal }),
+  exploreEpisodes: (slug, season, signal) => {
+    const suffix = season && season > 0 ? `?season=${season}` : "";
+    return apiFetch<ExploreSeasonEpisodesResponse>(`/api/explore/episodes/${id(slug)}${suffix}`, { signal });
+  },
+  exploreStream: (slug, episodeIndex = 0, signal) =>
+    apiFetch<ExploreStreamResponse>(`/api/explore/stream/${id(slug)}?ep=${episodeIndex}`, { signal }),
+  exploreWhatsNew: (signal) =>
+    apiFetch<ExploreWhatsNewResponse>("/api/explore/whats-new?days=7&limit=24", { signal }),
+  exploreSurprise: (signal) => apiFetch<{ slug: string }>("/api/explore/surprise", { signal }),
+  exploreRequestHolyArrs: (payload) =>
+    apiFetch<HolyArrsRequestResult>("/api/explore/holyarrs/request", { method: "POST", json: payload }),
+  exploreDownload: (payload) =>
+    apiFetch<ExploreDownloadJob>("/api/explore/download", { method: "POST", json: payload }),
+  exploreCancelDownload: (jobId) =>
+    apiFetch<void>(`/api/explore/download/${id(jobId)}`, { method: "DELETE" }),
   listUsers: (signal) => apiFetch<UserResponse[]>("/api/admin/users", { signal }),
   createUser: (name) => apiFetch<TemporaryPasswordResponse>("/api/admin/users", { method: "POST", json: { name } }),
   resetUserPassword: (userId) =>
@@ -95,4 +160,8 @@ export const httpApi: AureoleApi = {
   catalogStatus: (signal) => apiFetch<CatalogStatusResponse>("/api/titles/status", { signal }),
   refreshCatalog: () => apiFetch<CatalogStatusResponse>("/api/titles/refresh", { method: "POST" }),
   rescanMovies: () => apiFetch<RescanResponse>("/api/movies/rescan", { method: "POST" }),
+  deleteMovie: (movieId) =>
+    apiFetch<{ deleted_files: number }>(`/api/movies/${id(movieId)}`, { method: "DELETE" }),
+  deleteMovies: (ids) =>
+    apiFetch<{ deleted_files: number }>("/api/movies/delete", { method: "POST", json: { ids } }),
 };

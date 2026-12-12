@@ -3,6 +3,20 @@ import type {
   AdaptRequest,
   AdminSessionResponse,
   CatalogStatusResponse,
+  ExploreBecauseResponse,
+  ExploreCatalogParams,
+  ExploreCatalogResponse,
+  ExploreDiscoveryResponse,
+  ExploreStreamResponse,
+  ExploreWhatsNewResponse,
+  ExploreDownloadJob,
+  ExploreFacetsResponse,
+  ExploreForYouResponse,
+  ExploreRadioResponse,
+  ExploreSeasonEpisodesResponse,
+  ExploreSuggestionsResponse,
+  ExploreTastePrefs,
+  HolyArrsRequestResult,
   LiveChannelsResponse,
   LiveGuideResponse,
   LiveWatchResponse,
@@ -96,6 +110,50 @@ export interface AureoleApi {
   watchLive(channelId: string): Promise<LiveWatchResponse>;
   /** DELETE /api/live/watch/{viewer}; `keepalive` lets it finish as the page closes. */
   leaveLive(viewer: string, keepalive?: boolean): Promise<void>;
+  /** GET /api/explore/facets */
+  exploreFacets(signal?: AbortSignal): Promise<ExploreFacetsResponse>;
+  /** GET /api/explore/catalog */
+  exploreCatalog(params: ExploreCatalogParams, signal?: AbortSignal): Promise<ExploreCatalogResponse>;
+  /** GET /api/explore/for-you */
+  exploreForYou(limit?: number, signal?: AbortSignal): Promise<ExploreForYouResponse>;
+  /** GET /api/explore/suggestions */
+  exploreSuggestions(signal?: AbortSignal): Promise<ExploreSuggestionsResponse>;
+  /** GET /api/explore/shelves/discovery */
+  exploreShelfDiscovery(signal?: AbortSignal): Promise<ExploreDiscoveryResponse>;
+  /** GET /api/explore/shelves/for-you */
+  exploreShelfForYou(signal?: AbortSignal): Promise<ExploreForYouResponse>;
+  /** GET /api/explore/shelves/because */
+  exploreShelfBecause(signal?: AbortSignal): Promise<ExploreBecauseResponse>;
+  /** GET /api/explore/prefs */
+  explorePrefs(signal?: AbortSignal): Promise<ExploreTastePrefs>;
+  /** PUT /api/explore/prefs */
+  saveExplorePrefs(prefs: ExploreTastePrefs): Promise<ExploreTastePrefs>;
+  /** GET /api/explore/radio/{slug} */
+  exploreRadio(slug: string, limit?: number, signal?: AbortSignal): Promise<ExploreRadioResponse>;
+  /** GET /api/explore/episodes/{slug} */
+  exploreEpisodes(slug: string, season?: number, signal?: AbortSignal): Promise<ExploreSeasonEpisodesResponse>;
+  /** GET /api/explore/stream/{slug}?ep=N */
+  exploreStream(slug: string, episodeIndex?: number, signal?: AbortSignal): Promise<ExploreStreamResponse>;
+  /** GET /api/explore/whats-new */
+  exploreWhatsNew(signal?: AbortSignal): Promise<ExploreWhatsNewResponse>;
+  /** GET /api/explore/surprise */
+  exploreSurprise(signal?: AbortSignal): Promise<{ slug: string }>;
+  /** POST /api/explore/holyarrs/request */
+  exploreRequestHolyArrs(payload: {
+    slug?: string;
+    kind?: string;
+    tmdb_id?: string;
+    name?: string;
+    year?: number;
+  }): Promise<HolyArrsRequestResult>;
+  /** POST /api/explore/download */
+  exploreDownload(payload: {
+    slug: string;
+    server_idx?: number;
+    episode_idx?: number;
+  }): Promise<ExploreDownloadJob>;
+  /** DELETE /api/explore/download/{id} */
+  exploreCancelDownload(jobId: string): Promise<void>;
   /** GET /api/admin/users */
   listUsers(signal?: AbortSignal): Promise<UserResponse[]>;
   /** POST /api/admin/users (201) */
@@ -118,4 +176,8 @@ export interface AureoleApi {
   refreshCatalog(): Promise<CatalogStatusResponse>;
   /** POST /api/movies/rescan */
   rescanMovies(): Promise<RescanResponse>;
+  /** DELETE /api/movies/{id} */
+  deleteMovie(movieId: MediaId): Promise<{ deleted_files: number }>;
+  /** POST /api/movies/delete */
+  deleteMovies(ids: MediaId[]): Promise<{ deleted_files: number }>;
 }

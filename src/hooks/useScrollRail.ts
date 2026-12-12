@@ -22,16 +22,18 @@ export function useScrollRail(ref: RefObject<HTMLElement | null>, total: number)
       const visibleEnd = el.scrollLeft + el.clientWidth + gap;
       setPosition({
         shown: Math.min(total, Math.max(total > 0 ? 1 : 0, Math.round(visibleEnd / step))),
-        atStart: el.scrollLeft <= 1,
-        atEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1,
+        atStart: el.scrollLeft <= 2,
+        atEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2,
       });
     };
 
     measure();
+    const raf = requestAnimationFrame(measure);
     el.addEventListener("scroll", measure, { passive: true });
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => {
+      cancelAnimationFrame(raf);
       el.removeEventListener("scroll", measure);
       observer.disconnect();
     };
@@ -40,7 +42,8 @@ export function useScrollRail(ref: RefObject<HTMLElement | null>, total: number)
   const page = useCallback(
     (direction: 1 | -1) => {
       const el = ref.current;
-      el?.scrollBy({ left: direction * el.clientWidth * 0.9 });
+      if (!el) return;
+      el.scrollBy({ left: direction * Math.max(el.clientWidth * 0.85, 320), behavior: "smooth" });
     },
     [ref],
   );

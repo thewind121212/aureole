@@ -13,6 +13,7 @@ import styles from "./Navbar.module.scss";
 
 const links = [
   { to: paths.home, label: "Home", end: true },
+  { to: paths.explore, label: "Explore", end: false },
   { to: paths.movies, label: "Movies", end: false },
   { to: paths.shows, label: "TV Shows", end: false },
   { to: paths.live, label: "Live TV", end: false },
@@ -25,9 +26,14 @@ export function Navbar() {
   const navigate = useNavigate();
   const scanRemaining = remainingScanCount(activity?.chapter_scan);
   const translateRemaining = remainingTranslateCount(activity?.subtitle_translate);
-  const activityCount = scanRemaining + translateRemaining + (activity?.downloads?.length ?? 0);
+  const rophimRemaining =
+    (activity?.explore_downloads?.active ? 1 : 0) + (activity?.explore_downloads?.queued.length ?? 0);
+  const activityCount = scanRemaining + translateRemaining + rophimRemaining + (activity?.downloads?.length ?? 0);
   const activityPaused = Boolean(
-    activity?.chapter_scan?.paused_for_playback && scanRemaining > 0 && translateRemaining === 0,
+    activity?.chapter_scan?.paused_for_playback &&
+      scanRemaining > 0 &&
+      translateRemaining === 0 &&
+      rophimRemaining === 0,
   );
   const onActivityPage = location.pathname === paths.activity;
   const activityLabel = activityPaused

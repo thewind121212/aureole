@@ -4,7 +4,7 @@ import { useActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { itemCard, showCard } from "@/components/media/cardModels";
 import { ContinueCard } from "@/components/media/ContinueCard";
-import { DownloadCard } from "@/components/media/DownloadCard";
+import { DownloadingPosterCard } from "@/components/media/DownloadingPosterCard";
 import { MediaCard } from "@/components/media/MediaCard";
 import { MediaRail } from "@/components/media/MediaRail";
 import { RailSkeleton } from "@/components/media/RailSkeleton";
@@ -29,6 +29,14 @@ export function HomePage() {
   const downloads = activity?.downloads;
   const chapterScan = activity?.chapter_scan;
   const downloadGroups = useMemo(() => groupDownloads(downloads ?? []), [downloads]);
+  const pendingMovieDownloads = useMemo(
+    () => downloadGroups.filter((g) => g.kind === "movie" && !g.inLibrary),
+    [downloadGroups],
+  );
+  const pendingShowDownloads = useMemo(
+    () => downloadGroups.filter((g) => g.kind === "show" && !g.inLibrary),
+    [downloadGroups],
+  );
   const [query, setQuery] = useState("");
   const search = useDeferredValue(query.trim());
   const [forgetting, setForgetting] = useState<string | null>(null);
@@ -94,7 +102,7 @@ export function HomePage() {
                     resetKey={search}
                   >
                     {results.map((item) => (
-                      <MediaCard key={item.id} data={itemCard(item, library.progressById.get(item.id))} />
+                      <MediaCard key={item.id} data={itemCard(item, library.progressById.get(item.id))} size="lg" />
                     ))}
                   </MediaRail>
                 ) : (
@@ -132,25 +140,23 @@ export function HomePage() {
 
             <ChapterScanBanner scan={chapterScan} />
 
-            {downloadGroups.length > 0 && (
+            <LibraryBrowser
+              items={library.items}
+              progressById={library.progressById}
+              downloadingMovies={pendingMovieDownloads}
+            />
+
+            {(library.shows.length > 0 || pendingShowDownloads.length > 0) && (
               <MediaRail
-                title="Downloading now"
-                subtitle="On their way from HolyArrs. Each one is ready to watch the moment it lands."
-                total={downloadGroups.length}
-                shape="wide"
+                title="TV Shows"
+                subtitle="Every show on your server."
+                total={library.shows.length + pendingShowDownloads.length}
               >
-                {downloadGroups.map((group) => (
-                  <DownloadCard key={group.titleId} group={group} />
-                ))}
-              </MediaRail>
-            )}
-
-            <LibraryBrowser items={library.items} progressById={library.progressById} />
-
-            {library.shows.length > 0 && (
-              <MediaRail title="TV Shows" subtitle="Every show on your server." total={library.shows.length}>
                 {library.shows.map((show) => (
-                  <MediaCard key={show.key} data={showCard(show, library.progressById)} />
+                  <MediaCard key={show.key} data={showCard(show, library.progressById)} size="lg" />
+                ))}
+                {pendingShowDownloads.map((group) => (
+                  <DownloadingPosterCard key={`dl-${group.titleId}`} group={group} />
                 ))}
               </MediaRail>
             )}

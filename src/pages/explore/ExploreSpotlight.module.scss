@@ -1,0 +1,284 @@
+.spotlight {
+  position: relative;
+  border-radius: radius("xl");
+  border: 1px solid color("border");
+  background: color("surface");
+  overflow: hidden;
+  box-shadow: shadow("raised");
+  @include enter(fade-up, "slow");
+}
+
+.inner {
+  position: relative;
+  min-height: clamp(330px, 33vw, 440px);
+  display: grid;
+  align-items: end;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+  filter: saturate(1.1);
+  @include enter(fade-in, "slow");
+}
+
+.backdropFallback {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 20% 20%, color("accent-soft"), transparent 55%),
+    radial-gradient(circle at 82% 75%, color("glow-soft"), transparent 55%),
+    color("surface-raised");
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(96deg, rgba(7, 8, 12, 0.96) 0%, rgba(7, 8, 12, 0.84) 48%, rgba(7, 8, 12, 0.36) 100%),
+    linear-gradient(to top, rgba(7, 8, 12, 0.95) 0%, rgba(7, 8, 12, 0.32) 55%, rgba(7, 8, 12, 0.45) 100%);
+}
+
+.body {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: space(6);
+  align-items: center;
+  padding: clamp(#{space(5)}, 3.5vw, #{space(10)});
+
+  @include respond("lg") {
+    grid-template-columns: minmax(0, 1fr) 195px;
+  }
+
+  @include respond("xl") {
+    grid-template-columns: minmax(0, 1fr) 216px;
+  }
+}
+
+.copy {
+  display: grid;
+  gap: space(3);
+  max-width: 720px;
+  @include enter(fade-up, "slow", 40ms);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+}
+
+.titleBlock {
+  display: grid;
+  gap: 4px;
+}
+
+.title {
+  @include heading("3xl", 700);
+  text-wrap: balance;
+  margin: 0;
+}
+
+.titleLink {
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    color: #fff;
+  }
+}
+
+.origin {
+  margin: 0;
+  font-size: font-size("md");
+  color: rgba(234, 234, 234, 0.68);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  font-size: font-size("sm");
+  color: rgba(234, 234, 234, 0.84);
+
+  span + span::before {
+    content: "•";
+    margin-inline: space(2);
+    color: color("text-subtle");
+  }
+}
+
+.genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.genrePill {
+  padding: 4px 11px;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: font-size("xs");
+  font-weight: 500;
+  backdrop-filter: blur(8px);
+}
+
+.overview {
+  @include line-clamp(3);
+  margin: 0;
+  font-size: font-size("md");
+  line-height: 1.56;
+  color: rgba(234, 234, 234, 0.86);
+  max-width: 62ch;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(4);
+  margin-top: space(1);
+}
+
+.controls {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+}
+
+.arrowBtn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(12, 13, 18, 0.55);
+  color: rgba(255, 255, 255, 0.86);
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  &:hover {
+    border-color: color("accent");
+    background: color-mix(in srgb, #{color("accent")} 22%, rgba(12, 13, 18, 0.7));
+    color: #fff;
+  }
+}
+
+.dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 4px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.55);
+  }
+}
+
+.dotActive {
+  width: 26px;
+  background: color("accent");
+  box-shadow: 0 0 10px color("accent");
+}
+
+.posterLink {
+  display: none;
+  border-radius: radius("lg");
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  transition: transform 200ms ease, border-color 200ms ease;
+  @include enter(scale-in, "slow", 80ms);
+
+  @include respond("lg") {
+    display: block;
+  }
+
+  &:hover {
+    transform: translateY(-3px) scale(1.02);
+    border-color: rgba(255, 255, 255, 0.34);
+  }
+}
+
+// ---------------------------------------------------------------- Skeleton
+
+.skBadgeLg {
+  width: 96px;
+  height: 24px;
+  border-radius: radius("pill");
+}
+
+.skBadgeSm {
+  width: 58px;
+  height: 24px;
+  border-radius: radius("pill");
+}
+
+.skTitle {
+  width: min(440px, 85%);
+  height: 40px;
+  border-radius: radius("md");
+}
+
+.skOrigin {
+  width: min(260px, 55%);
+  height: 18px;
+  border-radius: radius("sm");
+}
+
+.skMeta {
+  width: min(320px, 70%);
+  height: 16px;
+  border-radius: radius("sm");
+}
+
+.skGenre {
+  width: 82px;
+  height: 26px;
+  border-radius: radius("pill");
+}
+
+.skBtn {
+  width: 168px;
+  height: 44px;
+  border-radius: radius("pill");
+}
+
+.skPoster {
+  display: none;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: radius("lg");
+
+  @include respond("lg") {
+    display: block;
+  }
+}

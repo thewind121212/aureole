@@ -1,7 +1,6 @@
-import { ArrowRight, Check, Star } from "lucide-react";
+import { ArrowDownToLine, Check, Star } from "lucide-react";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/Badge";
-import { ButtonLink } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { cx } from "@/lib/cx";
 import type { MediaCardData } from "./cardModels";
@@ -10,18 +9,28 @@ import styles from "./MediaCard.module.scss";
 
 interface MediaCardProps {
   data: MediaCardData;
-  /** Larger card presentation for full Browse grids. */
+  /** Larger title/radius scale for full Browse & Explore grids. */
   size?: "md" | "lg";
 }
 
 export function MediaCard({ data, size = "md" }: MediaCardProps) {
   const hasPeek = Boolean(data.overview || (data.genres && data.genres.length > 0));
+  const primaryMeta = data.progressLabel ? data.meta.slice(0, 1) : data.meta.slice(0, 2);
 
   return (
     <article className={cx(styles.card, size === "lg" && styles.large)}>
-      {/* The footer link is the main keyboard focus target; the poster is a large click target. */}
-      <div className={styles.artWrap}>
-        <Link to={data.to} className={styles.artLink} tabIndex={-1} aria-hidden>
+      <Link
+        to={data.to}
+        className={styles.link}
+        aria-label={[
+          `${data.actionLabel}: ${data.title}`,
+          data.fresh && `(${data.fresh.detail})`,
+          data.downloading && `(${data.downloading.detail})`,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        <div className={styles.artWrap}>
           <PosterArt {...data.art} />
           <span className={styles.badges}>
             {data.score ? (
@@ -32,6 +41,17 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
               <Badge surface="overlay">{data.kindLabel}</Badge>
             )}
             <span className={styles.rightBadges}>
+              {data.fresh && (
+                <span className={styles.fresh} title={data.fresh.detail}>
+                  {data.fresh.label}
+                </span>
+              )}
+              {data.downloading && (
+                <span className={styles.downloading} title={data.downloading.detail}>
+                  <ArrowDownToLine aria-hidden />
+                  {data.downloading.label}
+                </span>
+              )}
               {data.watched && (
                 <Badge surface="overlay" tone="success" icon={Check}>
                   Watched
@@ -59,40 +79,32 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
           )}
 
           {data.progress !== undefined && (
-            <ProgressBar className={styles.progress} value={data.progress} label={`${Math.round(data.progress)}% watched`} />
+            <ProgressBar
+              className={styles.progress}
+              value={data.progress}
+              label={`${Math.round(data.progress)}% watched`}
+            />
           )}
-        </Link>
-      </div>
+        </div>
 
-      <div className={styles.body}>
-        <h3 className={styles.title} title={data.title}>
-          <Link to={data.to}>{data.title}</Link>
-        </h3>
-        <p className={styles.meta}>
-          {data.meta.map((part) => (
-            <span key={part}>{part}</span>
-          ))}
-        </p>
-        {data.progressLabel && (
-          <p className={cx(styles.status, data.watched && styles.statusWatched)}>
-            {data.watched && <Check aria-hidden />}
-            {data.progressLabel}
-          </p>
-        )}
-      </div>
-
-      <div className={styles.footer}>
-        <ButtonLink
-          to={data.to}
-          variant="secondary"
-          size="sm"
-          block
-          trailingIcon={ArrowRight}
-          aria-label={`${data.actionLabel}: ${data.title}`}
-        >
-          {data.actionLabel}
-        </ButtonLink>
-      </div>
+        <div className={styles.body}>
+          <h3 className={styles.title} title={data.title}>
+            {data.title}
+          </h3>
+          {(primaryMeta.length > 0 || data.progressLabel) && (
+            <p className={styles.meta}>
+              {primaryMeta.map((part) => (
+                <span key={part}>{part}</span>
+              ))}
+              {data.progressLabel && (
+                <span className={cx(styles.status, data.watched && styles.statusWatched)}>
+                  {data.progressLabel}
+                </span>
+              )}
+            </p>
+          )}
+        </div>
+      </Link>
     </article>
   );
 }

@@ -254,6 +254,36 @@
   @include muted("sm");
 }
 
+.deleteConfirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  margin-top: space(2);
+  padding: space(3) space(4);
+  border-radius: radius("lg");
+  background: color-mix(in srgb, #{color("danger")} 14%, rgba(12, 14, 20, 0.88));
+  border: 1px solid color-mix(in srgb, #{color("danger")} 45%, transparent);
+  max-width: 660px;
+}
+
+.deleteConfirmText {
+  font-size: font-size("sm");
+  color: color("text");
+}
+
+.deleteConfirmActions {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+}
+
+.deleteError {
+  color: color("danger");
+  font-size: font-size("sm");
+}
+
 // ------------------------------------------------------------- episodes
 
 .episodes {

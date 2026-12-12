@@ -3,9 +3,8 @@ import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle, Sparkles, Sta
 import { useNavigate } from "react-router";
 import { useActivity } from "@/app/Activity";
 import { itemCard, showCard, showProgressStats, type MediaCardData } from "@/components/media/cardModels";
-import { DownloadCard } from "@/components/media/DownloadCard";
+import { DownloadingPosterCard } from "@/components/media/DownloadingPosterCard";
 import { MediaCard } from "@/components/media/MediaCard";
-import { MediaRail } from "@/components/media/MediaRail";
 import { PosterArt } from "@/components/media/PosterArt";
 import { Notice } from "@/components/feedback/Notice";
 import { Badge } from "@/components/ui/Badge";
@@ -17,16 +16,26 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useLibrary } from "@/hooks/useLibrary";
 import { cx } from "@/lib/cx";
 import { formatDuration, plural } from "@/lib/format";
-import { CONTINUE_MIN_SECS, QUALITIES, groupDownloads, type Quality } from "@/lib/library";
+import {
+  CONTINUE_MIN_SECS,
+  QUALITIES,
+  downloadBadgeLabel,
+  downloadGroupStatus,
+  groupDownloads,
+  isVietnameseMovie,
+  type Quality,
+} from "@/lib/library";
 import styles from "./BrowsePage.module.scss";
 
-type Kind = "movies" | "shows";
+type Kind = "movies" | "vietnam" | "shows";
 type StatusFilter = "all" | "in-progress" | "unwatched" | "watched";
 type QualityFilter = "all" | Quality;
 type SortMode = "progress" | "newest" | "rating" | "az";
 
 interface BrowseEntry {
   id: string;
+  /** The HolyArrs title id, to match a download to this card. */
+  titleId: number | null;
   card: MediaCardData;
   title: string;
   year: number | null;
@@ -53,6 +62,12 @@ const copy: Record<Kind, { title: string; empty: string; noun: string; downloadi
     empty: "There are no movies on this server yet.",
     noun: "movie",
     downloading: "On their way from HolyArrs. Each one is ready to watch the moment it lands.",
+  },
+  vietnam: {
+    title: "Vietnam Movies",
+    empty: "There are no Vietnamese movies on this server yet.",
+    noun: "movie",
+    downloading: "Vietnamese movies on their way from HolyArrs. Ready to watch the moment they land.",
   },
   shows: {
     title: "TV Shows",
@@ -103,9 +118,36 @@ export function BrowsePage({ kind }: { kind: Kind }) {
   const text = copy[kind];
   const downloads = useActivity()?.downloads;
   const downloadGroups = useMemo(() => {
+    if (kind === "vietnam") {
+      return groupDownloads(
+        (downloads ?? []).filter(
+          (download) =>
+            download.kind === "movie" && download.original_language?.trim().toLowerCase() === "vi",
+        ),
+      );
+    }
     const wanted = kind === "movies" ? "movie" : "show";
     return groupDownloads((downloads ?? []).filter((download) => download.kind === wanted));
   }, [downloads, kind]);
+  const pendingDownloads = useMemo(
+    () => downloadGroups.filter((group) => !group.inLibrary),
+    [downloadGroups],
+  );
+  // Titles that can already be played while more of them downloads, by HolyArrs id,
+  // so their normal card gets a downloading badge.
+  const libraryDownloads = useMemo(() => {
+    const byTitle = new Map<number, NonNullable<MediaCardData["downloading"]>>();
+    for (const group of downloadGroups) {
+      if (group.inLibrary) {
+        byTitle.set(group.titleId, { label: downloadBadgeLabel(group), detail: downloadGroupStatus(group) });
+      }
+    }
+    return byTitle;
+  }, [downloadGroups]);
+  const withDownload = (entry: BrowseEntry): MediaCardData => {
+    const downloading = entry.titleId === null ? undefined : libraryDownloads.get(entry.titleId);
+    return downloading ? { ...entry.card, downloading } : entry.card;
+  };
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [qualityFilter, setQualityFilter] = useState<QualityFilter>("all");
@@ -120,8 +162,9 @@ export function BrowsePage({ kind }: { kind: Kind }) {
 
   const entries = useMemo<BrowseEntry[]>(() => {
     if (!library) return [];
-    if (kind === "movies") {
-      return library.movies.map((item) => {
+    if (kind === "movies" || kind === "vietnam") {
+      const pool = kind === "vietnam" ? library.movies.filter(isVietnameseMovie) : library.movies;
+      return pool.map((item) => {
         const progress = library.progressById.get(item.id);
         const card = itemCard(item, progress);
         const watched = Boolean(progress?.finished);
@@ -134,6 +177,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
 
         return {
           id: card.id,
+          titleId: item.title?.id ?? null,
           card,
           title: item.name,
           year: item.year,
@@ -172,6 +216,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
 
       return {
         id: card.id,
+        titleId: show.title?.id ?? null,
         card,
         title: show.name,
         year: show.title?.year ?? null,
@@ -314,7 +359,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
         </Notice>
       )}
 
-      {library && entries.length === 0 && <Notice title={text.empty} />}
+      {library && entries.length === 0 && pendingDownloads.length === 0 && <Notice title={text.empty} />}
 
       {spotlight && (
         <section className={styles.spotlight} aria-label="Featured pick">
@@ -413,20 +458,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
         </section>
       )}
 
-      {downloadGroups.length > 0 && (
-        <MediaRail
-          title="Downloading now"
-          subtitle={text.downloading}
-          total={downloadGroups.length}
-          shape="wide"
-        >
-          {downloadGroups.map((group) => (
-            <DownloadCard key={group.titleId} group={group} />
-          ))}
-        </MediaRail>
-      )}
-
-      {entries.length > 0 && (
+      {(entries.length > 0 || pendingDownloads.length > 0) && (
         <>
           <header className={styles.header}>
             <div className={styles.headingGroup}>
@@ -447,39 +479,42 @@ export function BrowsePage({ kind }: { kind: Kind }) {
             )}
           </header>
 
-          <div className={styles.toolbar}>
-            <div className={styles.filters}>
-              {statusChoices.length > 1 && (
-                <ChoiceGroup
-                  label="Watch status"
-                  variant="segmented"
-                  choices={statusChoices}
-                  value={activeStatus}
-                  onChange={setStatusFilter}
-                />
-              )}
-              {qualityChoices.length > 0 && (
-                <ChoiceGroup
-                  label="Quality"
-                  variant="segmented"
-                  choices={qualityChoices}
-                  value={activeQuality}
-                  onChange={setQualityFilter}
-                />
-              )}
+          {entries.length > 0 && (
+            <div className={styles.toolbar}>
+              <div className={styles.filters}>
+                {statusChoices.length > 1 && (
+                  <ChoiceGroup
+                    label="Watch status"
+                    variant="segmented"
+                    choices={statusChoices}
+                    value={activeStatus}
+                    onChange={setStatusFilter}
+                  />
+                )}
+                {qualityChoices.length > 0 && (
+                  <ChoiceGroup
+                    label="Quality"
+                    variant="segmented"
+                    choices={qualityChoices}
+                    value={activeQuality}
+                    onChange={setQualityFilter}
+                  />
+                )}
+              </div>
+
+              <SelectMenu
+                label="Sort order"
+                icon={ArrowUpDown}
+                options={SORT_OPTIONS}
+                value={sort}
+                onChange={setSort}
+                align="right"
+              />
             </div>
+          )}
 
-            <SelectMenu
-              label="Sort order"
-              icon={ArrowUpDown}
-              options={SORT_OPTIONS}
-              value={sort}
-              onChange={setSort}
-              align="right"
-            />
-          </div>
-
-          {visibleEntries.length === 0 ? (
+          {visibleEntries.length === 0 &&
+          !(activeStatus === "all" && activeQuality === "all" && pendingDownloads.length > 0) ? (
             <Notice
               title="Nothing matches those filters."
               action={
@@ -498,9 +533,16 @@ export function BrowsePage({ kind }: { kind: Kind }) {
             <ul key={`${kind}:${activeStatus}:${activeQuality}:${sort}`} className={styles.grid}>
               {visibleEntries.map((entry) => (
                 <li key={entry.id}>
-                  <MediaCard data={entry.card} size="lg" />
+                  <MediaCard data={withDownload(entry)} size="lg" />
                 </li>
               ))}
+              {activeStatus === "all" &&
+                activeQuality === "all" &&
+                pendingDownloads.map((group) => (
+                  <li key={`dl-${group.titleId}`}>
+                    <DownloadingPosterCard group={group} />
+                  </li>
+                ))}
             </ul>
           )}
         </>

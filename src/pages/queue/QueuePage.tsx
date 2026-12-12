@@ -1,14 +1,15 @@
 import { useMemo } from "react";
-import { AlertCircle, AudioWaveform, CheckCircle2, Clock, Languages, PauseCircle, Play } from "lucide-react";
+import { AlertCircle, AudioWaveform, CheckCircle2, Clock, Download, Languages, PauseCircle, Play, X } from "lucide-react";
+import { api } from "@/api";
 import { useActivity } from "@/app/Activity";
 import { paths } from "@/app/paths";
 import { DownloadCard } from "@/components/media/DownloadCard";
 import { Badge } from "@/components/ui/Badge";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { cx } from "@/lib/cx";
-import { plural } from "@/lib/format";
+import { formatBytes, plural } from "@/lib/format";
 import { groupDownloads } from "@/lib/library";
 import {
   episodeKey,
@@ -24,6 +25,7 @@ export function QueuePage() {
   const activity = useActivity();
   const scan = activity?.chapter_scan;
   const translate = activity?.subtitle_translate;
+  const rophim = activity?.explore_downloads;
   const downloads = activity?.downloads;
   const downloadGroups = useMemo(() => groupDownloads(downloads ?? []), [downloads]);
 
@@ -33,13 +35,138 @@ export function QueuePage() {
   const hasTranslateWork = Boolean(
     translate && (translate.active || translate.queue.length > 0 || translate.recent.length > 0),
   );
+  const hasRophimWork = Boolean(
+    rophim && (rophim.active || rophim.queued.length > 0 || rophim.recent.length > 0),
+  );
 
   return (
     <div className={cx("container", styles.page)}>
       <SectionHeader
         title="Activity"
-        subtitle="Subtitle translations, downloads, and automatic intro & credits detection."
+        subtitle="Fast downloads, subtitle translations, downloads, and automatic intro & credits detection."
       />
+
+      {rophim?.enabled && hasRophimWork && (
+        <section className={styles.panel}>
+          <div className={styles.panelHead}>
+            <div className={styles.panelTitle}>
+              <Download />
+              <h2>Fast Downloads</h2>
+            </div>
+            <Badge tone={rophim.active ? "glow" : rophim.queued.length > 0 ? "accent" : "success"}>
+              {rophim.active
+                ? "Saving to library"
+                : rophim.queued.length > 0
+                  ? `${plural(rophim.queued.length, "job")} queued`
+                  : "Done"}
+            </Badge>
+          </div>
+
+          {rophim.active && (
+            <div className={styles.activeCard}>
+              <div className={styles.activeTop}>
+                <div className={styles.activeInfo}>
+                  <span className={styles.epCode}>MP4</span>
+                  <div className={styles.activeText}>
+                    <h3 className={styles.activeTitle}>{rophim.active.title}</h3>
+                    <p className={styles.activeStage}>
+                      {rophim.active.episode_total > 1
+                        ? `${rophim.active.episode_label} (${rophim.active.episode_done + 1}/${rophim.active.episode_total})`
+                        : rophim.active.episode_label}
+                      {rophim.active.bytes_written > 0 ? ` · ${formatBytes(rophim.active.bytes_written)}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  <span className={styles.activePct}>{Math.round(rophim.active.progress * 100)}%</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={X}
+                    onClick={() => void api.exploreCancelDownload(rophim.active!.id)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+              <ProgressBar
+                value={rophim.active.progress * 100}
+                label={`Downloading ${rophim.active.title}`}
+                className={styles.episodeBar}
+              />
+            </div>
+          )}
+
+          {rophim.queued.length > 0 && (
+            <div className={styles.queueSection}>
+              <div className={styles.queueHead}>
+                <h3>Waiting to download</h3>
+                <span className={styles.queueCount}>{plural(rophim.queued.length, "title")} queued</span>
+              </div>
+              <ol className={styles.queueList}>
+                {rophim.queued.map((job, idx) => (
+                  <li key={job.id} className={styles.queueRow}>
+                    <span className={styles.queueIndex}>{idx + 1}</span>
+                    <span className={styles.epCode}>MP4</span>
+                    <div className={styles.queueMeta}>
+                      <span className={styles.queueShow}>{job.title}</span>
+                      <span className={styles.queueTitle}>{plural(job.episode_total, "episode")}</span>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={X}
+                      onClick={() => void api.exploreCancelDownload(job.id)}
+                    >
+                      Remove
+                    </Button>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {rophim.recent.length > 0 && (
+            <div className={styles.queueSection}>
+              <div className={styles.queueHead}>
+                <h3>Recent</h3>
+              </div>
+              <ol className={styles.queueList}>
+                {rophim.recent.map((job) => (
+                  <li key={job.id} className={styles.queueRow}>
+                    <span className={styles.queueIndex}>{job.status === "done" ? "✓" : "!"}</span>
+                    <span className={styles.epCode}>MP4</span>
+                    <div className={styles.queueMeta}>
+                      <span className={styles.queueShow}>{job.title}</span>
+                      {job.status === "done" ? (
+                        <span className={styles.queueTitle}>
+                          Saved to library · {formatBytes(job.bytes_written)}
+                        </span>
+                      ) : (
+                        <span className={styles.queueError}>{job.error ?? job.status}</span>
+                      )}
+                    </div>
+                    {job.status === "done" ? (
+                      <ButtonLink
+                        to={job.kind === "movie" ? paths.movies : paths.shows}
+                        variant="secondary"
+                        size="sm"
+                        icon={Play}
+                      >
+                        Library
+                      </ButtonLink>
+                    ) : (
+                      <Badge tone="danger" icon={AlertCircle}>
+                        {job.status === "cancelled" ? "Cancelled" : "Error"}
+                      </Badge>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </section>
+      )}
 
       {translate?.configured && (
         <section className={styles.panel}>
