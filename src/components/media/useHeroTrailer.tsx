@@ -12,9 +12,12 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
     mode: "waiting" | "playing" | "stopped" | "unavailable";
     muted: boolean;
     expanded?: boolean;
+    ready?: boolean;
   }>({ id, mode: "waiting", muted: true });
   if (preview.id !== id) setPreview({ id, mode: "waiting", muted: true });
   const mode = preview.id === id ? preview.mode : "waiting";
+  const manual = mode === "waiting" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const ready = preview.id === id && preview.ready;
   const trailerMuted = preview.muted;
   const showTrailer = id !== undefined && mode === "playing";
   useEffect(() => {
@@ -33,26 +36,28 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
     return () => document.removeEventListener("keydown", onKey);
   }, [expanded]);
   function stop() {
-    setPreview({ id, mode: "stopped", muted: true });
+    setPreview({ id, mode: "stopped", muted: true, ready: true });
   }
   function toggle() {
     if (showTrailer) stop();
-    else setPreview({ id, mode: "playing", muted: false });
+    else setPreview({ id, mode: "playing", muted: false, ready: true });
   }
   return {
     playing: showTrailer,
-    layer: showTrailer && (
+    layer: id !== undefined && (showTrailer || manual) && (
       <BannerTrailer
         key={id}
         titleId={id}
         fallbackKey={fallbackKey}
         active
+        manual={manual}
+        onReady={() => setPreview((p) => (p.id === id && !p.ready ? { ...p, ready: true } : p))}
         expanded={expanded}
         muted={trailerMuted}
         onUnavailable={() => setPreview({ id, mode: "unavailable", muted: true })}
       />
     ),
-    controls: showTrailer && (
+    controls: showTrailer && ready && (
       <div
         className={styles.trailerControls}
         data-expanded={expanded}
@@ -99,8 +104,8 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
         </button>
       </div>
     ),
-    button: id !== undefined && mode !== "unavailable" && (
-      <Button size="lg" variant="secondary" icon={showTrailer ? X : Clapperboard} onClick={toggle}>
+    button: ready && (
+      <Button className={styles.trailerAction} size="lg" variant="secondary" icon={showTrailer ? X : Clapperboard} onClick={toggle}>
         {showTrailer ? "Stop trailer" : "Trailer"}
       </Button>
     ),

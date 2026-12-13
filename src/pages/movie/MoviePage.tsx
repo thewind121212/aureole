@@ -1,15 +1,16 @@
+import { ImdbLink, Rating } from "@/components/media/TitleMetadata";
+import { Local } from "@/app/Language";
+import { HeroSummary } from "@/components/media/HeroSummary";
 import { useEffect, useState } from "react";
 import {
   Check,
   Captions,
-  ExternalLink,
   Film,
   HardDrive,
   Languages,
   Play,
   RotateCcw,
   RotateCw,
-  Star,
   Trash2,
   Volume2,
   X,
@@ -24,7 +25,7 @@ import { HeroSkeleton } from "@/components/media/HeroSkeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
-import { CastRail } from "@/components/media/CastRail";
+import { CastRail, CastRailSkeleton } from "@/components/media/CastRail";
 import { itemCard } from "@/components/media/cardModels";
 import { MediaCard } from "@/components/media/MediaCard";
 import { MediaRail } from "@/components/media/MediaRail";
@@ -46,7 +47,19 @@ export function MoviePage() {
   const { status, error, reload, library, forgetProgress } = useLibrary();
   const item = library?.items.find((candidate) => candidate.id === movieId && candidate.kind === "movie");
 
-  if (status === "loading") return <HeroSkeleton label="Loading the movie" />;
+  if (status === "loading")
+    return (
+      <>
+        <HeroSkeleton label="Loading the movie" />
+        <div className={cx("container", styles.details)}>
+          <Skeleton style={{ width: "10rem", height: 26 }} />
+          <InfoSkeleton />
+        </div>
+        <div className={cx("container", styles.castWrap)}>
+          <CastRailSkeleton />
+        </div>
+      </>
+    );
   if (error) {
     return (
       <div className={cx("container", styles.message)}>
@@ -110,6 +123,17 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
   const { isSuperAdmin } = useCurrentUser();
   const title = item.title;
   const backdrop = title?.backdrop_url ?? null;
+  // Resolve the same typed identity used by discovery. Only offer online playback for a real stream.
+  const onlineSlug = title?.tmdb_id ? `ha-movie-${title.tmdb_id}` : undefined;
+  const [online, setOnline] = useState<string>();
+  useEffect(() => {
+    if (!onlineSlug) return;
+    const controller = new AbortController();
+    api.exploreStream(onlineSlug, 0, controller.signal).then((stream) => {
+      if (!controller.signal.aborted) setOnline(stream.slug);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [onlineSlug]);
   const [logoFailed, setLogoFailed] = useState(false);
   const trailer = useHeroTrailer(title?.trailer_key || title?.tmdb_id ? title.id : undefined, title?.trailer_key);
   const [probe, setProbe] = useState<MediaProbe | null>(null);
@@ -209,7 +233,7 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
         trailer={trailer}
         aria-label={item.name}
       >
-        <p className={hero.eyebrow}>Movie</p>
+        <p className={hero.eyebrow}><Local text="Movie"/></p>
         <h1 className={hero.title}>
           {title?.logo_url && !logoFailed ? (
             <img className={hero.logo} src={title.logo_url} alt={item.name} onError={() => setLogoFailed(true)} />
@@ -222,27 +246,10 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
         <ul className={hero.meta}>
           {item.year && <li>{item.year}</li>}
           {runtimeSecs && <li>{formatDuration(runtimeSecs)}</li>}
-          {title?.score ? (
-            <li>
-              <Star aria-hidden className={hero.star} />
-              {title.score.toFixed(1)}
-            </li>
-          ) : null}
+          <li><Rating score={title?.score} /></li>
           {item.quality && <li className={styles.quality}>{item.quality}</li>}
           <li>{formatBytes(item.sizeBytes)}</li>
-          {title?.imdb_id && (
-            <li>
-              <a
-                href={`https://www.imdb.com/title/${encodeURIComponent(title.imdb_id)}/`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.imdbLink}
-              >
-                IMDb
-                <ExternalLink aria-hidden />
-              </a>
-            </li>
-          )}
+          <li><ImdbLink id={title?.imdb_id} name={title?.source_name || item.name} /></li>
           {progress?.finished && (
             <li>
               <Badge tone="success" icon={Check}>
@@ -260,7 +267,7 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
           </ul>
         )}
 
-        {title?.overview && <p className={hero.summary}>{title.overview}</p>}
+        {title?.overview && <HeroSummary key={title.overview} text={title.overview} />}
 
         {resumable && progress && (
           <div className={styles.progressWrap}>
@@ -280,9 +287,12 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
               Start over
             </ButtonLink>
           )}
+          {online && <ButtonLink to={paths.explorePlay(online)} size="lg" variant="secondary" icon={Play}>
+            Play online
+          </ButtonLink>}
           {trailer.button}
           {translateRunning && translateJob ? (
-            <ButtonLink to={paths.activity} size="lg" variant="secondary" icon={Languages}>
+            <ButtonLink to={paths.status} size="lg" variant="secondary" icon={Languages}>
               {translateStageLabel(translateJob.stage, translateJob.progress_text)} ·{" "}
               {Math.round(translateJob.progress * 100)}%
             </ButtonLink>
@@ -344,16 +354,11 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
 
       <section className={cx("container", styles.details)} aria-labelledby="media-info-title">
         <h2 id="media-info-title" className={styles.sectionTitle}>
-          Media details
+          <Local text="Media details"/>
         </h2>
 
         {probeLoading ? (
-          <div className={styles.infoGrid} role="status">
-            <span className="visually-hidden">Loading media details</span>
-            <Skeleton className={styles.infoSkeleton} />
-            <Skeleton className={styles.infoSkeleton} />
-            <Skeleton className={styles.infoSkeleton} />
-          </div>
+          <InfoSkeleton />
         ) : (
           <div className={styles.infoGrid}>
             <div className={styles.infoCard}>
@@ -364,7 +369,7 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
               {probe ? (
                 <dl className={styles.specs}>
                   <div>
-                    <dt>Resolution</dt>
+                    <dt><Local text="Resolution"/></dt>
                     <dd>
                       {probe.resolution.width} × {probe.resolution.height}
                     </dd>
@@ -374,11 +379,11 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
                     <dd>{formatCodec(probe.video_codec)}</dd>
                   </div>
                   <div>
-                    <dt>Frame rate</dt>
+                    <dt><Local text="Frame rate"/></dt>
                     <dd>{probe.fps > 0 ? `${probe.fps.toFixed(probe.fps % 1 === 0 ? 0 : 2)} fps` : "—"}</dd>
                   </div>
                   <div>
-                    <dt>Container</dt>
+                    <dt><Local text="Container"/></dt>
                     <dd>{probe.container.split(",")[0]?.toUpperCase() || probe.container}</dd>
                   </div>
                 </dl>
@@ -397,7 +402,7 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
                   {probe.audio_tracks.map((track) => (
                     <li key={track.track_id}>
                       <span>{formatAudioTrack(track)}</span>
-                      {track.is_default && <Badge tone="accent">Default</Badge>}
+                      {track.is_default && <Badge tone="accent"><Local text="Default"/></Badge>}
                     </li>
                   ))}
                 </ul>
@@ -409,7 +414,7 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
             <div className={styles.infoCard}>
               <p className={styles.infoHeading}>
                 <Captions aria-hidden />
-                Subtitles {subtitles ? `(${textSubtitles.length})` : ""}
+                <Local text="Subtitles"/> {subtitles ? `(${textSubtitles.length})` : ""}
               </p>
               {textSubtitles.length > 0 ? (
                 <ul className={styles.subChips}>
@@ -417,7 +422,7 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
                     <li key={track.track_id} className={styles.subChip}>
                       <span>{track.label}</span>
                       {track.offset_ms !== 0 && <Badge tone="glow">{formatOffsetShort(track.offset_ms)}</Badge>}
-                      {track.is_default && <Badge tone="accent">Default</Badge>}
+                      {track.is_default && <Badge tone="accent"><Local text="Default"/></Badge>}
                     </li>
                   ))}
                 </ul>
@@ -437,16 +442,16 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
               </p>
               <dl className={styles.specs}>
                 <div>
-                  <dt>Filename</dt>
+                  <dt><Local text="Filename"/></dt>
                   <dd className={styles.filename}>{item.source.filename}</dd>
                 </div>
                 <div>
-                  <dt>Size</dt>
+                  <dt><Local text="Size"/></dt>
                   <dd>{formatBytes(item.sizeBytes)}</dd>
                 </div>
                 {probe && probe.total_bitrate_bps > 0 && (
                   <div>
-                    <dt>Bitrate</dt>
+                    <dt><Local text="Bitrate"/></dt>
                     <dd>{(probe.total_bitrate_bps / 1_000_000).toFixed(1)} Mbps</dd>
                   </div>
                 )}
@@ -512,4 +517,15 @@ function formatAudioTrack(track: MediaProbe["audio_tracks"][number]): string {
 
 function formatOffsetShort(ms: number): string {
   return `${ms > 0 ? "+" : "−"}${(Math.abs(ms) / 1000).toFixed(1)}s`;
+}
+
+function InfoSkeleton() {
+  return (
+    <div className={styles.infoGrid} role="status">
+      <span className="visually-hidden">Loading media details</span>
+      <Skeleton className={styles.infoSkeleton} />
+      <Skeleton className={styles.infoSkeleton} />
+      <Skeleton className={styles.infoSkeleton} />
+    </div>
+  );
 }

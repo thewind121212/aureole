@@ -7,6 +7,14 @@ export function ExploreCard({ data, ...props }: ComponentProps<typeof MediaCard>
   if (!match) return <MediaCard data={data} {...props} />;
   const available = match.downloading
     ? { downloading: match.downloading }
-    : { inLibrary: true, to: match.playTo ?? match.to, actionLabel: match.actionLabel };
+    : {
+        inLibrary: true,
+        to: match.to,
+        playTo: match.playTo,
+        actionLabel: "Details",
+        art: match.art.src ? match.art : data.art,
+        score: match.score ?? data.score,
+        quality: match.quality ?? data.quality,
+      };
   return <MediaCard data={{ ...data, ...available }} {...props} />;
 }

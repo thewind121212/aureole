@@ -1,3 +1,4 @@
+import { Local } from "@/app/Language";
 import { cx } from "@/lib/cx";
 import styles from "./ChoiceGroup.module.scss";
 
@@ -37,7 +38,7 @@ export function ChoiceGroup<T extends string>({
           className={styles.choice}
           onClick={() => onChange(choice.value)}
         >
-          {choice.label}
+          <Local text={choice.label} />
           {choice.count !== undefined && <span className={styles.count}>{choice.count}</span>}
         </button>
       ))}

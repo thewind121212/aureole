@@ -1,5 +1,10 @@
+import { ImdbLink, Rating } from "@/components/media/TitleMetadata";
+import { Local } from "@/app/Language";
+import { Skeleton } from "@/components/ui/Skeleton";
+import episode from "./EpisodeRow.module.scss";
+import { HeroSummary } from "@/components/media/HeroSummary";
 import { useState } from "react";
-import { ArrowDownToLine, ExternalLink, Languages, Play, RotateCw, Star, Trash2 } from "lucide-react";
+import { ArrowDownToLine, Languages, Play, RotateCw, Trash2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { api, type MediaId, type ProgressResponse } from "@/api";
 import { useActivity, useRefreshActivity } from "@/app/Activity";
@@ -10,7 +15,7 @@ import { HeroSkeleton } from "@/components/media/HeroSkeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
-import { CastRail } from "@/components/media/CastRail";
+import { CastRail, CastRailSkeleton } from "@/components/media/CastRail";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { useLibrary } from "@/hooks/useLibrary";
@@ -28,7 +33,30 @@ export function ShowPage() {
   const { status, error, reload, library } = useLibrary();
   const show = library?.shows.find((group) => group.key === key);
 
-  if (status === "loading") return <HeroSkeleton label="Loading the show" />;
+  if (status === "loading")
+    return (
+      <>
+        <HeroSkeleton label="Loading the show" />
+        <div className={cx("container", styles.episodes)} aria-hidden>
+          <Skeleton style={{ width: "8rem", height: 26 }} />
+          <div className={styles.list}>
+            {[0, 1].map((index) => (
+              <div className={episode.row} key={index}>
+                <Skeleton className={episode.still} style={{ aspectRatio: "16 / 9" }} />
+                <div className={episode.text}>
+                  <Skeleton style={{ width: "65%", height: 18 }} />
+                  <Skeleton style={{ width: "85%", height: 14 }} />
+                </div>
+                <Skeleton className={episode.badges} style={{ width: "4rem", height: 20 }} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className={cx("container", styles.castWrap)}>
+          <CastRailSkeleton />
+        </div>
+      </>
+    );
   if (error) {
     return (
       <div className={cx("container", styles.message)}>
@@ -149,7 +177,7 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
         trailer={trailer}
         aria-label={show.name}
       >
-        <p className={hero.eyebrow}>TV Show</p>
+        <p className={hero.eyebrow}><Local text="TV Show"/></p>
         <h1 className={hero.title}>
           {title?.logo_url && !logoFailed ? (
             <img className={hero.logo} src={title.logo_url} alt={show.name} onError={() => setLogoFailed(true)} />
@@ -169,26 +197,9 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
               {downloadingCount} downloading
             </li>
           )}
-          {title?.score ? (
-            <li>
-              <Star aria-hidden className={hero.star} />
-              {title.score.toFixed(1)}
-            </li>
-          ) : null}
+          <li><Rating score={title?.score} /></li>
           {show.quality && <li className={styles.quality}>{show.quality}</li>}
-          {title?.imdb_id && (
-            <li>
-              <a
-                href={`https://www.imdb.com/title/${encodeURIComponent(title.imdb_id)}/`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.imdbLink}
-              >
-                IMDb
-                <ExternalLink aria-hidden />
-              </a>
-            </li>
-          )}
+          <li><ImdbLink id={title?.imdb_id} name={title?.source_name || show.name} /></li>
         </ul>
 
         {title && title.genres.length > 0 && (
@@ -199,7 +210,7 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
           </ul>
         )}
 
-        {title?.overview && <p className={hero.summary}>{title.overview}</p>}
+        {title?.overview && <HeroSummary key={title.overview} text={title.overview} />}
 
         <div className={hero.actions}>
           {up && (
@@ -251,7 +262,7 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
       <section className={cx("container", styles.episodes)} aria-labelledby="episodes-title">
         <div className={styles.episodesHeader}>
           <h2 id="episodes-title" className={styles.episodesTitle}>
-            Episodes
+            <Local text="Episodes"/>
           </h2>
           {translateConfigured && (
             <Button

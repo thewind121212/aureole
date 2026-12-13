@@ -8,21 +8,6 @@
   @include enter(fade-up, "slow", 120ms);
 }
 
-.grid {
-  display: grid;
-  align-items: center;
-  gap: space(8);
-
-  @include respond("md") {
-    grid-template-columns: 1fr auto;
-  }
-}
-
-.about {
-  display: flex;
-  align-items: center;
-}
-
 .logo {
   gap: space(4);
 
@@ -34,32 +19,6 @@
   span {
     font-size: font-size("xl");
     letter-spacing: 0.28em;
-  }
-}
-
-.columns {
-  display: flex;
-  gap: space(16);
-}
-
-.columnTitle {
-  margin-bottom: space(3);
-  font-family: font("body");
-  font-size: font-size("xs");
-  font-weight: 600;
-}
-
-.list {
-  display: grid;
-  gap: space(2);
-
-  a {
-    @include muted("xs");
-    @include transition(color);
-
-    &:hover {
-      color: color("text");
-    }
   }
 }
 

@@ -1,3 +1,4 @@
+import { useLanguage, label as localLabel } from "@/app/Language";
 import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, Search, X, type LucideIcon } from "lucide-react";
 import { cx } from "@/lib/cx";
@@ -32,6 +33,7 @@ export function SelectMenu<T extends string>({
   className,
   searchable = options.length >= 7,
 }: SelectMenuProps<T>) {
+  const { language } = useLanguage();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -50,7 +52,9 @@ export function SelectMenu<T extends string>({
   const needle = normalizeSearch(query).replaceAll(" ", "");
   const filtered = needle
     ? options.filter((option) =>
-        [option.label, option.value].some((text) => normalizeSearch(text).replaceAll(" ", "").includes(needle)),
+        [option.label, localLabel(option.label, language), option.value].some((text) =>
+          normalizeSearch(text).replaceAll(" ", "").includes(needle),
+        ),
       )
     : options;
   const active = Math.min(activeIndex, filtered.length - 1);
@@ -185,7 +189,7 @@ export function SelectMenu<T extends string>({
         }}
       >
         {Icon && <Icon className={styles.leadIcon} aria-hidden />}
-        <span className={styles.value}>{selected?.label ?? ""}</span>
+        <span className={styles.value}>{localLabel(selected?.label ?? "", language)}</span>
         <ChevronDown className={cx(styles.chevron, open && styles.chevronOpen)} aria-hidden />
       </button>
       {open && (
@@ -254,7 +258,7 @@ export function SelectMenu<T extends string>({
                 onClick={() => choose(index)}
               >
                 <span className={styles.optionCopy}>
-                  <span className={styles.optionLabel}>{option.label}</span>
+                  <span className={styles.optionLabel}>{localLabel(option.label, language)}</span>
                   {option.hint && <span className={styles.optionHint}>{option.hint}</span>}
                 </span>
                 <span className={styles.check} aria-hidden>

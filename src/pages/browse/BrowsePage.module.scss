@@ -52,7 +52,7 @@
 
 .headingSkeleton {
   width: min(260px, 70%);
-  height: 64px;
+  height: 56px;
 }
 
 .toolbarSkeleton {
@@ -114,23 +114,12 @@
 // -------------------------------------------------------------------- grid
 
 .grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: space(4) space(3);
-  @include stagger-children(35ms, 16, 40ms, scale-in, "slow");
-
-  @include respond("md") {
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: space(5) space(4);
-  }
-
-  @include respond("xl") {
-    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-    gap: space(5) space(4);
-  }
+  @include poster-grid;
+  @include poster-grid-entrance;
 }
 
-.skeleton {
-  aspect-ratio: 2 / 3;
-  border-radius: radius("xl");
+@media (pointer: coarse) and (min-width: 768px) {
+  .toolbarSkeleton {
+    height: 48px;
+  }
 }

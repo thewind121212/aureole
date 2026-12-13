@@ -2,9 +2,10 @@ import type { ExploreRadioItem, ExploreTitle } from "@/api";
 import { paths } from "@/app/paths";
 import type { MediaCardData } from "@/components/media/cardModels";
 
-function kindLabelOf(kind: string): string {
+export function exploreKindLabel({ kind, animation }: ExploreTitle): string {
+  if (animation === "anime") return "Anime";
+  if (animation === "animation") return "Animation";
   if (kind === "show") return "TV Show";
-  if (kind === "anime") return "Anime";
   return "Movie";
 }
 
@@ -31,7 +32,7 @@ export function exploreToMediaCard(
     playTo: paths.exploreRadio(item.slug),
     title: item.name,
     meta,
-    kindLabel: kindLabelOf(item.kind),
+    kindLabel: exploreKindLabel(item),
     quality: null,
     score: item.rating > 0 ? item.rating : null,
     actionLabel: options.actionLabel ?? "Details",

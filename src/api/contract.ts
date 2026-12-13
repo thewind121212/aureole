@@ -27,6 +27,7 @@ import type {
   ProgressReport,
   ProgressResponse,
   RescanResponse,
+  SeekSessionResponse,
   SessionResponse,
   ShowcaseTitle,
   SignInResponse,
@@ -98,6 +99,8 @@ export interface AureoleApi {
   switchAudio(sessionId: string, trackId: number, positionSecs: number): Promise<SessionResponse>;
   /** POST /api/sessions/{id}/adapt */
   adaptSession(sessionId: string, request: AdaptRequest): Promise<SessionResponse>;
+  /** POST /api/sessions/{id}/seek */
+  seekSession(sessionId: string, targetSecs: number, forceRestart?: boolean): Promise<SeekSessionResponse>;
   /** GET /api/sessions/{id}; does not count as activity, so it never wakes a parked session. */
   getSession(sessionId: string): Promise<SessionResponse>;
   /** DELETE /api/sessions/{id} */
@@ -137,7 +140,7 @@ export interface AureoleApi {
   /** GET /api/explore/whats-new */
   exploreWhatsNew(signal?: AbortSignal): Promise<ExploreWhatsNewResponse>;
   /** GET /api/explore/surprise */
-  exploreSurprise(signal?: AbortSignal): Promise<{ slug: string }>;
+  exploreSurprise(kind?: import("./types").ExploreKind, signal?: AbortSignal): Promise<{ slug: string }>;
   /** POST /api/explore/holyarrs/request */
   exploreRequestHolyArrs(payload: {
     slug?: string;

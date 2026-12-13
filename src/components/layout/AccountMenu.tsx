@@ -1,66 +1,93 @@
+import { Local } from "@/app/Language";
 import { useEffect, useId, useRef, useState } from "react";
-import { LogOut } from "lucide-react";
-import { useNavigate } from "react-router";
-import { api, type UserResponse } from "@/api";
-import { useCurrentUser } from "@/app/CurrentUser";
+import { Activity, LogOut, Settings } from "lucide-react";
+import { Link, useLocation } from "react-router";
+import type { UserResponse } from "@/api";
+import { useActivity } from "@/app/Activity";
+import { plural } from "@/lib/format";
+import { statusCounts } from "@/pages/queue/statusCounts";
 import { paths } from "@/app/paths";
+import { useSignOut } from "@/app/useSignOut";
 import styles from "./AccountMenu.module.scss";
 
-/** The avatar, opening a small menu with the account name and Sign out. */
 export function AccountMenu({ user }: { user: UserResponse }) {
-  const { setUser } = useCurrentUser();
-  const navigate = useNavigate();
+  const { total } = statusCounts(useActivity());
+  const { logout, signOut } = useSignOut();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const menuId = useId();
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const location = useLocation();
+
+  useEffect(() => setOpen(false), [location]);
 
   useEffect(() => {
     if (!open) return;
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !root.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
+    const closeOutside = (event: Event) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
     return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
     };
   }, [open]);
 
-  const signOut = async () => {
-    setBusy(true);
-    // Signed out on this device even when the server cannot be reached.
-    await api.signOut().catch(() => undefined);
-    setUser(null);
-    navigate(paths.signIn(), { replace: true });
-  };
-
   return (
-    <div ref={root} className={styles.root}>
+    <div
+      ref={root}
+      className={styles.root}
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          event.stopPropagation();
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
+    >
       <button
+        ref={trigger}
         type="button"
         className={styles.avatar}
-        aria-haspopup="menu"
         aria-expanded={open}
-        aria-controls={menuId}
+        aria-controls={open ? menuId : undefined}
+        aria-label={`Account menu for ${user.name}${total ? ", " + plural(total, "pending task") : ""}`}
         onClick={() => setOpen((value) => !value)}
       >
-        <span aria-hidden>{user.name.charAt(0).toUpperCase()}</span>
-        <span className="visually-hidden">Account menu for {user.name}</span>
+        {user.name.charAt(0).toUpperCase()}
+        {total > 0 && (
+          <span className={styles.avatarCount} aria-hidden>
+            {total > 99 ? "99+" : total}
+          </span>
+        )}
       </button>
       {open && (
-        <div id={menuId} role="menu" className={styles.menu}>
+        <div id={menuId} className={styles.menu}>
           <p className={styles.who}>
             <span className={styles.name}>{user.name}</span>
-            <span className={styles.role}>{user.role === "super_admin" ? "Server owner" : "Member"}</span>
+            <span className={styles.role}>
+              <Local text={user.role === "super_admin" ? "Server owner" : "Member"} />
+            </span>
           </p>
-          <button type="button" role="menuitem" className={styles.item} onClick={signOut} disabled={busy}>
+          <Link to={paths.settings} className={styles.item} onClick={() => setOpen(false)}>
+            <Settings aria-hidden />
+            <Local text="Settings" />
+          </Link>
+          <Link to={paths.status} className={styles.item} onClick={() => setOpen(false)}>
+            <Activity aria-hidden />
+            <Local text="Status" />
+            {total > 0 && <span className={styles.count}>{total}</span>}
+          </Link>
+          <button type="button" className={styles.item} onClick={signOut} disabled={logout === "pending"}>
             <LogOut aria-hidden />
-            {busy ? "Signing out…" : "Sign out"}
+            <Local text={logout === "pending" ? "Signing out…" : "Sign out"} />
           </button>
+          {logout === "failed" && (
+            <p role="alert" className={styles.error}>
+              Couldn’t sign out. Try again.
+            </p>
+          )}
         </div>
       )}
     </div>

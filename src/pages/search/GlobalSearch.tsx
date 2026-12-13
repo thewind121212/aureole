@@ -1,3 +1,4 @@
+import { Local, useLanguage, displayTitle } from "@/app/Language";
 import { useEffect, useId, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -18,6 +19,7 @@ function recent(key: string): string[] {
   }
 }
 export function GlobalSearch({ initial = "" }: { initial?: string }) {
+  const { language } = useLanguage();
   const { user } = useCurrentUser();
   const key = "aureole.recent." + user?.id;
   const [value, setValue] = useState(initial);
@@ -37,7 +39,12 @@ export function GlobalSearch({ initial = "" }: { initial?: string }) {
         ...more.map((t) => ({ card: exploreToMediaCard(t), label: "Explore" })),
       ]
         .slice(0, 5)
-        .map(({ card, label }) => ({ title: card.title, to: card.to, label, src: card.art.src }))
+        .map(({ card, label }) => ({
+          title: card.explore ? displayTitle(card.explore, language) : card.title,
+          to: card.to,
+          label,
+          src: card.art.src,
+        }))
     : recent(key).map((title) => ({ title, to: paths.search(title), label: "Recent", src: null }));
   const visible = open && (!!q || rows.length > 0);
   function close() {
@@ -113,7 +120,7 @@ export function GlobalSearch({ initial = "" }: { initial?: string }) {
           aria-autocomplete="list"
           aria-activedescendant={visible && rows[selected] ? id + selected : undefined}
           autoComplete="off"
-          placeholder="Search movies, shows or actors…"
+          placeholder={language === "vi" ? "Tìm phim, chương trình hoặc diễn viên…" : "Search movies, shows or actors…"}
           value={value}
           onFocus={focus}
           onClick={() => setOpen(true)}
@@ -154,7 +161,7 @@ export function GlobalSearch({ initial = "" }: { initial?: string }) {
             <Link key={r.to + i} id={id + i} role="option" aria-selected={selected === i} to={r.to} onClick={remember}>
               {r.src && <img src={r.src} alt="" />}
               <span>{r.title}</span>
-              <small>{r.label}</small>
+              <small>{r.label && <Local text={r.label} />}</small>
             </Link>
           ))}
           {q && (

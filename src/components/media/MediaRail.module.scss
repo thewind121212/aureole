@@ -82,19 +82,16 @@
 
 .poster,
 .posterLg {
-  @include scroll-row(clamp(185px, 48vw, 230px), 3);
-
-  @include respond("md") {
-    grid-auto-columns: 245px;
-    gap: space(4);
-  }
-
-  @include respond("xl") {
-    grid-auto-columns: 280px;
-    gap: space(4);
-  }
+  @include poster-rail;
 }
 
 .wide {
   @include scroll-row(clamp(260px, 24vw, 360px), 4);
+}
+
+// Keep poster edges clear for swiping. Header arrows remain available.
+@media (hover: none) and (pointer: coarse) {
+  .edgeBtn {
+    display: none;
+  }
 }

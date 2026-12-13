@@ -217,3 +217,10 @@
     height: 15px;
   }
 }
+
+@media (pointer: coarse) and (min-width: 768px) {
+  .trigger, .option {
+    min-height: 44px;
+    font-size: font-size("sm");
+  }
+}

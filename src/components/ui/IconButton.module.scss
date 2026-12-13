@@ -73,3 +73,10 @@
     background: color("danger");
   }
 }
+
+@media (pointer: coarse) and (min-width: 768px) {
+  .sm, .md {
+    width: 44px;
+    height: 44px;
+  }
+}

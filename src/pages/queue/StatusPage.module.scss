@@ -8,7 +8,8 @@
   @include surface("surface", "xl");
   display: grid;
   gap: space(5);
-  padding: space(6);
+  padding: clamp(16px, 3vw, 24px);
+  min-width: 0;
 }
 
 .panelPaused {
@@ -231,23 +232,61 @@
   @include muted("sm");
 }
 
-.idleBox {
-  display: grid;
-  gap: space(1);
-}
-
-.idleTitle {
-  font-size: font-size("md");
-  font-weight: 600;
-  color: color("text");
-}
-
-.idleCopy {
-  @include muted("sm");
-}
-
 .downloadGrid {
   display: grid;
   gap: space(4);
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+}
+
+.overview {
+  display: grid;
+  gap: space(3);
+
+  @include respond("md") {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  > div {
+    @include surface("surface", "xl");
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: space(2);
+    padding: space(4);
+    font-size: font-size("sm");
+    color: color("text-muted");
+  }
+
+  svg {
+    color: color("glow");
+    width: 18px;
+  }
+
+  strong {
+    margin-left: auto;
+    color: color("text");
+
+    @include respond("md") {
+      width: 100%;
+      @include heading("lg", 700);
+    }
+  }
+}
+
+.overview > div {
+  align-content: start;
+
+  p {
+    @include muted("sm");
+    width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+}
+
+.sources {
+  @include muted("sm");
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2) space(5);
 }

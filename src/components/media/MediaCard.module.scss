@@ -229,3 +229,15 @@
 .statusWatched {
   color: color("success");
 }
+
+@media (min-width: 768px) and (max-width: 1599px) {
+  .card .title {
+    white-space: normal;
+    @include line-clamp(2);
+    font-size: 0.875rem;
+  }
+
+  .card .meta {
+    font-size: font-size("sm");
+  }
+}

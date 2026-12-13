@@ -1,5 +1,7 @@
+import { ImdbLink, Rating } from "@/components/media/TitleMetadata";
+import { Metadata } from "@/app/Metadata";
 import { useState } from "react";
-import { Check, ChevronLeft, ChevronRight, ExternalLink, Info, Star } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { Link } from "react-router";
 import type { MediaId, ProgressResponse, TitleSummary } from "@/api";
 import { useActivity } from "@/app/Activity";
@@ -65,7 +67,7 @@ function EpisodeDetails({ item, show, progressById, prev, next }: WatchDetailsPr
               </li>
             )}
           </ul>
-          {item.overview && <p className={styles.overview}>{item.overview}</p>}
+          {item.overview && <p className={styles.overview}><Metadata text={item.overview}/></p>}
           {(prev || next) && (
             <div className={styles.actions}>
               {prev && (
@@ -98,6 +100,7 @@ function EpisodeDetails({ item, show, progressById, prev, next }: WatchDetailsPr
           kind="TV Show"
           name={show.name}
           title={title}
+          explore={item.explore}
           to={item.explore ? paths.exploreRadio(item.explore.slug) : paths.show(show.key)}
           linkLabel="Show page"
           facts={[title?.year ? String(title.year) : null, plural(show.seasons.length, "season")]}
@@ -129,18 +132,9 @@ function MovieDetails({ item, progress }: { item: LibraryItem; progress: Progres
           <ul className={styles.meta}>
             {item.year && <li>{item.year}</li>}
             {runtimeMins ? <li>{formatDuration(runtimeMins * 60)}</li> : null}
-            {title?.score ? (
-              <li>
-                <Star aria-hidden className={styles.star} />
-                {title.score.toFixed(1)}
-              </li>
-            ) : null}
+            <li><Rating score={title?.score ?? item.explore?.rating} /></li>
             {item.quality && <li className={styles.quality}>{item.quality}</li>}
-            {title?.imdb_id && (
-              <li>
-                <ImdbLink id={title.imdb_id} />
-              </li>
-            )}
+            <li><ImdbLink id={title?.imdb_id || item.explore?.imdb} name={title?.source_name || item.explore?.original || item.name} /></li>
             {progress?.finished && (
               <li>
                 <Badge tone="success" icon={Check}>
@@ -150,7 +144,7 @@ function MovieDetails({ item, progress }: { item: LibraryItem; progress: Progres
             )}
           </ul>
           {title && title.genres.length > 0 && <Genres genres={title.genres} />}
-          {(item.overview ?? title?.overview) && <p className={styles.overview}>{item.overview ?? title?.overview}</p>}
+          {(item.overview ?? title?.overview) && <p className={styles.overview}><Metadata text={item.overview ?? title?.overview ?? ""}/></p>}
           {item.kind === "movie" && (
             <div className={styles.actions}>
               <ButtonLink to={item.explore ? paths.exploreRadio(item.explore.slug) : paths.movie(item.id)} variant="secondary" icon={Info}>
@@ -185,6 +179,7 @@ function TitleCard({
   title,
   to,
   linkLabel,
+  explore,
   facts,
 }: {
   kind: string;
@@ -192,6 +187,7 @@ function TitleCard({
   title: TitleSummary | null;
   to: string;
   linkLabel: string;
+  explore?: LibraryItem["explore"];
   facts: (string | null)[];
 }) {
   return (
@@ -208,20 +204,15 @@ function TitleCard({
           {facts.filter(Boolean).map((fact) => (
             <li key={fact}>{fact}</li>
           ))}
-          {title?.score ? (
-            <li>
-              <Star aria-hidden className={styles.star} />
-              {title.score.toFixed(1)}
-            </li>
-          ) : null}
+          <li><Rating score={title?.score ?? explore?.rating} /></li>
         </ul>
         {title && title.genres.length > 0 && <Genres genres={title.genres} />}
-        {title?.overview && <p className={styles.cardOverview}>{title.overview}</p>}
+        {title?.overview && <p className={styles.cardOverview}><Metadata text={title.overview}/></p>}
         <div className={styles.cardActions}>
           <ButtonLink to={to} variant="ghost" size="sm" icon={Info}>
             {linkLabel}
           </ButtonLink>
-          {title?.imdb_id && <ImdbLink id={title.imdb_id} />}
+          <ImdbLink id={title?.imdb_id || explore?.imdb} name={title?.source_name || explore?.original || name} />
         </div>
       </div>
     </aside>
@@ -302,19 +293,5 @@ function Genres({ genres }: { genres: string[] }) {
         <li key={genre}>{genre}</li>
       ))}
     </ul>
-  );
-}
-
-function ImdbLink({ id }: { id: string }) {
-  return (
-    <a
-      href={`https://www.imdb.com/title/${encodeURIComponent(id)}/`}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={styles.imdbLink}
-    >
-      IMDb
-      <ExternalLink aria-hidden />
-    </a>
   );
 }

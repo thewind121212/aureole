@@ -1,54 +1,3 @@
-// -------------------------------------------------------------------- Card Skeleton (matches frameless MediaCard)
-
-.card {
-  display: grid;
-  gap: space(2);
-  min-width: 0;
-}
-
-.cardArt {
-  position: relative;
-  aspect-ratio: 2 / 3;
-  border-radius: radius("xl");
-  overflow: hidden;
-  border: 1px solid color("border");
-  background: color("surface");
-}
-
-.cardPoster {
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-}
-
-.cardBadge {
-  position: absolute;
-  top: space(2);
-  left: space(2);
-  width: 46px;
-  height: 22px;
-  border-radius: radius("pill");
-  opacity: 0.65;
-}
-
-.cardBody {
-  display: grid;
-  gap: 5px;
-  padding-inline: 2px;
-}
-
-.cardTitle {
-  width: 78%;
-  height: 15px;
-  border-radius: radius("sm");
-}
-
-.cardMeta {
-  width: 52%;
-  height: 12px;
-  border-radius: radius("sm");
-}
-
 // -------------------------------------------------------------------- Horizontal Rail Skeleton (matches MediaRail)
 
 .recommendedWrap {
@@ -71,11 +20,18 @@
 
 .railHeadLeft {
   display: grid;
+  width: min(440px, 100%);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(2);
+
+  > * {
+    max-width: 100%;
+  }
 }
 
 .railTitle {
-  width: 220px;
+  width: min(220px, 100%);
   height: 26px;
   border-radius: radius("md");
 }
@@ -87,6 +43,7 @@
 }
 
 .railControls {
+  flex: none;
   display: flex;
   align-items: center;
   gap: space(2);
@@ -105,19 +62,9 @@
 }
 
 .railTrack {
-  @include scroll-row(clamp(185px, 48vw, 230px), 3);
+  @include poster-rail;
   overflow: hidden;
   padding: space(1) 0;
-
-  @include respond("md") {
-    grid-auto-columns: 245px;
-    gap: space(4);
-  }
-
-  @include respond("xl") {
-    grid-auto-columns: 280px;
-    gap: space(4);
-  }
 }
 
 // -------------------------------------------------------------------- Mood Grid Skeleton
@@ -178,102 +125,6 @@
   border-radius: radius("sm");
 }
 
-// -------------------------------------------------------------------- Grid Skeleton (matches Explore & Radio grids)
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: space(4) space(3);
-
-  @include respond("md") {
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: space(5) space(4);
-  }
-
-  @include respond("xl") {
-    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-    gap: space(5) space(4);
-  }
-}
-
-// -------------------------------------------------------------------- Explore Detail Page Skeleton (/explore/:slug)
-
-.detailPage {
-  display: grid;
-  gap: space(6);
-  padding-block: space(6) space(16);
-}
-
-// -------------------------------------------------------------------- Seasons Strip Skeleton
-
-.detailSeasons {
-  display: grid;
-  gap: space(4);
-}
-
-.sectionTitle {
-  width: 150px;
-  height: 24px;
-  border-radius: radius("md");
-}
-
-.sectionSubtitle {
-  width: min(320px, 70vw);
-  height: 14px;
-  border-radius: radius("sm");
-}
-
-.seasonsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: space(4);
-}
-
-.seasonCard {
-  @include surface("surface", "xl");
-  display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
-  gap: space(4);
-  padding: space(4);
-  align-items: center;
-}
-
-.seasonPoster {
-  width: 78px;
-  aspect-ratio: 2 / 3;
-  border-radius: radius("md");
-}
-
-.seasonBody {
-  display: grid;
-  gap: space(2);
-}
-
-.seasonPill {
-  width: 96px;
-  height: 20px;
-  border-radius: radius("pill");
-}
-
-.seasonTitle {
-  width: 72%;
-  height: 20px;
-  border-radius: radius("sm");
-}
-
-.seasonStatus {
-  width: 86%;
-  height: 14px;
-  border-radius: radius("sm");
-}
-
-.seasonCta {
-  width: 112px;
-  height: 14px;
-  margin-top: space(1);
-  border-radius: radius("sm");
-}
-
 // -------------------------------------------------------------------- Radio Section Skeleton
 
 .detailRadio {
@@ -295,39 +146,10 @@
 
 // -------------------------------------------------------------------- Season Episodes Skeleton
 
-.episodesGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: space(3);
-
-  @include respond("xl") {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.episodeCard {
-  @include surface("surface-raised", "lg");
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr) auto;
-  gap: space(3);
-  align-items: center;
-  padding: space(3);
-
-  @include respond("sm") {
-    grid-template-columns: 148px minmax(0, 1fr) auto;
-  }
-}
-
 .episodeThumb {
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: radius("md");
-}
-
-.episodeBody {
-  display: grid;
-  gap: 7px;
-  min-width: 0;
 }
 
 .episodeHead {
@@ -362,7 +184,19 @@
 }
 
 .episodeAction {
-  width: 96px;
+  width: min(96px, 100%);
   height: 32px;
   border-radius: radius("pill");
+}
+
+
+@include respond-below("sm") {
+  .seeAllPill { display: none; }
+}
+
+@media (pointer: coarse) and (min-width: 768px) {
+  .circleBtn {
+    width: 44px;
+    height: 44px;
+  }
 }

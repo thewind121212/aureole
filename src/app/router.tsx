@@ -1,3 +1,6 @@
+import { StreamingPage } from "@/pages/explore/StreamingPage";
+import { streamingService } from "@/pages/explore/StreamingRail";
+import { SettingsPage } from "@/pages/account/SettingsPage";
 import { PlayerError } from "./PlayerError";
 import { createBrowserRouter, Navigate, useLocation } from "react-router";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
@@ -16,7 +19,7 @@ import { LivePage } from "@/pages/live/LivePage";
 import { MoviePage } from "@/pages/movie/MoviePage";
 import { PersonPage } from "@/pages/person/PersonPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
-import { QueuePage } from "@/pages/queue/QueuePage";
+import { StatusPage } from "@/pages/queue/StatusPage";
 import { ShowPage } from "@/pages/show/ShowPage";
 import { RequireAccount } from "./RequireAccount";
 
@@ -46,6 +49,14 @@ function HomeRoute() {
   return <HomePage />;
 }
 
+function CatalogRoute() {
+  const id = new URLSearchParams(useLocation().search).get("provider");
+  if (id && (id === "all" || streamingService(id))) {
+    return <Navigate replace to={paths.streaming(id)} />;
+  }
+  return <ExplorePage catalog />;
+}
+
 export const router = createBrowserRouter([
   { path: "sign-in", element: <SignInPage /> },
   { path: "choose-password", element: <ChoosePasswordPage /> },
@@ -61,8 +72,10 @@ export const router = createBrowserRouter([
               { path: "movies", element: <BrowsePage kind="movies" /> },
               { path: "shows", element: <BrowsePage kind="shows" /> },
               { index: true, element: <HomeRoute /> },
-              { path: paths.allMovie, element: <ExplorePage catalog /> },
+              { path: paths.allMovie, element: <CatalogRoute /> },
+              { path: "streaming/:provider?", element: <StreamingPage /> },
               { path: "search", element: <SearchPage /> },
+              { path: "explore/:slug", element: <ExploreDetailPage /> },
               { path: "explore", element: <HomeRoute /> },
             ],
           },
@@ -74,7 +87,6 @@ export const router = createBrowserRouter([
             errorElement: <PlayerError />,
             lazy: async () => ({ Component: (await import("@/pages/watch/WatchPage")).WatchPage }),
           },
-          { path: "explore/:slug", element: <ExploreDetailPage /> },
           {
             path: "explore/:slug/play",
             hydrateFallbackElement: <FullPageLoader label="Opening the player" />,
@@ -93,9 +105,11 @@ export const router = createBrowserRouter([
             errorElement: <PlayerError />,
             lazy: async () => ({ Component: (await import("@/pages/live/LiveWatchPage")).LiveWatchPage }),
           },
-          { path: "people/:personId", element: <PersonPage /> },
-          { path: "activity", element: <QueuePage /> },
-          { path: "queue", element: <Navigate to="/activity" replace /> },
+          { path: "people/:personId?", element: <PersonPage /> },
+          { path: paths.status, element: <StatusPage /> },
+          { path: "activity", element: <Navigate to={paths.status} replace /> },
+          { path: "queue", element: <Navigate to={paths.status} replace /> },
+          { path: paths.settings, element: <SettingsPage /> },
           { path: "admin", element: <AdminPage /> },
           { path: "*", element: <PlaceholderPage title="Page not found" /> },
         ],

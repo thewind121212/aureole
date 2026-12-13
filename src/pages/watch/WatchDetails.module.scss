@@ -119,29 +119,6 @@
   margin-top: space(2);
 }
 
-.imdbLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: radius("sm");
-  border: 1px solid color-mix(in srgb, #{color("warning")} 50%, transparent);
-  background: color-mix(in srgb, #{color("warning")} 12%, transparent);
-  color: color("warning");
-  font-size: font-size("xs");
-  font-weight: 700;
-  @include transition(background-color, border-color);
-
-  &:hover {
-    background: color-mix(in srgb, #{color("warning")} 22%, transparent);
-    border-color: color("warning");
-  }
-
-  svg {
-    width: 11px;
-    height: 11px;
-  }
-}
 
 // ------------------------------------------------------------- title card
 

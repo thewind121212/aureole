@@ -1257,3 +1257,17 @@
     font-size: font-size("xs");
   }
 }
+
+@media (pointer: coarse) {
+  @container (min-width: 768px) {
+    .iconBtn, .pillBtn {
+      min-width: 44px;
+      height: 44px;
+    }
+
+    .iconBtn svg, .pillBtn svg {
+      width: 19px;
+      height: 19px;
+    }
+  }
+}

@@ -22,6 +22,10 @@
   @include heading("2xl", 700);
 }
 
+.heroActions .surprise {
+  border-radius: radius("pill");
+}
+
 .heroActions {
   display: flex;
   flex-wrap: wrap;
@@ -189,8 +193,12 @@
   min-width: 0;
 }
 
-.becauseSlot {
+.shelfSlot {
   min-width: 0;
+
+  &:empty {
+    height: 1px;
+  }
 }
 
 // Editorial mood tones (shared by Pick-a-Mood cards and Collection header banner)
@@ -656,6 +664,7 @@
 
 .filterPanel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(4);
   padding: space(4) space(5);
   border-radius: radius("xl");
@@ -666,6 +675,7 @@
 }
 
 .topControls {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -673,6 +683,8 @@
 }
 
 .topRight {
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -713,6 +725,7 @@
 
 .advancedFilters {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(4);
   padding-top: space(3);
   border-top: 1px solid color("border");
@@ -759,11 +772,13 @@
 
 .genresBlock {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(2);
 }
 
 .genresHeader {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: space(2);
@@ -857,21 +872,17 @@
 // -------------------------------------------------------------------- Grid (matches Movies & TV Shows BrowsePage)
 
 .grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(175px, calc((100% - #{space(3)}) / 2)), 1fr));
-  gap: space(4) space(3);
+  @include poster-grid;
   list-style: none;
   padding: 0;
   margin: 0;
+}
 
-  @include respond("md") {
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: space(5) space(4);
-  }
+.catalogEntrance {
+  @include poster-grid-entrance;
 
-  @include respond("xl") {
-    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-    gap: space(5) space(4);
+  > .instantCard {
+    animation: none;
   }
 }
 
@@ -883,4 +894,83 @@
   text-align: center;
   @include muted("sm");
   padding-top: space(2);
+}
+
+@media (pointer: coarse) and (min-width: 768px) {
+  .presetChip, .togglePill, .genreChip, .topRight button {
+    min-height: 44px;
+  }
+}
+
+.discoveryHeading {
+  position: sticky;
+  top: var(--nav-bottom, var(--nav-height));
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+  padding-block: space(3);
+  background: color("bg");
+  border-bottom: 1px solid color("border");
+
+  .sectionTitle {
+    font-size: clamp(1rem, 1.6vw, 1.375rem);
+    font-weight: 700;
+
+    svg {
+      flex: none;
+      width: 1.15em;
+      height: 1.15em;
+      color: #fb923c;
+    }
+  }
+
+  a {
+    flex: none;
+    font-size: font-size("xs");
+  }
+}
+
+.streaming {
+  min-width: 0;
+  padding-bottom: space(6);
+  border-bottom: 1px solid color("border");
+
+  .sectionTitle svg { color: color("accent-hover"); }
+}
+
+.services {
+  display: flex;
+  gap: space(3);
+  overflow-x: auto;
+  margin: space(2) 0 space(5);
+  @include hide-scrollbar;
+
+  button {
+    @include reset-button;
+    flex: 1 0 5.125rem;
+    display: grid;
+    place-items: center;
+    height: 4.5rem;
+    border-bottom: 2px solid transparent;
+    opacity: 0.86;
+    transition: opacity 180ms, border-color 180ms;
+
+    &:focus-visible { outline: 2px solid color("accent"); outline-offset: -2px; }
+    &:hover, &[aria-pressed="true"] { opacity: 1; }
+    &[aria-pressed="true"] { border-color: color("accent"); }
+  }
+
+  button:nth-child(4) img, button:nth-child(6) img, button:nth-child(7) img {
+    height: 2.6rem;
+  }
+
+  img {
+    width: 85%;
+    max-width: 6.5rem;
+    height: 2rem;
+    object-fit: contain;
+
+  }
 }

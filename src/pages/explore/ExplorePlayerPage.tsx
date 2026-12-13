@@ -1,3 +1,4 @@
+import { useLanguage, displayTitle, type Language } from "@/app/Language";
 import { useSessionCache } from "@/app/SessionCache";
 import { useEffect, useMemo, useState } from "react";
 import { RotateCw } from "lucide-react";
@@ -16,8 +17,14 @@ import { getCachedRadio } from "./exploreCache";
 
 // The stream response determines which episodes exist. Library IDs from the
 // catalog must never redirect a streaming session to a downloaded file.
-function streamItems(slug: string, stream: ExploreStreamResponse, season: ExploreSeasonEpisodesResponse | null) {
+function streamItems(
+  language: Language,
+  slug: string,
+  stream: ExploreStreamResponse,
+  season: ExploreSeasonEpisodesResponse | null,
+) {
   const seed = getCachedRadio(slug)?.seed;
+  const displayName = seed ? displayTitle(seed, language) : stream.name;
   const series = stream.episode_count > 1 || stream.kind === "show";
   const number = season?.season_num ?? 1;
   const metadata = new Map(season?.episodes.map((ep) => [ep.index, ep]));
@@ -25,14 +32,14 @@ function streamItems(slug: string, stream: ExploreStreamResponse, season: Explor
     const ep = metadata.get(index);
     const id = "explore:" + slug + ":" + index;
     const label = index === stream.episode_index ? stream.episode_label : ep?.label;
-    const name = series ? ep?.name || label || "Episode " + (index + 1) : stream.name;
+    const name = series ? ep?.name || label || "Episode " + (index + 1) : displayName;
     const episode = ep?.number ?? index + 1;
     return {
       id,
-      explore: { slug, index, poster: stream.poster },
+      explore: { slug, index, poster: stream.poster, imdb: seed?.imdb_id, rating: seed?.rating, original: seed?.origin_name },
       name,
       kind: series ? "episode" : "movie",
-      show: series ? stream.name : null,
+      show: series ? displayName : null,
       season: series ? number : null,
       episode: series ? episode : null,
       episodeCode: series ? episodeCode(number, episode) : null,
@@ -50,7 +57,7 @@ function streamItems(slug: string, stream: ExploreStreamResponse, season: Explor
   const show: ShowGroup | null = series
     ? {
         key: "explore:" + slug,
-        name: stream.name,
+        name: displayName,
         title: null,
         episodes: items,
         seasons: [number],
@@ -62,6 +69,7 @@ function streamItems(slug: string, stream: ExploreStreamResponse, season: Explor
 }
 
 export function ExplorePlayerPage() {
+  const { language } = useLanguage();
   const { slug = "" } = useParams();
   const [params] = useSearchParams();
   const requested = Number(params.get("ep"));
@@ -113,10 +121,10 @@ export function ExplorePlayerPage() {
   }, [slug, series]);
   const model = useMemo(() => {
     if (!stream) return null;
-    const { items, show } = streamItems(slug, stream, season);
+    const { items, show } = streamItems(language, slug, stream, season);
     const progressById = readStreamProgress(items, user?.id);
     return { items, show, progressById };
-  }, [slug, stream, season, user?.id]);
+  }, [language, slug, stream, season, user?.id]);
   const current = stream?.episode_index ?? 0;
   const item = model?.items[current];
   if (failed)

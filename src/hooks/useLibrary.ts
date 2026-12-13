@@ -1,3 +1,4 @@
+import { useLanguage, label } from "@/app/Language";
 import { useSessionCache } from "@/app/SessionCache";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { api, type MediaId } from "@/api";
@@ -11,6 +12,7 @@ import { useAsync } from "./useAsync";
  */
 export function useLibrary({ playback = false } = {}) {
   const cache = useSessionCache();
+  const { language } = useLanguage();
   const revision = useActivity()?.revision;
   const result = useAsync(async (signal) => {
     const now = Date.now();
@@ -58,7 +60,18 @@ export function useLibrary({ playback = false } = {}) {
 
   const library = useMemo(() => {
     if (!data) return null;
-    const titles = new Map(data.titles.map((title) => [title.id, title]));
+    const titles = new Map(
+      data.titles.map((title) => [
+        title.id,
+        {
+          ...title,
+          source_name: title.name,
+          name: language === "vi" ? title.name_vi || title.name : title.name,
+          logo_url: language === "vi" && title.name_vi && title.name_vi !== title.name ? null : title.logo_url,
+          genres: title.genres.map((g) => label(g, language)),
+        },
+      ]),
+    );
     const items = data.movies.map((movie) => toLibraryItem(movie, titles));
     return {
       items,
@@ -67,7 +80,7 @@ export function useLibrary({ playback = false } = {}) {
       continueEntries: continueWatching(data.progress, items),
       progressById: new Map(data.progress.map((entry) => [entry.movie_id, entry])),
     };
-  }, [data]);
+  }, [data, language]);
 
   const forgetProgress = useCallback(
     async (movieId: MediaId) => {

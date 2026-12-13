@@ -1,3 +1,4 @@
+import { Metadata } from "@/app/Metadata";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine,
@@ -265,8 +266,8 @@ export function EpisodesDrawer({
                       <span className={styles.epCode}>{code}</span>
                       {dateLabel && <span className={styles.epDur}>{dateLabel}</span>}
                     </div>
-                    <p className={styles.epTitle}>{ep.name}</p>
-                    <p className={styles.epBrief}>{ep.overview ?? fallbackBrief}</p>
+                    <p className={styles.epTitle}><Metadata text={ep.name}/></p>
+                    <p className={styles.epBrief}>{ep.overview ? <Metadata text={ep.overview}/> : fallbackBrief}</p>
                   </div>
                 </div>
               </li>
@@ -328,8 +329,8 @@ export function EpisodesDrawer({
                     <span className={styles.epCode}>{ep.episodeCode}</span>
                     {ep.runtimeMins && <span className={styles.epDur}>{formatDuration(ep.runtimeMins * 60)}</span>}
                   </div>
-                  <p className={styles.epTitle}>{ep.name}</p>
-                  {ep.overview && <p className={styles.epBrief}>{ep.overview}</p>}
+                  <p className={styles.epTitle}><Metadata text={ep.name}/></p>
+                  {ep.overview && <p className={styles.epBrief}><Metadata text={ep.overview}/></p>}
                 </div>
               </button>
             </li>

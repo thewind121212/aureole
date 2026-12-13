@@ -47,8 +47,8 @@ export function ChapterScanBanner({ scan }: { scan?: ChapterScanSnapshot | null 
           </div>
         </div>
 
-        <ButtonLink to={paths.activity} variant="secondary" size="sm">
-          <span>View activity ({remaining})</span>
+        <ButtonLink to={paths.status} variant="secondary" size="sm">
+          <span>View status ({remaining})</span>
           <ChevronRight aria-hidden />
         </ButtonLink>
       </div>

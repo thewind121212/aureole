@@ -1,25 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { PosterPlaceholders, PosterSkeleton } from "@/components/media/PosterSkeleton";
+import { CastRailSkeleton } from "@/components/media/CastRail";
+import detail from "./ExploreDetailPage.module.scss";
 import { HeroSkeleton } from "@/components/media/HeroSkeleton";
 import catalog from "./ExplorePage.module.scss";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cx } from "@/lib/cx";
 import styles from "./ExploreSkeletons.module.scss";
-
-/** Mirrors the frameless `MediaCard size="lg"` 1:1 (rounded-xl poster + 2-line caption) for zero layout shift. */
-export function ExploreCardSkeleton({ className }: { className?: string }) {
-  return (
-    <div className={cx(styles.card, className)} aria-hidden>
-      <div className={styles.cardArt}>
-        <Skeleton className={styles.cardPoster} />
-        <Skeleton className={styles.cardBadge} />
-      </div>
-      <div className={styles.cardBody}>
-        <Skeleton className={styles.cardTitle} />
-        <Skeleton className={styles.cardMeta} />
-      </div>
-    </div>
-  );
-}
 
 /** Matches one horizontal `MediaRail` shelf + header + `See all` / arrow controls. */
 export function ExploreRailSkeleton({ withSubtitle = false, count = 7 }: { withSubtitle?: boolean; count?: number }) {
@@ -39,7 +25,7 @@ export function ExploreRailSkeleton({ withSubtitle = false, count = 7 }: { withS
 
       <div className={styles.railTrack}>
         {Array.from({ length: count }, (_, i) => (
-          <ExploreCardSkeleton key={i} />
+          <PosterSkeleton key={i} />
         ))}
       </div>
     </div>
@@ -77,35 +63,12 @@ export function ExploreRecommendedSkeleton() {
   );
 }
 
-// Read the actual auto-fill tracks so skeletons follow the same breakpoints as posters.
-export function ExploreGridPlaceholders({ existing = 0 }: { existing?: number }) {
-  const first = useRef<HTMLLIElement>(null);
-  const [columns, setColumns] = useState(1);
-
-  useLayoutEffect(() => {
-    const grid = first.current?.parentElement;
-    if (!grid) return;
-    const measure = () => setColumns(getComputedStyle(grid).gridTemplateColumns.split(" ").length);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, []);
-
-  const count = existing ? columns - (existing % columns) : columns * 2;
-  return Array.from({ length: count }, (_, i) => (
-    <li key={i} ref={i === 0 ? first : undefined} aria-hidden>
-      <ExploreCardSkeleton />
-    </li>
-  ));
-}
-
 export function ExploreGridSkeleton({ label }: { label: string }) {
   return (
     <div role="status" aria-label={label}>
       <span className="visually-hidden">{label}</span>
       <ul className={catalog.grid}>
-        <ExploreGridPlaceholders />
+        <PosterPlaceholders />
       </ul>
     </div>
   );
@@ -115,37 +78,16 @@ export function ExploreDetailSkeleton() {
   return (
     <>
       <HeroSkeleton label="Loading title details" withBackLink />
-      <div className={cx("container", styles.detailPage)}>
-        <section className={styles.detailSeasons} aria-hidden>
-          <div className={styles.railHeadLeft}>
-            <Skeleton className={styles.sectionTitle} />
-            <Skeleton className={styles.sectionSubtitle} />
-          </div>
-          <div className={styles.seasonsGrid}>
-            {Array.from({ length: 2 }, (_, i) => (
-              <div key={i} className={styles.seasonCard}>
-                <Skeleton className={styles.seasonPoster} />
-                <div className={styles.seasonBody}>
-                  <Skeleton className={styles.seasonPill} />
-                  <Skeleton className={styles.seasonTitle} />
-                  <Skeleton className={styles.seasonStatus} />
-                  <Skeleton className={styles.seasonCta} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
+      <div className={cx("container", detail.page)}>
+        <CastRailSkeleton />
         <section className={styles.detailRadio} aria-hidden>
           <div className={styles.railHeadLeft}>
             <Skeleton className={styles.radioHeading} />
             <Skeleton className={styles.radioSubtitle} />
           </div>
-          <div className={styles.grid}>
-            {Array.from({ length: 8 }, (_, i) => (
-              <ExploreCardSkeleton key={i} />
-            ))}
-          </div>
+          <ul className={detail.radioGrid}>
+            <PosterPlaceholders />
+          </ul>
         </section>
       </div>
     </>
@@ -155,12 +97,12 @@ export function ExploreDetailSkeleton() {
 /** Realistic episode-row skeletons when expanding a season accordion on `/explore/:slug`. */
 export function ExploreEpisodesSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className={styles.episodesGrid} role="status" aria-label="Loading episodes">
+    <div className={detail.episodesList} role="status" aria-label="Loading episodes">
       <span className="visually-hidden">Loading episodes</span>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className={styles.episodeCard} aria-hidden>
-          <Skeleton className={styles.episodeThumb} />
-          <div className={styles.episodeBody}>
+        <div key={i} className={detail.episodeRow} aria-hidden>
+          <Skeleton className={cx(detail.episodeStill, styles.episodeThumb)} />
+          <div className={detail.episodeText}>
             <div className={styles.episodeHead}>
               <Skeleton className={styles.episodeBadge} />
               <Skeleton className={styles.episodeTitle} />
@@ -168,7 +110,7 @@ export function ExploreEpisodesSkeleton({ count = 4 }: { count?: number }) {
             <Skeleton className={styles.episodeDescLong} />
             <Skeleton className={styles.episodeDescShort} />
           </div>
-          <Skeleton className={styles.episodeAction} />
+          <Skeleton className={cx(detail.episodeAction, styles.episodeAction)} />
         </div>
       ))}
     </div>

@@ -7,11 +7,13 @@ const ACTIVE_POLL_MS = 3_000;
 
 interface ActivityContextValue {
   activity: ActivityResponse | null;
+  stale: boolean;
   refresh: () => void;
 }
 
 const ActivityContext = createContext<ActivityContextValue>({
   activity: null,
+  stale: false,
   refresh: () => undefined,
 });
 
@@ -21,6 +23,7 @@ const ActivityContext = createContext<ActivityContextValue>({
  */
 export function ActivityProvider({ children }: { children: ReactNode }) {
   const [activity, setActivity] = useState<ActivityResponse | null>(null);
+  const [stale, setStale] = useState(false);
   const pollRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
@@ -37,10 +40,18 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
       let nextDelay = IDLE_POLL_MS;
       try {
         const next = await api.getActivity(current.signal);
+        if (stopped || current.signal.aborted) return;
+        setStale(false);
         const scanActive = next.chapter_scan?.phase === "scanning";
         const translateActive =
           Boolean(next.subtitle_translate?.active) || (next.subtitle_translate?.queue.length ?? 0) > 0;
-        if (scanActive || translateActive) {
+        if (
+          scanActive ||
+          translateActive ||
+          next.downloads.length ||
+          next.explore_downloads?.active ||
+          next.explore_downloads?.queued.length
+        ) {
           nextDelay = ACTIVE_POLL_MS;
         }
         const text = JSON.stringify(next);
@@ -49,7 +60,7 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
           setActivity(next);
         }
       } catch {
-        // Keep the last answer; the next poll tries again.
+        if (!stopped && !current.signal.aborted) setStale(true);
       }
       if (!stopped && !current.signal.aborted && document.visibilityState === "visible") {
         timer = window.setTimeout(poll, nextDelay);
@@ -77,7 +88,7 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
     pollRef.current();
   }, []);
 
-  return <ActivityContext value={{ activity, refresh }}>{children}</ActivityContext>;
+  return <ActivityContext value={{ activity, refresh, stale }}>{children}</ActivityContext>;
 }
 
 /** The last activity answer, or null before the first one. */
@@ -88,4 +99,8 @@ export function useActivity(): ActivityResponse | null {
 /** Trigger an immediate refresh of /api/activity (e.g. after queueing a translation). */
 export function useRefreshActivity(): () => void {
   return use(ActivityContext).refresh;
+}
+
+export function useActivityStatus() {
+  return use(ActivityContext);
 }

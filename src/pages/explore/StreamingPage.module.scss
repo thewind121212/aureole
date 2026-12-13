@@ -1,0 +1,114 @@
+.page {
+  padding-block: space(8) space(16);
+}
+
+.provider + .provider {
+  margin-top: space(8);
+  padding-top: space(8);
+  border-top: 1px solid color("border");
+}
+
+.logo {
+  display: block;
+  width: auto;
+  max-width: 8rem;
+  height: 2rem;
+  object-fit: contain;
+  object-position: left;
+}
+
+.provider:is([id="disney-plus"], [id="hbo-max"], [id="paramount-plus-premium"]) .logo {
+  height: 3rem;
+}
+
+.heading {
+  align-items: center;
+  margin-bottom: space(5);
+}
+
+.top {
+  @include reset-button;
+  position: fixed;
+  bottom: calc(#{space(5)} + env(safe-area-inset-bottom));
+  right: space(5);
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: color("accent");
+  color: white;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
+
+  &:hover { filter: brightness(1.12); }
+}
+
+.sidebar { display: none; }
+
+.mobile {
+  position: sticky;
+  top: var(--nav-bottom, var(--nav-height));
+  z-index: 4;
+  background: color("bg");
+  padding-block: space(2);
+
+  > div { width: 100%; }
+  button[aria-haspopup] {
+    width: 100%;
+    min-height: 44px;
+    justify-content: space-between;
+  }
+}
+
+@include respond("md") {
+  .page {
+    @include poster-grid;
+    align-items: start;
+  }
+
+  .content {
+    grid-column: 2 / -1;
+    --poster-columns: 3;
+    @include respond("lg") { --poster-columns: 4; }
+    @media (min-width: 1320px) { --poster-columns: 5; }
+  }
+
+  .mobile { display: none; }
+
+
+  .sidebar {
+    display: grid;
+    position: sticky;
+    top: calc(var(--nav-bottom, var(--nav-height)) + #{space(4)});
+    gap: space(1);
+    padding: space(2);
+    border-radius: radius("lg");
+    background: color("surface");
+    border: 1px solid color("border");
+    max-height: calc(100dvh - var(--nav-bottom, var(--nav-height)) - #{space(8)});
+    overflow-y: auto;
+
+    button {
+      @include reset-button;
+      display: grid;
+      place-items: center;
+      height: clamp(44px, 8.5dvh, 76px);
+      border-radius: radius("md");
+      border: 1px solid transparent;
+
+      &:hover { background: color("surface-raised"); }
+      &[aria-current] {
+        background: color("accent-soft");
+        border-color: color("accent");
+      }
+    }
+
+    img {
+      width: 70%;
+      max-width: 105px;
+      height: clamp(24px, 4.4dvh, 38px);
+      object-fit: contain;
+    }
+  }
+}

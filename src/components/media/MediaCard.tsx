@@ -1,4 +1,8 @@
-import { ArrowDownToLine, Check, Star } from "lucide-react";
+import { Rating } from "@/components/media/TitleMetadata";
+import { Local, displayTitle, useLanguage } from "@/app/Language";
+import { ArrowDownToLine, Check } from "lucide-react";
+import { useState } from "react";
+import { Metadata } from "@/app/Metadata";
 import { Link } from "react-router";
 import { Badge } from "@/components/ui/Badge";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -14,16 +18,23 @@ interface MediaCardProps {
 }
 
 export function MediaCard({ data, size = "md" }: MediaCardProps) {
+  const { language } = useLanguage();
+  const title = data.explore ? displayTitle(data.explore, language) : data.title;
+  const [peek, setPeek] = useState(false);
   const hasPeek = Boolean(data.overview || (data.genres && data.genres.length > 0));
   const primaryMeta = data.progressLabel ? data.meta.slice(0, 1) : data.meta.slice(0, 2);
 
   return (
-    <article className={cx(styles.card, size === "lg" && styles.large)}>
+    <article
+      onPointerEnter={() => setPeek(true)}
+      onFocus={() => setPeek(true)}
+      className={cx(styles.card, size === "lg" && styles.large)}
+    >
       <Link
         to={data.to}
         className={styles.link}
         aria-label={[
-          `${data.actionLabel}: ${data.title}`,
+          `${data.actionLabel}: ${title}`,
           data.fresh && `(${data.fresh.detail})`,
           data.downloading && `(${data.downloading.detail})`,
         ]
@@ -31,17 +42,15 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
           .join(" ")}
       >
         <div className={styles.artWrap}>
-          <PosterArt {...data.art} />
+          <PosterArt {...data.art} title={title} />
           <span className={styles.badges}>
-            {data.score ? (
-              <Badge surface="overlay" tone="warning" icon={Star}>
-                {data.score.toFixed(1)}
-              </Badge>
-            ) : (
-              <Badge surface="overlay">{data.kindLabel}</Badge>
-            )}
+            <Rating score={data.score} overlay />
             <span className={styles.rightBadges}>
-              {data.inLibrary && <Badge surface="overlay" tone="success" icon={Check}>Library</Badge>}
+              {data.inLibrary && (
+                <Badge surface="overlay" tone="success" icon={Check}>
+                  <Local text="Library" />
+                </Badge>
+              )}
               {data.fresh && (
                 <span className={styles.fresh} title={data.fresh.detail}>
                   {data.fresh.label}
@@ -55,7 +64,7 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
               )}
               {data.watched && (
                 <Badge surface="overlay" tone="success" icon={Check}>
-                  Watched
+                  <Local text="Watched" />
                 </Badge>
               )}
               {data.quality && (
@@ -71,11 +80,17 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
               {data.genres && data.genres.length > 0 && (
                 <div className={styles.peekGenres}>
                   {data.genres.map((g) => (
-                    <span key={g}>{g}</span>
+                    <span key={g}>
+                      <Local text={g} />
+                    </span>
                   ))}
                 </div>
               )}
-              {data.overview && <p className={styles.peekText}>{data.overview}</p>}
+              {data.overview && (
+                <p className={styles.peekText}>
+                  {peek && !data.explore ? <Metadata text={data.overview} /> : data.overview}
+                </p>
+              )}
             </div>
           )}
 
@@ -89,18 +104,18 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
         </div>
 
         <div className={styles.body}>
-          <h3 className={styles.title} title={data.title}>
-            {data.title}
+          <h3 className={styles.title} title={title}>
+            {title}
           </h3>
           {(primaryMeta.length > 0 || data.progressLabel) && (
             <p className={styles.meta}>
               {primaryMeta.map((part) => (
-                <span key={part}>{part}</span>
+                <span key={part}>
+                  <Local text={part} />
+                </span>
               ))}
               {data.progressLabel && (
-                <span className={cx(styles.status, data.watched && styles.statusWatched)}>
-                  {data.progressLabel}
-                </span>
+                <span className={cx(styles.status, data.watched && styles.statusWatched)}>{data.progressLabel}</span>
               )}
             </p>
           )}

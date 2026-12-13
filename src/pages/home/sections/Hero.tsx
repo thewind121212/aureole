@@ -1,5 +1,8 @@
+import { Rating } from "@/components/media/TitleMetadata";
+import { Local } from "@/app/Language";
+import { Metadata } from "@/app/Metadata";
 import { type ReactNode, useId, useState } from "react";
-import { Clock, Film, HardDrive, Info, ListVideo, Play, RotateCcw, Star, Tv } from "lucide-react";
+import { Clock, Film, HardDrive, Info, ListVideo, Play, RotateCcw, Tv } from "lucide-react";
 import { GlobalSearch } from "@/pages/search/GlobalSearch";
 import { paths } from "@/app/paths";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
@@ -73,7 +76,7 @@ function FeaturedCopy({
 
   return (
     <>
-      <p className={styles.eyebrow}>{entry ? "Continue watching" : "Featured from your library"}</p>
+      <p className={styles.eyebrow}><Local text={entry ? "Continue watching" : "Featured from your library"}/></p>
       <h1 id={titleId} className={styles.title}>
         {logo && logoFailed !== logo ? (
           <img className={styles.logo} src={logo} alt={name} onError={() => setLogoFailed(logo)} />
@@ -88,12 +91,7 @@ function FeaturedCopy({
           <KindIcon aria-hidden />
           {item.kind === "episode" ? `${item.episodeCode} · ${item.name}` : (item.year ?? "Movie")}
         </li>
-        {score ? (
-          <li>
-            <Star aria-hidden className={styles.star} />
-            {score.toFixed(1)}
-          </li>
-        ) : null}
+        <li><Rating score={score} /></li>
         {item.title && item.title.genres.length > 0 && <li>{item.title.genres.slice(0, 3).join(" · ")}</li>}
         {item.quality && (
           <li>
@@ -114,7 +112,7 @@ function FeaturedCopy({
         )}
       </ul>
 
-      {overview && <p className={cx(styles.summary, styles.overview)}>{overview}</p>}
+      {overview && <p className={cx(styles.summary, styles.overview)}><Metadata text={overview}/></p>}
       {(entry || !overview) && (
         <p className={styles.summary}>
           {entry

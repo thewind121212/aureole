@@ -12,10 +12,11 @@ import { findTranslateJob } from "@/pages/queue/chapterScan";
 import { EpisodeSwitch } from "./EpisodeSwitch";
 import { EpisodesDrawer } from "./EpisodesDrawer";
 import { Playback, type Phase, type SubtitleState } from "./playback";
-import { PLAYBACK_SPEEDS, PlayerBar, type PlayerMenu } from "./PlayerBar";
+import { PlayerBar, type PlayerMenu } from "./PlayerBar";
 import { PlayerOverlays, type ResolutionBadge, type SeekFlash } from "./PlayerOverlays";
 import { PlayerSheet, SheetHostsContext, sheetPlacementFor, type SheetPlacement } from "./PlayerSheet";
 import {
+  PLAYBACK_SPEEDS,
   readPlayerPrefs,
   readSubtitleStyle,
   writePlayerPrefs,

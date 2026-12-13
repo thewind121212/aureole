@@ -251,3 +251,31 @@
     color: $dot-color;
   }
 }
+
+// Keep rails, grids and their placeholders on the same poster scale.
+@mixin poster-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--poster-columns), minmax(0, 1fr));
+  gap: space(4) space(3);
+
+  @include respond("md") {
+    gap: space(5) space(4);
+  }
+}
+
+@mixin poster-grid-entrance {
+  @include stagger-children(35ms, 16, 40ms, scale-in, "slow");
+
+  > li[aria-hidden="true"] {
+    animation: none;
+  }
+}
+
+@mixin poster-rail {
+  @include scroll-row(calc((100% + #{space(3)}) / var(--poster-columns) - #{space(3)}), 3);
+
+  @include respond("md") {
+    gap: space(4);
+    grid-auto-columns: calc((100% + #{space(4)}) / var(--poster-columns) - #{space(4)});
+  }
+}

@@ -13,6 +13,7 @@ export const KIND_CHOICES: readonly { value: ExploreKind; label: string }[] = [
   { value: "movie", label: "Movies" },
   { value: "show", label: "TV Shows" },
   { value: "anime", label: "Anime" },
+  { value: "animation", label: "Animation" },
 ];
 
 type Entry = {
@@ -39,7 +40,7 @@ function useIndex() {
           year: m.year,
           title: m.title,
           tmdb: m.title?.tmdb_id,
-          words: normalize(m.name + " " + m.source.filename),
+          words: normalize([m.name, m.title?.source_name, m.title?.name_vi, m.source.filename].join(" ")),
         });
       for (const s of library.shows)
         entries.push({
@@ -49,7 +50,12 @@ function useIndex() {
           title: s.title,
           tmdb: s.title?.tmdb_id,
           words: normalize(
-            [s.name, ...s.episodes.map((e) => e.source.filename + " " + e.name + " " + e.episodeCode)].join("\n"),
+            [
+              s.name,
+              s.title?.source_name,
+              s.title?.name_vi,
+              ...s.episodes.map((e) => e.source.filename + " " + e.name + " " + e.episodeCode),
+            ].join("\n"),
           ),
         });
     }
@@ -76,7 +82,7 @@ function useIndex() {
         card: {
           id: slug ?? String(group?.titleId),
           title: name,
-          to: paths.activity,
+          to: paths.status,
           meta: year ? [String(year)] : [],
           quality: null,
           kindLabel: kind === "movie" ? "Movie" : "Series",
@@ -102,11 +108,13 @@ function useIndex() {
     for (const e of [...pending, ...local]) {
       if (e.tmdb && e.tmdb !== "0") ids.set(e.kind + ":" + e.tmdb, e);
       if (e.slug) slugs.set(e.slug, e);
-      names.set([e.kind, e.year, normalize(e.card.title)].join(":"), e);
+      for (const name of [e.card.title, e.title?.source_name, e.title?.name_vi]) {
+        if (name) names.set([e.kind, e.year, normalize(name)].join(":"), e);
+      }
     }
     return (t: ExploreTitle) => {
       const slug = slugs.get(t.slug);
-      const kind = t.kind === "anime" ? "show" : t.kind;
+      const kind = t.kind;
       const byId = ids.get(kind + ":" + t.tmdb_id);
       if (byId) return byId;
       for (const title of [t.name, t.origin_name]) {

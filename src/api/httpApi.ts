@@ -25,6 +25,7 @@ import type {
   PersonDetailResponse,
   ProgressResponse,
   RescanResponse,
+  SeekSessionResponse,
   SessionResponse,
   ShowcaseTitle,
   SignInResponse,
@@ -80,6 +81,11 @@ export const httpApi: AureoleApi = {
     }),
   adaptSession: (sessionId, request) =>
     apiFetch<SessionResponse>(`/api/sessions/${id(sessionId)}/adapt`, { method: "POST", json: request }),
+  seekSession: (sessionId, targetSecs, forceRestart = true) =>
+    apiFetch<SeekSessionResponse>(`/api/sessions/${id(sessionId)}/seek`, {
+      method: "POST",
+      json: { target_secs: targetSecs, force_restart: forceRestart },
+    }),
   getSession: (sessionId) => apiFetch<SessionResponse>(`/api/sessions/${id(sessionId)}`),
   stopSession: (sessionId, keepalive) =>
     apiFetch<void>(`/api/sessions/${id(sessionId)}`, { method: "DELETE", keepalive }),
@@ -100,6 +106,9 @@ export const httpApi: AureoleApi = {
   exploreCatalog: (params, signal) => {
     const query = new URLSearchParams();
     if (params.q?.trim()) query.set("q", params.q.trim());
+    if (params.actor?.trim()) query.set("actor", params.actor.trim());
+    if (params.availability) query.set("availability", params.availability);
+    if (params.provider) query.set("provider", params.provider);
     if (params.preview) query.set("preview", "true");
     if (params.kind && params.kind !== "all") query.set("kind", params.kind);
     if (params.genres && params.genres.length > 0) query.set("genres", params.genres.join(","));
@@ -142,7 +151,7 @@ export const httpApi: AureoleApi = {
     apiFetch<ExploreStreamResponse>(`/api/explore/stream/${id(slug)}?ep=${episodeIndex}`, { signal }),
   exploreWhatsNew: (signal) =>
     apiFetch<ExploreWhatsNewResponse>("/api/explore/whats-new?days=7&limit=24", { signal }),
-  exploreSurprise: (signal) => apiFetch<{ slug: string }>("/api/explore/surprise", { signal }),
+  exploreSurprise: (kind = "all", signal) => apiFetch<{ slug: string }>(`/api/explore/surprise?kind=${encodeURIComponent(kind)}`, { signal }),
   exploreRequestHolyArrs: (payload) =>
     apiFetch<HolyArrsRequestResult>("/api/explore/holyarrs/request", { method: "POST", json: payload }),
   exploreDownload: (payload) =>

@@ -66,6 +66,7 @@
 // ---------------------------------------------------------- segmented
 
 .segmented {
+  overflow-x: auto;
   gap: space(1);
   padding: 3px;
   background: color("surface");
@@ -106,5 +107,12 @@
   .choice[aria-pressed="true"] .count {
     background: rgba(255, 255, 255, 0.24);
     color: #fff;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 768px) {
+  .segmented .choice {
+    height: 40px;
+    font-size: font-size("sm");
   }
 }

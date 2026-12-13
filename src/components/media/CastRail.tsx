@@ -1,3 +1,5 @@
+import { Local } from "@/app/Language";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Link } from "react-router";
@@ -12,10 +14,7 @@ import styles from "./CastRail.module.scss";
 
 interface CastRailProps {
   people: readonly PersonSummary[];
-}
-
-function imdbPersonUrl(name: string): string {
-  return `https://www.imdb.com/find/?q=${encodeURIComponent(name)}&s=nm`;
+  from?: string;
 }
 
 function initials(name: string): string {
@@ -26,7 +25,7 @@ function initials(name: string): string {
 }
 
 /** Jellyfin-style Cast & Crew horizontal rail linking to each person's detail page. */
-export function CastRail({ people }: CastRailProps) {
+export function CastRail({ people, from }: CastRailProps) {
   const titleId = useId();
   const trackRef = useRef<HTMLUListElement>(null);
   const { atStart, atEnd, page } = useScrollRail(trackRef, people.length);
@@ -37,7 +36,6 @@ export function CastRail({ people }: CastRailProps) {
     <section className={styles.section} aria-labelledby={titleId}>
       <SectionHeader
         title="Cast & Crew"
-        subtitle="Select a person for biography, credits and IMDb"
         titleId={titleId}
         actions={
           <>
@@ -49,7 +47,7 @@ export function CastRail({ people }: CastRailProps) {
       <ul ref={trackRef} className={styles.track}>
         {people.map((person, index) => (
           <li key={`${person.id ?? person.name}:${index}`}>
-            <PersonCard person={person} />
+            <PersonCard person={person} from={from} />
           </li>
         ))}
       </ul>
@@ -57,7 +55,26 @@ export function CastRail({ people }: CastRailProps) {
   );
 }
 
-function PersonCard({ person }: { person: PersonSummary }) {
+export function CastRailSkeleton() {
+  return (
+    <div className={styles.section} aria-hidden>
+      <div className={styles.placeholderHeading}>
+        <Skeleton style={{ width: "9rem", height: 20 }} />
+      </div>
+      <div className={cx(styles.track, styles.placeholderTrack)}>
+        {Array.from({ length: 13 }, (_, index) => (
+          <div className={styles.card} key={index}>
+            <Skeleton className={styles.placeholderAvatar} />
+            <Skeleton style={{ width: "84%", height: 16 }} />
+            <Skeleton style={{ width: "60%", height: 12 }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function PersonCard({ person, from }: { person: PersonSummary; from?: string }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const photo = person.profile_url && !failed ? person.profile_url : null;
@@ -85,33 +102,19 @@ function PersonCard({ person }: { person: PersonSummary }) {
       </span>
       {sub && (
         <span className={styles.role} title={sub}>
-          {sub}
+          {person.character ? sub : <Local text={sub}/>}
         </span>
       )}
     </>
   );
 
-  if (person.id) {
-    return (
-      <Link
-        to={paths.person(person.id)}
-        className={styles.card}
-        aria-label={`${person.name}${sub ? `, ${sub}` : ""}`}
-      >
-        {inner}
-      </Link>
-    );
-  }
-
   return (
-    <a
-      href={imdbPersonUrl(person.name)}
-      target="_blank"
-      rel="noopener noreferrer"
+    <Link
+      to={paths.person(person.id, person.name, from)}
       className={styles.card}
-      aria-label={`${person.name}${sub ? `, ${sub}` : ""} — open on IMDb`}
+      aria-label={`${person.name}${sub ? `, ${sub}` : ""}`}
     >
       {inner}
-    </a>
+    </Link>
   );
 }

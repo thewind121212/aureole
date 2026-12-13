@@ -1,59 +1,21 @@
+.rail { min-width: 0; }
+
 .title {
   width: 180px;
   height: 22px;
   margin-bottom: space(5);
 }
 
-.track {
+.rail .track {
   overflow: hidden;
 }
 
 .poster {
-  @include scroll-row(clamp(185px, 48vw, 230px), 3);
-
-  @include respond("md") {
-    grid-auto-columns: 245px;
-    gap: space(4);
-  }
-
-  @include respond("xl") {
-    grid-auto-columns: 280px;
-    gap: space(4);
-  }
-}
-
-.posterCard {
-  display: grid;
-  gap: space(2);
-  min-width: 0;
-}
-
-.posterArt {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  border-radius: radius("xl");
-}
-
-.posterBody {
-  display: grid;
-  gap: 5px;
-  padding-inline: 2px;
-}
-
-.posterTitle {
-  width: 78%;
-  height: 15px;
-  border-radius: radius("sm");
-}
-
-.posterMeta {
-  width: 52%;
-  height: 12px;
-  border-radius: radius("sm");
+  @include poster-rail;
 }
 
 .wide {
-  @include scroll-row(clamp(240px, 72vw, 300px), 4);
+  @include scroll-row(clamp(260px, 24vw, 360px), 4);
 
   .card {
     aspect-ratio: 16 / 13;

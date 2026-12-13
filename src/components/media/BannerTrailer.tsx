@@ -8,6 +8,7 @@ interface BannerTrailerProps {
   titleId: number | string;
   fallbackKey?: string | null;
   active: boolean;
+  manual?: boolean;
   expanded?: boolean;
   muted: boolean;
   onReady?: () => void;
@@ -37,7 +38,7 @@ function selectQuality(hls: Hls, expanded: boolean) {
  * Uses HolyArrs' same-origin HLS trailer stream when available, else falls back
  * to a borderless YouTube embed with live postMessage mute/unmute control.
  */
-export function BannerTrailer({ titleId, fallbackKey, active, expanded = false, muted, onReady, onUnavailable }: BannerTrailerProps) {
+export function BannerTrailer({ titleId, fallbackKey, active, manual = false, expanded = false, muted, onReady, onUnavailable }: BannerTrailerProps) {
   const [source, setSource] = useState<TrailerResponse | null>(null);
   const [visible, setVisible] = useState(false);
   const hlsRef = useRef<Hls | null>(null);
@@ -80,15 +81,55 @@ export function BannerTrailer({ titleId, fallbackKey, active, expanded = false, 
     return () => controller.abort();
   }, [active, titleId, fallbackKey]);
 
+  // Reduced motion keeps playback opt-in. Resolve the source without starting a player.
+  useEffect(() => {
+    if (manual && source) onReadyRef.current?.();
+  }, [manual, source]);
+
+  // A blocked embed or stalled stream may never emit a player error.
+  useEffect(() => {
+    if (!active || manual || !source || visible) return;
+    const timeout = window.setTimeout(() => onUnavailableRef.current?.(), 15000);
+    return () => window.clearTimeout(timeout);
+  }, [active, manual, source, visible]);
+
+  // An embed can finish loading even when the video is blocked or unavailable.
+  useEffect(() => {
+    if (manual || !source?.youtube_key || source.hls_url) return;
+    function receive(event: MessageEvent) {
+      if (event.source !== iframeRef.current?.contentWindow || event.origin !== "https://www.youtube-nocookie.com") return;
+      if (typeof event.data !== "string") return;
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (message?.event === "onError") onUnavailableRef.current?.();
+      else if (message?.info?.playerState === 1 || (message?.event === "onStateChange" && message.info === 1)) {
+        setVisible(true);
+        onReadyRef.current?.();
+      }
+    }
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [manual, source]);
+
   // Attach HLS trailer to native <video> when HolyArrs provides a direct stream.
   useEffect(() => {
-    const hlsUrl = active ? source?.hls_url : null;
+    const hlsUrl = active && !manual ? source?.hls_url : null;
     const video = videoRef.current;
     if (!hlsUrl || !video) return;
 
     let cancelled = false;
     let destroy: (() => void) | undefined;
 
+    function fail() {
+      if (cancelled) return;
+      const key = source?.youtube_key || fallbackKey;
+      if (key) setSource({ hls_url: null, youtube_key: key });
+      else onUnavailableRef.current?.();
+    }
     video.muted = muted;
     void import("hls.js").then(({ default: Hls, Events }) => {
       if (cancelled) return;
@@ -100,10 +141,7 @@ export function BannerTrailer({ titleId, fallbackKey, active, expanded = false, 
           void video.play().catch(() => undefined);
         });
         hls.on(Events.ERROR, (_ev, data) => {
-          if (data.fatal && source?.youtube_key) {
-            // Fall back to YouTube embed if HLS stream fails.
-            setSource((prev) => (prev ? { hls_url: null, youtube_key: prev.youtube_key } : prev));
-          }
+          if (data.fatal) fail();
         });
         hls.loadSource(hlsUrl);
         hls.attachMedia(video);
@@ -112,22 +150,22 @@ export function BannerTrailer({ titleId, fallbackKey, active, expanded = false, 
           hls.destroy();
         };
       } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.addEventListener("error", fail);
         video.src = hlsUrl;
         void video.play().catch(() => undefined);
         destroy = () => {
+          video.removeEventListener("error", fail);
           video.removeAttribute("src");
           video.load();
         };
-      } else if (source?.youtube_key) {
-        setSource((prev) => (prev ? { hls_url: null, youtube_key: prev.youtube_key } : prev));
-      }
-    });
+      } else fail();
+    }).catch(fail);
 
     return () => {
       cancelled = true;
       destroy?.();
     };
-  }, [active, source?.hls_url, source?.youtube_key]);
+  }, [active, manual, source?.hls_url, source?.youtube_key]);
 
   // Live mute toggle without restarting the video or reloading the iframe.
   useEffect(() => {
@@ -138,7 +176,7 @@ export function BannerTrailer({ titleId, fallbackKey, active, expanded = false, 
     }
   }, [muted]);
 
-  if (!active || !source) return null;
+  if (!active || !source || manual) return null;
 
   if (source.hls_url) {
     return (
@@ -172,8 +210,13 @@ export function BannerTrailer({ titleId, fallbackKey, active, expanded = false, 
           allow="autoplay; encrypted-media; picture-in-picture"
           tabIndex={-1}
           onLoad={() => {
-            setVisible(true);
-            onReadyRef.current?.();
+            const send = (message: object) => iframeRef.current?.contentWindow?.postMessage(
+              JSON.stringify(message), "https://www.youtube-nocookie.com",
+            );
+            send({ event: "listening", id: "trailer" });
+            for (const name of ["onStateChange", "onError"]) {
+              send({ event: "command", func: "addEventListener", args: [name] });
+            }
             if (!muted) {
               window.setTimeout(() => {
                 iframeRef.current?.contentWindow?.postMessage(

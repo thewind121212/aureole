@@ -1,3 +1,5 @@
+import { StreamingRail } from "./StreamingRail";
+import { label, Local, useLanguage } from "@/app/Language";
 import type { ReactNode } from "react";
 import type { Featured } from "../home/featured";
 import { scrollToSection } from "@/lib/dom";
@@ -62,10 +64,10 @@ import {
   updateCachedCatalogScroll,
 } from "./exploreCache";
 import { exploreToMediaCard, radioToMediaCard } from "./exploreCard";
-import { ExploreGridPlaceholders, ExploreGridSkeleton, ExploreRailSkeleton } from "./ExploreSkeletons";
+import { PosterPlaceholders, PosterSkeleton } from "@/components/media/PosterSkeleton";
+import { ExploreGridSkeleton, ExploreRailSkeleton } from "./ExploreSkeletons";
 import { ExploreSpotlight } from "./ExploreSpotlight";
 import { DEFAULT_TASTE_PREFS, isTasteCustomized, TuneTasteModal } from "./TuneTasteModal";
-import { WhatsNewRails } from "./WhatsNewRails";
 import styles from "./ExplorePage.module.scss";
 
 const PAGE_SIZE = 36;
@@ -205,7 +207,7 @@ const SHELF_COLLECTIONS: Record<string, CollectionDef> = {
     id: "for-you",
     eyebrow: "Curated for you",
     title: "Recommended for you",
-    subtitle: "Personalized movies, shows, and anime ranked best match first",
+    subtitle: "Personalized movies and shows ranked best match first",
     tone: "violet",
     query: { sort: "recommended", apply_prefs: true },
   },
@@ -268,6 +270,30 @@ function formatCount(n: number): string {
   return n.toLocaleString("en-US");
 }
 
+function useLazyShelf(enabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!enabled || near || !node) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setNear(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "360px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [enabled, near]);
+
+  return [ref, enabled && near] as const;
+}
+
 export function ExplorePage({
   catalog = false,
   featured = null,
@@ -281,6 +307,7 @@ export function ExplorePage({
   beforeRecommendations?: ReactNode;
   afterRecommended?: ReactNode;
 }) {
+  const {language} = useLanguage();
   const navigate = useNavigate();
   const navigation = useNavigationType();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -289,6 +316,7 @@ export function ExplorePage({
   const collectionParam = catalog ? null : searchParams.get("collection");
   const activeCollection = useMemo(() => resolveCollection(collectionParam), [collectionParam]);
 
+  const availability = searchParams.get("availability") || "all";
   const kind = (searchParams.get("kind") as ExploreKind) || "all";
   const query = searchParams.get("q") || "";
   const genresParam = searchParams.get("genres") || "";
@@ -300,11 +328,11 @@ export function ExplorePage({
   const lang = searchParams.get("lang") || "";
   const theatrical = searchParams.get("theatrical") === "1";
   // "Recently added" is gone from the menu; old ?sort=updated links get the year sort instead.
-  const sortParam = (searchParams.get("sort") as ExploreSort) || "recommended";
+  const sortParam = (searchParams.get("sort") as ExploreSort) || (catalog ? "newest" : "recommended");
   const sort: ExploreSort = sortParam === "updated" ? "newest" : sortParam;
 
   const hasActiveFilters = Boolean(
-    query || kind !== "all" || genres.length > 0 || country || era !== "any" || minRating !== "0" || lang || theatrical,
+    availability !== "all" || query || kind !== "all" || genres.length > 0 || country || era !== "any" || minRating !== "0" || lang || theatrical,
   );
   const needsCatalogGrid = catalog || Boolean(activeCollection);
 
@@ -314,7 +342,7 @@ export function ExplorePage({
 
   const baseFilterKey = activeCollection
     ? `collection:${activeCollection.id}`
-    : `${query}|${kind}|${genresParam}|${genreMode}|${country}|${era}|${minRating}|${lang}|${theatrical}|${sort}`;
+    : `${availability}|${query}|${kind}|${genresParam}|${genreMode}|${country}|${era}|${minRating}|${lang}|${theatrical}|${sort}`;
   const initialCatalog = needsCatalogGrid ? getCachedCatalog(baseFilterKey) : null;
 
   const [facets, setFacets] = useState<ExploreFacetsResponse | null>(() => getCachedFacets());
@@ -324,8 +352,8 @@ export function ExplorePage({
   const [forYouLoading, setForYouLoading] = useState(() => !getCachedForYou());
   const [because, setBecause] = useState<ExploreBecauseResponse | null>(() => getCachedBecause());
   const [becauseLoading, setBecauseLoading] = useState(false);
-  const [becauseVisible, setBecauseVisible] = useState(() => Boolean(getCachedBecause()));
-  const becauseSlotRef = useRef<HTMLDivElement>(null);
+  const [forYouSlotRef, forYouVisible] = useLazyShelf(!needsCatalogGrid);
+  const [becauseSlotRef, becauseVisible] = useLazyShelf(!needsCatalogGrid);
   const [tastePrefs, setTastePrefs] = useState<ExploreTastePrefs>(() => getCachedPrefs() ?? DEFAULT_TASTE_PREFS);
   const [tasteModalOpen, setTasteModalOpen] = useState(false);
   const [savingPrefs, setSavingPrefs] = useState(false);
@@ -383,6 +411,7 @@ export function ExplorePage({
       const { from, to } = parseEra(era);
       return {
         q: query,
+        availability,
         kind,
         genres,
         genre_mode: genreMode,
@@ -397,7 +426,7 @@ export function ExplorePage({
         limit: PAGE_SIZE,
       };
     },
-    [activeCollection, query, kind, genres, genreMode, country, era, minRating, lang, theatrical, sort],
+    [activeCollection, query, availability, kind, genres, genreMode, country, era, minRating, lang, theatrical, sort],
   );
 
   const updateParams = useCallback(
@@ -527,9 +556,9 @@ export function ExplorePage({
     return () => controller.abort();
   }, [catalog, reloadTick, prefsTick]);
 
-  // 2. Independent personalized "Recommended for you" rail (streams in without blocking Spotlight or Trending).
+  // Fetch each personalized shelf only as the reader approaches it.
   useEffect(() => {
-    if (catalog) return;
+    if (!forYouVisible) return;
     const cached = getCachedForYou();
     if (cached) {
       setForYou(cached);
@@ -550,25 +579,7 @@ export function ExplorePage({
         if (!controller.signal.aborted) setForYouLoading(false);
       });
     return () => controller.abort();
-  }, [catalog, reloadTick, prefsTick]);
-
-  // 3. Lazy-load "Because you watched" only when the user scrolls near it (never blocks top-of-page paint).
-  useEffect(() => {
-    if (needsCatalogGrid || becauseVisible) return;
-    const node = becauseSlotRef.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setBecauseVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "360px 0px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [needsCatalogGrid, becauseVisible]);
+  }, [forYouVisible, reloadTick, prefsTick]);
 
   useEffect(() => {
     if (!becauseVisible) return;
@@ -729,7 +740,7 @@ export function ExplorePage({
     if (surpriseLoading) return;
     setSurpriseLoading(true);
     try {
-      const { slug } = await api.exploreSurprise();
+      const { slug } = await api.exploreSurprise(buildCatalogParams(1).kind);
       navigate(paths.exploreRadio(slug));
     } catch {
       // Ignore when catalog is still warming up.
@@ -741,10 +752,10 @@ export function ExplorePage({
   const countryOptions = useMemo<SelectOption<string>[]>(() => {
     const list: SelectOption<string>[] = [{ value: "", label: "Any country" }];
     for (const c of facets?.countries ?? []) {
-      list.push({ value: c.slug, label: `${c.name} (${formatCount(c.count)})` });
+      list.push({ value: c.slug, label: `${label(c.name,language)} (${formatCount(c.count)})` });
     }
     return list;
-  }, [facets]);
+  }, [facets,language]);
 
   const visibleGenres = useMemo(() => {
     const all = facets?.genres ?? [];
@@ -770,7 +781,7 @@ export function ExplorePage({
       <div className={cx("container", styles.page)}>
         {!needsCatalogGrid && beforeRecommendations}
         <header id="discover" className={styles.hero}>
-          {catalog && <h1 className={styles.title}>All Movie</h1>}
+          {catalog && <h1 className={styles.title}><Local text="All Movie"/></h1>}
           {catalog && sync?.syncing && (
             <Badge tone="glow">
               Syncing {formatCount(sync.indexed)} / {formatCount(sync.target)} ({syncPct}%)
@@ -786,17 +797,18 @@ export function ExplorePage({
               }}
             >
               <SlidersHorizontal aria-hidden />
-              <span>Tune Taste</span>
+              <span><Local text="Tune Taste"/></span>
               {isTasteCustomized(tastePrefs) && <span className={styles.tuneDot} aria-hidden />}
             </button>
 
             <Button
-              variant="primary"
+              variant="rose"
+              className={styles.surprise}
               icon={Dices}
               disabled={surpriseLoading || !hasTitles}
               onClick={handleSurpriseRadio}
             >
-              {surpriseLoading ? "Tuning..." : "Surprise Radio"}
+              {surpriseLoading ? "Picking…" : "Surprise me"}
             </Button>
           </div>
         </header>
@@ -808,7 +820,7 @@ export function ExplorePage({
             >
               <button type="button" className={styles.collectionBackBtn} onClick={closeCollection}>
                 <ArrowLeft aria-hidden />
-                <span>Back to Recommended</span>
+                <span><Local text="Back to Recommended"/></span>
               </button>
 
               <div className={styles.collectionBannerBody}>
@@ -864,7 +876,7 @@ export function ExplorePage({
                       <MediaCard data={exploreToMediaCard(item)} size="lg" />
                     </li>
                   ))}
-                  {loadingMore && <ExploreGridPlaceholders existing={items.length} />}
+                  {loadingMore && <PosterPlaceholders existing={items.length} />}
                 </ul>
 
                 <div ref={sentinelRef} className={styles.sentinel} aria-hidden />
@@ -877,56 +889,55 @@ export function ExplorePage({
           </section>
         ) : !catalog ? (
           <div className={styles.discoveryHub}>
-            {/* What's new: arrivals and new episodes found by the hourly refresh */}
-            <WhatsNewRails />
+            <StreamingRail />
 
-            {/* 2. Personalized "Recommended for you" (loads independently without blocking Spotlight) */}
-            {forYouLoading && !forYou ? (
-              <ExploreRailSkeleton withSubtitle count={6} />
-            ) : forYou && forYou.items.length > 0 ? (
-              <MediaRail
-                shape="poster-lg"
-                title={forYou.personalized ? "Recommended for you" : "Critically acclaimed picks"}
-                subtitle={
-                  forYou.taste_summary.length > 0
-                    ? `Matched to your taste: ${forYou.taste_summary.join(" · ")}`
-                    : undefined
-                }
-                total={forYou.items.length}
-                actions={
-                  <button type="button" className={styles.seeAllBtn} onClick={() => openCollection("for-you")}>
-                    See all <ArrowRight aria-hidden />
-                  </button>
-                }
-              >
-                {forYou.items.map((item) => (
-                  <MediaCard key={item.slug} data={radioToMediaCard(item)} size="lg" />
-                ))}
-              </MediaRail>
-            ) : null}
+            {(discovery ? discovery.trending.length > 0 : discoveryLoading) && (
+              <section className={styles.section} aria-labelledby="trending-title">
+                <div className={styles.discoveryHeading}>
+                  <h2 id="trending-title" className={styles.sectionTitle}>
+                    <Flame aria-hidden /> <Local text="Trending & new hits" />
+                  </h2>
+                </div>
+                <ul className={styles.grid} aria-busy={!discovery}>
+                  {discovery ? discovery.trending.map((item) => (
+                    <li key={item.slug}>
+                      <MediaCard data={exploreToMediaCard(item)} size="lg" />
+                    </li>
+                  )) : Array.from({ length: 30 }, (_, index) => (
+                    <li key={index} aria-hidden><PosterSkeleton /></li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
-            {/* 3. Trending & new hits (instant SQLite payload) */}
-            {discoveryLoading && !discovery ? (
-              <ExploreRailSkeleton count={6} />
-            ) : discovery && discovery.trending.length > 0 ? (
-              <MediaRail
-                shape="poster-lg"
-                title="Trending & new hits"
-                total={discovery.trending.length}
-                actions={
-                  <button type="button" className={styles.seeAllBtn} onClick={() => openCollection("trending")}>
-                    See all <ArrowRight aria-hidden />
-                  </button>
-                }
-              >
-                {discovery.trending.map((item) => (
-                  <MediaCard key={item.slug} data={exploreToMediaCard(item)} size="lg" />
-                ))}
-              </MediaRail>
-            ) : null}
+            <div ref={forYouSlotRef} className={styles.shelfSlot}>
+              {forYouLoading && !forYou ? (
+                <ExploreRailSkeleton withSubtitle count={6} />
+              ) : forYou && forYou.items.length > 0 ? (
+                <MediaRail
+                  shape="poster-lg"
+                  title={forYou.personalized ? "Recommended for you" : "Critically acclaimed picks"}
+                  subtitle={
+                    forYou.taste_summary.length > 0
+                      ? `${language==="vi"?"Theo sở thích của bạn":"Matched to your taste"} · ${forYou.taste_summary.map(x=>label(x,language)).join(" · ")}`
+                      : undefined
+                  }
+                  total={forYou.items.length}
+                  actions={
+                    <button type="button" className={styles.seeAllBtn} onClick={() => openCollection("for-you")}>
+                      <Local text="See all"/> <ArrowRight aria-hidden />
+                    </button>
+                  }
+                >
+                  {forYou.items.map((item) => (
+                    <MediaCard key={item.slug} data={radioToMediaCard(item)} size="lg" />
+                  ))}
+                </MediaRail>
+              ) : null}
+            </div>
 
-            {/* 4. Lazy-loaded rotating "Because you watched" spotlight (fetches when scrolled near) */}
-            <div ref={becauseSlotRef} className={styles.becauseSlot}>
+            {/* Lazy-loaded rotating "Because you watched" spotlight (fetches when scrolled near) */}
+            <div ref={becauseSlotRef} className={styles.shelfSlot}>
               {becauseLoading && !because ? (
                 <ExploreRailSkeleton withSubtitle count={6} />
               ) : because?.shelf ? (
@@ -950,7 +961,7 @@ export function ExplorePage({
                   total={because.shelf.items.length}
                   actions={
                     <Link to={paths.exploreRadio(because.shelf.seed_slug)} className={styles.seeAllBtn}>
-                      See all <ArrowRight aria-hidden />
+                      <Local text="See all"/> <ArrowRight aria-hidden />
                     </Link>
                   }
                 >
@@ -961,7 +972,7 @@ export function ExplorePage({
               ) : null}
             </div>
 
-            {/* 5. Hidden gems & All-time acclaimed (instant SQLite payload) */}
+            {/* Hidden gems & All-time acclaimed (instant SQLite payload) */}
             {discovery && discovery.hidden_gems.length > 0 && (
               <MediaRail
                 shape="poster-lg"
@@ -970,7 +981,7 @@ export function ExplorePage({
                 total={discovery.hidden_gems.length}
                 actions={
                   <button type="button" className={styles.seeAllBtn} onClick={() => openCollection("hidden-gems")}>
-                    See all <ArrowRight aria-hidden />
+                    <Local text="See all"/> <ArrowRight aria-hidden />
                   </button>
                 }
               >
@@ -987,7 +998,7 @@ export function ExplorePage({
                 total={discovery.acclaimed.length}
                 actions={
                   <button type="button" className={styles.seeAllBtn} onClick={() => openCollection("acclaimed")}>
-                    See all 8.0+ <ArrowRight aria-hidden />
+                    <Local text="See all"/> 8.0+ <ArrowRight aria-hidden />
                   </button>
                 }
               >
@@ -1033,7 +1044,7 @@ export function ExplorePage({
                         <span className={styles.moodSubtitle}>{mood.subtitle}</span>
                       </span>
                       <span className={styles.moodCta}>
-                        <span>Explore collection</span>
+                        <span><Local text="Explore collection"/></span>
                         <ArrowRight className={styles.moodArrow} aria-hidden />
                       </span>
                     </button>
@@ -1056,6 +1067,17 @@ export function ExplorePage({
                 />
 
                 <div className={styles.topRight}>
+                  <SelectMenu
+                    label={language === "vi" ? "Tình trạng" : "Availability"}
+                    options={[
+                      { value: "all", label: language === "vi" ? "Mọi nguồn" : "All sources" },
+                      { value: "library", label: language === "vi" ? "Trong thư viện" : "In library" },
+                      { value: "online", label: language === "vi" ? "Xem trực tuyến" : "Online" },
+                      { value: "request", label: language === "vi" ? "Cần tải về" : "Request only" },
+                    ]}
+                    value={availability}
+                    onChange={(next) => updateParams({ availability: next })}
+                  />
                   <SelectMenu
                     label="Sort"
                     options={SORT_OPTIONS}
@@ -1083,7 +1105,7 @@ export function ExplorePage({
                     className={styles.presetChip}
                     onClick={() => openBrowseWith(preset.apply())}
                   >
-                    {preset.label}
+                    <Local text={preset.label}/>
                   </button>
                 ))}
               </div>
@@ -1131,7 +1153,7 @@ export function ExplorePage({
                     <div className={styles.genresBlock}>
                       <div className={styles.genresHeader}>
                         <span className={styles.genresLabel}>
-                          Genres {genres.length > 0 ? `(${genres.length} selected)` : ""}
+                          <Local text="Genres"/> {genres.length > 0 ? `(${genres.length})` : ""}
                         </span>
                         <div className={styles.genresHeaderRight}>
                           {genres.length > 1 && (
@@ -1149,7 +1171,7 @@ export function ExplorePage({
                               className={styles.modeToggle}
                               onClick={() => setShowAllGenres((v) => !v)}
                             >
-                              {showAllGenres ? "Show fewer" : `All ${facets?.genres.length} genres`}
+                              {language==="vi" ? showAllGenres ? "Thu gọn" : `Tất cả ${facets?.genres.length} thể loại` : showAllGenres ? "Show fewer" : `All ${facets?.genres.length} genres`}
                             </button>
                           )}
                         </div>
@@ -1164,7 +1186,7 @@ export function ExplorePage({
                               className={cx(styles.genreChip, active && styles.genreChipActive)}
                               onClick={() => toggleGenre(g.slug)}
                             >
-                              <span>{g.name}</span>
+                              <span><Local text={g.name}/></span>
                               <span className={styles.genreCount}>{formatCount(g.count)}</span>
                             </button>
                           );
@@ -1187,7 +1209,12 @@ export function ExplorePage({
               )}
             </div>
 
-            {loadingInitial && <ExploreGridSkeleton label="Loading Explore titles" />}
+            {loadingInitial && (
+              <>
+                <span className={styles.resultCount} aria-hidden>Loading titles…</span>
+                <ExploreGridSkeleton label="Loading Explore titles" />
+              </>
+            )}
 
             {!loadingInitial && error && (
               <Notice
@@ -1246,13 +1273,13 @@ export function ExplorePage({
                   </span>
                 </div>
 
-                <ul className={styles.grid}>
-                  {items.map((item) => (
-                    <li key={item.slug}>
+                <ul key={filterKey} className={cx(styles.grid, styles.catalogEntrance)}>
+                  {items.map((item, index) => (
+                    <li key={item.slug} className={index >= PAGE_SIZE ? styles.instantCard : undefined}>
                       <MediaCard data={exploreToMediaCard(item)} size="lg" />
                     </li>
                   ))}
-                  {loadingMore && <ExploreGridPlaceholders existing={items.length} />}
+                  {loadingMore && <PosterPlaceholders existing={items.length} />}
                 </ul>
 
                 <div ref={sentinelRef} className={styles.sentinel} aria-hidden />

@@ -1,3 +1,4 @@
+import { Local } from "@/app/Language";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Link, type LinkProps } from "react-router";
@@ -21,7 +22,7 @@ function Content({ icon: Icon, trailingIcon: Trailing, children }: ButtonLook & 
   return (
     <>
       {Icon && <Icon aria-hidden />}
-      <span>{children}</span>
+      <span>{typeof children === "string" ? <Local text={children} /> : children}</span>
       {Trailing && <Trailing aria-hidden className={styles.trailing} />}
     </>
   );
@@ -42,7 +43,16 @@ export function Button({ variant, size, block, icon, trailingIcon, className, ch
 type ButtonAnchorProps = ButtonLook & AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };
 
 /** A plain link that looks like a Button, for pages outside this app. */
-export function ButtonAnchor({ variant, size, block, icon, trailingIcon, className, children, ...rest }: ButtonAnchorProps) {
+export function ButtonAnchor({
+  variant,
+  size,
+  block,
+  icon,
+  trailingIcon,
+  className,
+  children,
+  ...rest
+}: ButtonAnchorProps) {
   return (
     <a {...rest} className={lookClass({ variant, size, block }, className)}>
       <Content icon={icon} trailingIcon={trailingIcon}>
@@ -55,7 +65,16 @@ export function ButtonAnchor({ variant, size, block, icon, trailingIcon, classNa
 type ButtonLinkProps = ButtonLook & LinkProps;
 
 /** A router link that looks like a Button. */
-export function ButtonLink({ variant, size, block, icon, trailingIcon, className, children, ...rest }: ButtonLinkProps) {
+export function ButtonLink({
+  variant,
+  size,
+  block,
+  icon,
+  trailingIcon,
+  className,
+  children,
+  ...rest
+}: ButtonLinkProps) {
   return (
     <Link {...rest} className={lookClass({ variant, size, block }, className)}>
       <Content icon={icon} trailingIcon={trailingIcon}>

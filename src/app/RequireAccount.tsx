@@ -1,3 +1,4 @@
+import { LanguageProvider } from "./Language";
 import { SessionCacheProvider } from "./SessionCache";
 import { RotateCw } from "lucide-react";
 import { Navigate, Outlet, useLocation } from "react-router";
@@ -39,7 +40,9 @@ export function RequireAccount() {
   return (
     <SessionCacheProvider key={user.id}>
       <ActivityProvider>
-        <Outlet />
+        <LanguageProvider key={user.id} account={user.id}>
+          <Outlet />
+        </LanguageProvider>
       </ActivityProvider>
     </SessionCacheProvider>
   );

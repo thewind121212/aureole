@@ -7,7 +7,7 @@ import styles from "./TuneTasteModal.module.scss";
 
 export const DEFAULT_TASTE_PREFS: ExploreTastePrefs = {
   min_rating: 6.0,
-  formats: ["movie", "show", "anime"],
+  formats: ["movie", "show", "anime", "animation"],
   loved_genres: [],
   hidden_genres: [],
   loved_countries: [],
@@ -37,10 +37,11 @@ const RATING_OPTIONS: readonly { value: number; label: string }[] = [
   { value: 8.0, label: "8.0+" },
 ];
 
-const FORMAT_OPTIONS: readonly { value: "movie" | "show" | "anime"; label: string }[] = [
+const FORMAT_OPTIONS: readonly { value: "movie" | "show" | "anime" | "animation"; label: string }[] = [
   { value: "movie", label: "Movies" },
   { value: "show", label: "TV Shows" },
   { value: "anime", label: "Anime" },
+  { value: "animation", label: "Animation" },
 ];
 
 const ERA_OPTIONS: readonly { value: ExploreEraPref; label: string }[] = [
@@ -124,7 +125,7 @@ export function TuneTasteModal({
 
   if (!open) return null;
 
-  const toggleFormat = (fmt: "movie" | "show" | "anime") => {
+  const toggleFormat = (fmt: "movie" | "show" | "anime" | "animation") => {
     setDraft((prev) => {
       const exists = prev.formats.includes(fmt);
       if (exists && prev.formats.length <= 1) return prev;

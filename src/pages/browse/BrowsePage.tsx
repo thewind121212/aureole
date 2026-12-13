@@ -1,9 +1,13 @@
+import { Rating } from "@/components/media/TitleMetadata";
+import { Local, useLanguage } from "@/app/Language";
+import { Metadata } from "@/app/Metadata";
+import { PosterPlaceholders } from "@/components/media/PosterSkeleton";
 import { HeroPlaceholder } from "@/components/media/HeroSkeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle, Star } from "lucide-react";
+import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useActivity } from "@/app/Activity";
 import { itemCard, showCard, showProgressStats, type MediaCardData } from "@/components/media/cardModels";
@@ -22,7 +26,6 @@ import { cx } from "@/lib/cx";
 import { formatDuration, plural } from "@/lib/format";
 import {
   CONTINUE_MIN_SECS,
-  QUALITIES,
   downloadBadgeLabel,
   downloadGroupStatus,
   groupDownloads,
@@ -33,7 +36,6 @@ import styles from "./BrowsePage.module.scss";
 
 type Kind = "movies" | "vietnam" | "shows";
 type StatusFilter = "all" | "in-progress" | "unwatched" | "watched";
-type QualityFilter = "all" | Quality;
 type SortMode = "progress" | "newest" | "rating" | "az";
 
 interface BrowseEntry {
@@ -119,6 +121,7 @@ function sortEntries(entries: readonly BrowseEntry[], mode: SortMode): BrowseEnt
 export function BrowsePage({ kind }: { kind: Kind }) {
   const { status, error, reload, library, local } = useSearchLibrary();
   const navigate = useNavigate();
+  const {language} = useLanguage();
   const text = copy[kind];
   const downloads = useActivity()?.downloads;
   const downloadGroups = useMemo(() => {
@@ -150,7 +153,6 @@ export function BrowsePage({ kind }: { kind: Kind }) {
   };
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [qualityFilter, setQualityFilter] = useState<QualityFilter>("all");
   const [sort, setSort] = useState<SortMode>("progress");
   const [spotlightSeed, setSpotlightSeed] = useState(() => Math.random());
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
@@ -249,14 +251,12 @@ export function BrowsePage({ kind }: { kind: Kind }) {
     let inProgress = 0;
     let watched = 0;
     let unwatched = 0;
-    const byQuality = new Map<Quality, number>();
     for (const entry of entries) {
       if (entry.status === "in-progress") inProgress += 1;
       else if (entry.status === "watched") watched += 1;
       else unwatched += 1;
-      if (entry.quality) byQuality.set(entry.quality, (byQuality.get(entry.quality) ?? 0) + 1);
     }
-    return { total: entries.length, inProgress, watched, unwatched, byQuality };
+    return { total: entries.length, inProgress, watched, unwatched };
   }, [entries]);
 
   const statusChoices = useMemo<Choice<StatusFilter>[]>(() => {
@@ -269,27 +269,12 @@ export function BrowsePage({ kind }: { kind: Kind }) {
     return list;
   }, [counts]);
 
-  const qualityChoices = useMemo<Choice<QualityFilter>[]>(() => {
-    const present = QUALITIES.filter((q) => (counts.byQuality.get(q) ?? 0) > 0);
-    if (present.length <= 1) return [];
-    return [
-      { value: "all", label: "Any quality" },
-      ...present.map((q) => ({ value: q, label: q, count: counts.byQuality.get(q) ?? 0 })),
-    ];
-  }, [counts]);
-
   const activeStatus: StatusFilter = statusChoices.some((c) => c.value === statusFilter) ? statusFilter : "all";
-  const activeQuality: QualityFilter =
-    qualityFilter === "all" || (counts.byQuality.get(qualityFilter) ?? 0) > 0 ? qualityFilter : "all";
 
   const visibleEntries = useMemo(() => {
-    const filtered = entries.filter((entry) => {
-      if (activeStatus !== "all" && entry.status !== activeStatus) return false;
-      if (activeQuality !== "all" && entry.quality !== activeQuality) return false;
-      return true;
-    });
+    const filtered = entries.filter((entry) => activeStatus === "all" || entry.status === activeStatus);
     return sortEntries(filtered, sort);
-  }, [entries, activeStatus, activeQuality, sort]);
+  }, [entries, activeStatus, sort]);
 
   const spotlightPool = useMemo(() => {
     const withBanner = entries.filter((e) => Boolean(e.backdrop));
@@ -321,6 +306,13 @@ export function BrowsePage({ kind }: { kind: Kind }) {
 
   const summaryParts = useMemo(() => {
     if (!library) return [];
+    if(language==="vi") {
+      const parts = [counts.total + (kind==="shows" ? " phim bộ" : " phim")];
+      if(kind==="shows") parts.push(library.shows.reduce((n,s)=>n+s.episodes.length,0)+" tập");
+      if(counts.inProgress) parts.push(counts.inProgress+" đang xem");
+      if(counts.watched) parts.push(counts.watched+" đã xem");
+      return parts;
+    }
     const parts = [plural(counts.total, text.noun)];
     if (kind === "shows") {
       const totalEps = library.shows.reduce((sum, s) => sum + s.episodes.length, 0);
@@ -329,7 +321,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
     if (counts.inProgress > 0) parts.push(`${counts.inProgress} in progress`);
     if (counts.watched > 0) parts.push(`${counts.watched} watched`);
     return parts;
-  }, [library, counts, kind, text.noun]);
+  }, [language, library, counts, kind, text.noun]);
 
   const title = spotlight?.titleId != null ? local.find((e) => e.title?.id === spotlight.titleId)?.title : null;
   const trailer = useHeroTrailer(title?.tmdb_id || title?.trailer_key ? title.id : undefined, title?.trailer_key);
@@ -347,7 +339,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           {spotlight ? (
             <>
               <p className={hero.eyebrow}>
-                {spotlight.status === "in-progress" ? "Continue watching" : "Featured"} · {text.title}
+                <Local text={spotlight.status === "in-progress" ? "Continue watching" : "Featured"}/> · <Local text={text.title}/>
               </p>
               <h2 className={hero.title}>
                 {spotlight.logo && failedLogo !== spotlight.logo ? (
@@ -366,12 +358,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
                 {spotlight.meta.map((part) => (
                   <li key={part}>{part}</li>
                 ))}
-                {spotlight.score !== null && (
-                  <li>
-                    <Star className={hero.star} aria-hidden />
-                    {spotlight.score.toFixed(1)}
-                  </li>
-                )}
+                <li><Rating score={spotlight.score} /></li>
                 {spotlight.genres.length > 0 && <li>{spotlight.genres.join(" · ")}</li>}
                 {spotlight.quality && (
                   <li>
@@ -379,7 +366,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
                   </li>
                 )}
               </ul>
-              {spotlight.overview && <p className={cx(hero.summary, hero.overview)}>{spotlight.overview}</p>}
+              {spotlight.overview && <p className={cx(hero.summary, hero.overview)}><Metadata text={spotlight.overview}/></p>}
               {(spotlight.progressPercent !== undefined || spotlight.status === "watched") && (
                 <div className={styles.spotlightProgress}>
                   <div className={styles.spotlightProgressRow}>
@@ -416,7 +403,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
               </div>
             </>
           ) : (
-            <HeroPlaceholder label={`Loading ${text.title}`} />
+            <HeroPlaceholder label={`Loading $<Local text={text.title}/>`} />
           )}
           <GlobalSearch />
         </HeroFrame>
@@ -426,12 +413,9 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           <>
             <Skeleton className={styles.headingSkeleton} />
             <Skeleton className={styles.toolbarSkeleton} />
-            <div className={styles.grid} role="status">
-              <span className="visually-hidden">Loading</span>
-              {Array.from({ length: 10 }, (_, i) => (
-                <Skeleton key={i} className={styles.skeleton} />
-              ))}
-            </div>
+            <ul className={styles.grid} aria-label={`Loading $<Local text={text.title}/>`}>
+              <PosterPlaceholders />
+            </ul>
           </>
         )}
 
@@ -455,7 +439,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           <>
             <header className={styles.header}>
               <div className={styles.headingGroup}>
-                <h1 className={styles.title}>{text.title}</h1>
+                <h1 className={styles.title}><Local text={text.title}/></h1>
                 {summaryParts.length > 0 && (
                   <p className={styles.summary}>
                     {summaryParts.map((part) => (
@@ -484,15 +468,6 @@ export function BrowsePage({ kind }: { kind: Kind }) {
                       onChange={setStatusFilter}
                     />
                   )}
-                  {qualityChoices.length > 0 && (
-                    <ChoiceGroup
-                      label="Quality"
-                      variant="segmented"
-                      choices={qualityChoices}
-                      value={activeQuality}
-                      onChange={setQualityFilter}
-                    />
-                  )}
                 </div>
 
                 <SelectMenu
@@ -507,7 +482,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
             )}
 
             {visibleEntries.length === 0 &&
-            !(activeStatus === "all" && activeQuality === "all" && pendingDownloads.length > 0) ? (
+            !(activeStatus === "all" && pendingDownloads.length > 0) ? (
               <Notice
                 title="Nothing matches those filters."
                 action={
@@ -515,7 +490,6 @@ export function BrowsePage({ kind }: { kind: Kind }) {
                     variant="secondary"
                     onClick={() => {
                       setStatusFilter("all");
-                      setQualityFilter("all");
                     }}
                   >
                     Clear filters
@@ -523,14 +497,13 @@ export function BrowsePage({ kind }: { kind: Kind }) {
                 }
               />
             ) : (
-              <ul key={`${kind}:${activeStatus}:${activeQuality}:${sort}`} className={styles.grid}>
+              <ul key={`${kind}:${activeStatus}:${sort}`} className={styles.grid}>
                 {visibleEntries.map((entry) => (
                   <li key={entry.id}>
                     <MediaCard data={withDownload(entry)} size="lg" />
                   </li>
                 ))}
                 {activeStatus === "all" &&
-                  activeQuality === "all" &&
                   pendingDownloads.map((group) => (
                     <li key={`dl-${group.titleId}`}>
                       <DownloadingPosterCard group={group} />

@@ -1,5 +1,5 @@
+import { useLanguage } from "@/app/Language";
 import { useEffect, useMemo, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { api, type ExploreNewItem, type ExploreWhatsNewResponse } from "@/api";
 import type { MediaCardData } from "@/components/media/cardModels";
 import { ExploreCard as MediaCard } from "./AvailableCard";
@@ -7,7 +7,6 @@ import { MediaRail } from "@/components/media/MediaRail";
 import { plural } from "@/lib/format";
 import { exploreToMediaCard } from "./exploreCard";
 import { ExploreRailSkeleton } from "./ExploreSkeletons";
-import styles from "./ExplorePage.module.scss";
 
 const LAST_VISIT_KEY = "aureole.explore.lastVisit";
 const VISIT_BASELINE_KEY = "aureole.explore.visitBaseline";
@@ -37,12 +36,6 @@ function ago(unixSecs: number): string {
   return `${Math.floor(secs / 86400)}d ago`;
 }
 
-/** The episode a listing has reached: "Tập 18" → 18, "Hoàn Tất (24/26)" → 24. */
-function episodeReached(text: string): number | null {
-  const match = text.match(/\d+/);
-  return match ? Number(match[0]) : null;
-}
-
 function newTitleCard(item: ExploreNewItem, lastVisit: number): MediaCardData {
   const card = exploreToMediaCard(item);
   card.meta = [item.year > 0 ? String(item.year) : "", `Added ${ago(item.new_at)}`].filter(Boolean);
@@ -52,19 +45,8 @@ function newTitleCard(item: ExploreNewItem, lastVisit: number): MediaCardData {
   return card;
 }
 
-function newEpisodeCard(item: ExploreNewItem): MediaCardData {
-  const card = exploreToMediaCard(item);
-  const episode = episodeReached(item.episode_current);
-  card.meta = [episode ? `Episode ${episode}` : item.episode_current, ago(item.new_at)].filter(Boolean);
-  card.fresh = {
-    label: episode ? `EP ${episode}` : "New ep",
-    detail: `new episode ${ago(item.new_at)}`,
-  };
-  return card;
-}
-
-/** Explore's "What's new": titles that arrived this week, and shows that added episodes. */
 export function WhatsNewRails() {
+  const { language } = useLanguage();
   const [data, setData] = useState<ExploreWhatsNewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [lastVisit] = useState(previousVisit);
@@ -90,63 +72,31 @@ export function WhatsNewRails() {
   );
 
   if (loading && !data) return <ExploreRailSkeleton withSubtitle count={6} />;
-  if (!data) return null;
+  if (!data?.new_titles.length) return null;
 
   const days = data.since_days;
-  if (data.new_titles.length === 0 && data.new_episodes.length === 0) {
-    return (
-      <section className={styles.section} aria-label="What's new">
-        <div className={styles.sectionHead}>
-          <div className={styles.sectionTitleGroup}>
-            <h2 className={styles.sectionTitle}>
-              <Sparkles className={styles.sparkleIcon} aria-hidden />
-              What&apos;s new
-            </h2>
-            <p className={styles.tasteLine}>
-              Nothing new in the last {plural(days, "day")} yet. Explore checks for new titles and
-              episodes every hour.
-            </p>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   const titlesSubtitle =
-    lastVisit === 0
-      ? `Arrived in the last ${plural(days, "day")}, newest first`
-      : arrivedSinceVisit > 0
-        ? `${plural(arrivedSinceVisit, "title")} arrived since your last visit`
-        : "Nothing arrived since your last visit";
+    language === "vi"
+      ? lastVisit === 0
+        ? `Phim mới trong ${days} ngày qua`
+        : `${arrivedSinceVisit} phim mới từ lần truy cập trước`
+      : lastVisit === 0
+        ? `Arrived in the last ${plural(days, "day")}, newest first`
+        : arrivedSinceVisit > 0
+          ? `${plural(arrivedSinceVisit, "title")} arrived since your last visit`
+          : "Nothing arrived since your last visit";
 
   return (
-    <>
-      {data.new_titles.length > 0 && (
-        <MediaRail
-          shape="poster-lg"
-          eyebrow="What's new"
-          title="New this week"
-          subtitle={titlesSubtitle}
-          total={data.new_titles.length}
-        >
-          {data.new_titles.map((item) => (
-            <MediaCard key={item.slug} data={newTitleCard(item, lastVisit)} size="lg" />
-          ))}
-        </MediaRail>
-      )}
-      {data.new_episodes.length > 0 && (
-        <MediaRail
-          shape="poster-lg"
-          eyebrow={data.new_titles.length === 0 ? "What's new" : undefined}
-          title="New episodes"
-          subtitle="Shows that added episodes this week, latest first"
-          total={data.new_episodes.length}
-        >
-          {data.new_episodes.map((item) => (
-            <MediaCard key={item.slug} data={newEpisodeCard(item)} size="lg" />
-          ))}
-        </MediaRail>
-      )}
-    </>
+    <MediaRail
+      shape="poster-lg"
+      eyebrow="What's new"
+      title="New this week"
+      subtitle={titlesSubtitle}
+      total={data.new_titles.length}
+    >
+      {data.new_titles.map((item) => (
+        <MediaCard key={item.slug} data={newTitleCard(item, lastVisit)} size="lg" />
+      ))}
+    </MediaRail>
   );
 }

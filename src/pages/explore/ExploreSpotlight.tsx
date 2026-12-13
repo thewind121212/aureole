@@ -1,8 +1,12 @@
+import { exploreKindLabel } from "./exploreCard";
+import { Rating } from "@/components/media/TitleMetadata";
+import { Metadata } from "@/app/Metadata";
+import { displayTitle, label, useLanguage, Local } from "@/app/Language";
 import type { Featured } from "../home/featured";
 import { Hero } from "../home/sections/Hero";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Info, Play, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, Play } from "lucide-react";
 import type { ExploreTitle } from "@/api";
 import { paths } from "@/app/paths";
 import { ButtonLink } from "@/components/ui/Button";
@@ -27,6 +31,7 @@ export function ExploreSpotlight({
   compact: boolean;
   loading: boolean;
 }) {
+  const { language } = useLanguage();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const { lookup } = useSearchLibrary();
@@ -94,24 +99,25 @@ export function ExploreSpotlight({
         if (!e.currentTarget.contains(e.relatedTarget)) setPaused(false);
       }}
     >
-      <p className={styles.eyebrow}>Explore · Spotlight</p>
-      <h1 className={styles.title}>{item?.name ?? (loading ? "Loading spotlight…" : "Explore")}</h1>
+      <p className={styles.eyebrow}>
+        <Local text="Explore · Spotlight" />
+      </p>
+      <h1 className={styles.title}>
+        {item ? displayTitle(item, language) : loading ? "Loading spotlight…" : "Explore"}
+      </h1>
       <span className={styles.underline} aria-hidden />
       {item && (
         <>
           <ul className={styles.meta}>
-            <li>{item.kind === "show" ? "TV Show" : item.kind === "anime" ? "Anime" : "Movie"}</li>
+            <li>
+              <Local text={exploreKindLabel(item)} />
+            </li>
             {item.year > 0 && <li>{item.year}</li>}
-            {item.rating > 0 && (
-              <li>
-                <Star className={styles.star} aria-hidden />
-                {item.rating.toFixed(1)}
-              </li>
-            )}
+            <li><Rating score={item.rating} /></li>
             <li>
               {item.genres
                 .slice(0, 3)
-                .map((g) => g.name)
+                .map((g) => label(g.name, language))
                 .join(" · ")}
             </li>
             {match && (
@@ -120,7 +126,11 @@ export function ExploreSpotlight({
               </li>
             )}
           </ul>
-          {item.overview && <p className={cx(styles.summary, styles.overview)}>{item.overview}</p>}
+          {item.overview && (
+            <p className={cx(styles.summary, styles.overview)}>
+              <Metadata text={item.overview} />
+            </p>
+          )}
           <div className={styles.actions}>
             {local && (
               <ButtonLink size="lg" icon={Play} to={local.playTo ?? local.to}>
@@ -131,7 +141,7 @@ export function ExploreSpotlight({
               size="lg"
               variant={local ? "secondary" : "primary"}
               icon={Info}
-              to={paths.exploreRadio(item.slug)}
+              to={local?.to ?? paths.exploreRadio(item.slug)}
             >
               Details
             </ButtonLink>

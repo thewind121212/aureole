@@ -6,6 +6,23 @@
 
   color-scheme: dark;
   --nav-height: #{$nav-height};
+  --poster-columns: 2;
+
+  @media (min-width: 600px) {
+    --poster-columns: 3;
+  }
+
+  @include respond("md") {
+    --poster-columns: 4;
+  }
+
+  @include respond("lg") {
+    --poster-columns: 5;
+  }
+
+  @media (min-width: 1320px) {
+    --poster-columns: 6;
+  }
 
   // Global keyframe names passed via custom properties so CSS modules do not hash them.
   --kf-shimmer: shimmer;

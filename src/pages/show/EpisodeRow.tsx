@@ -1,3 +1,4 @@
+import { Metadata } from "@/app/Metadata";
 import { ArrowDownToLine, AudioLines, Check, Clock, Languages } from "lucide-react";
 import { Link } from "react-router";
 import type { ProgressResponse, TranslateJobSnapshot } from "@/api";
@@ -62,14 +63,14 @@ export function EpisodeRow({
       <div className={styles.text}>
         <p className={styles.heading}>
           <span className={styles.number}>{episode.episode}.</span>
-          <span className={styles.name}>{episode.name}</span>
+          <span className={styles.name}><Metadata text={episode.name}/></span>
         </p>
         <p className={styles.meta}>
           {meta.map((part) => (
             <span key={part}>{part}</span>
           ))}
         </p>
-        {episode.overview && <p className={styles.overview}>{episode.overview}</p>}
+        {episode.overview && <p className={styles.overview}><Metadata text={episode.overview}/></p>}
       </div>
       <div className={styles.badges}>
         {current && (
@@ -146,14 +147,14 @@ export function PendingEpisodeRow({
       <div className={styles.text}>
         <p className={styles.heading}>
           <span className={styles.number}>{episode.episode}.</span>
-          <span className={styles.name}>{episode.name}</span>
+          <span className={styles.name}><Metadata text={episode.name}/></span>
         </p>
         <p className={styles.meta}>
           {meta.map((part) => (
             <span key={part}>{part}</span>
           ))}
         </p>
-        {episode.overview && <p className={styles.overview}>{episode.overview}</p>}
+        {episode.overview && <p className={styles.overview}><Metadata text={episode.overview}/></p>}
       </div>
       <div className={styles.badges}>
         {download ? (

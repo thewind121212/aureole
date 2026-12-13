@@ -1,3 +1,4 @@
+import { Metadata } from "@/app/Metadata";
 import type { CSSProperties, SyntheticEvent } from "react";
 import { Play } from "lucide-react";
 import type { ProgressResponse } from "@/api";
@@ -71,8 +72,8 @@ function SwitchCard({ episode, showName, progress, onConfirm, onCancel, inSheet 
           {episode.runtimeMins ? <span>{formatDuration(episode.runtimeMins * 60)}</span> : null}
           {progress?.finished && <span>Watched</span>}
         </p>
-        <h3 className={styles.title}>{episode.name}</h3>
-        {episode.overview && <p className={styles.brief}>{episode.overview}</p>}
+        <h3 className={styles.title}><Metadata text={episode.name}/></h3>
+        {episode.overview && <p className={styles.brief}><Metadata text={episode.overview}/></p>}
 
         <div className={styles.actions}>
           <button type="button" className={styles.play} onClick={onConfirm} autoFocus>

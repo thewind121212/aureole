@@ -1,3 +1,5 @@
+import { Local } from "@/app/Language";
+import { ExploreGridSkeleton } from "../explore/ExploreSkeletons";
 import { useLocation, useSearchParams } from "react-router";
 import { Notice } from "@/components/feedback/Notice";
 import { DownloadingPosterCard } from "@/components/media/DownloadingPosterCard";
@@ -40,7 +42,7 @@ function Results({ q, kind }: { q: string; kind: ExploreKind }) {
       {owned.length > 0 && (
         <MediaRail title="In your library" total={owned.length} shape="poster-lg">
           {owned.map(({ card }) => (
-            <MediaCard key={card.to} data={{ ...card, to: card.playTo ?? card.to }} size="lg" />
+            <MediaCard key={card.to} data={{ ...card, actionLabel: "Details" }} size="lg" />
           ))}
         </MediaRail>
       )}
@@ -68,9 +70,13 @@ function Results({ q, kind }: { q: string; kind: ExploreKind }) {
         </section>
       )}
       {loading ? (
-        <p role="status">Searching…</p>
+        more.length ? (
+          <p role="status">Searching…</p>
+        ) : (
+          <ExploreGridSkeleton label="Searching titles" />
+        )
       ) : error ? (
-        <Notice title="Explore could not be loaded." action={<Button onClick={retry}>Try again</Button>} />
+        <Notice title="Explore could not be loaded." action={<Button onClick={retry}><Local text="Try again"/></Button>} />
       ) : hasMore ? (
         <Button variant="secondary" onClick={loadMore}>
           Load more

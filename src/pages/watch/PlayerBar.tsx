@@ -4,12 +4,11 @@ import type { AudioTrackResponse, ChapterResponse, TranslateJobSnapshot } from "
 import { cx } from "@/lib/cx";
 import { formatClock } from "@/lib/format";
 import { formatSubtitleOffset, type SubtitleState } from "./playback";
-import type { SubtitleStyle } from "./playerPrefs";
+import { PLAYBACK_SPEEDS, type SubtitleStyle } from "./playerPrefs";
 import { PlayerSheet, type SheetPlacement } from "./PlayerSheet";
 import { SubtitleSettingsPopover } from "./SubtitleSettingsPopover";
 import styles from "./Player.module.scss";
 
-export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 export type PlayerMenu = "none" | "speed" | "audio" | "subtitles" | "quality" | "episodes";
 
 interface PlayerBarProps {

@@ -1,3 +1,6 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -14,7 +17,25 @@ const src = (path: string) => fileURLToPath(new URL(`./src/${path}`, import.meta
 export default defineConfig({
   // The backend serves the built app at / (crates/movie-api/src/web_app.rs).
   base: "/",
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "precompress-web-assets",
+      apply: "build",
+      writeBundle({ dir }, bundle) {
+        if (!dir) return;
+        for (const name of Object.keys(bundle)) {
+          if (!/^assets\/.*\.(js|css)$/.test(name)) continue;
+          const path = join(dir, name);
+          const bytes = readFileSync(path);
+          writeFileSync(path + ".gz", gzipSync(bytes, { level: 9 }));
+          writeFileSync(path + ".br", brotliCompressSync(bytes, {
+            params: { [constants.BROTLI_PARAM_QUALITY]: 9 },
+          }));
+        }
+      },
+    },
+  ],
   resolve: {
     alias: { "@": src("") },
   },

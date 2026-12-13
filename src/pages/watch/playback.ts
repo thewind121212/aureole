@@ -53,6 +53,8 @@ export interface PlaybackEvents {
 const SESSION_CHECK_AFTER_MS = 60_000;
 const SAVE_EVERY_MS = 10_000;
 const SEEK_SAVE_DELAY_MS = 1_500;
+/** Coalesces rapid arrow-key/skip taps before restarting a remux stream on the server. */
+const REMUX_SEEK_DEBOUNCE_MS = 120;
 /** Playback counts as stalled after waiting this long for data while playing. */
 const STALL_MS = 3_000;
 /** Buffering right after a start or a seek is normal, not a slow connection. */
@@ -125,6 +127,12 @@ export class Playback {
   private recoveries: number[] = [];
   private saveTimer: number | undefined;
   private seekTimer: number | undefined;
+  private remuxSeekTimer: number | undefined;
+  private remuxSeekSeq = 0;
+  private remuxSeekWasPlaying = true;
+  private internalSeek = false;
+  private attachedAtPos = 0;
+  private awaitingFirstBuffer = false;
   private stallTimer: number | undefined;
   /** Bits per second of the stream being played, from the last segment. */
   private streamBps = 0;
@@ -146,6 +154,7 @@ export class Playback {
     video.addEventListener("playing", this.onPlaying);
     video.addEventListener("pause", this.onPause);
     video.addEventListener("play", this.onPlay);
+    video.addEventListener("seeking", this.onSeeking);
     video.addEventListener("seeked", this.onSeeked);
     video.addEventListener("ended", this.onEnded);
     video.addEventListener("waiting", this.onWaiting);
@@ -198,6 +207,7 @@ export class Playback {
     video.removeEventListener("playing", this.onPlaying);
     video.removeEventListener("pause", this.onPause);
     video.removeEventListener("play", this.onPlay);
+    video.removeEventListener("seeking", this.onSeeking);
     video.removeEventListener("seeked", this.onSeeked);
     video.removeEventListener("ended", this.onEnded);
     video.removeEventListener("waiting", this.onWaiting);
@@ -210,6 +220,8 @@ export class Playback {
     window.removeEventListener("pageshow", this.onPageShow);
     window.clearInterval(this.saveTimer);
     window.clearTimeout(this.seekTimer);
+    window.clearTimeout(this.remuxSeekTimer);
+    this.remuxSeekSeq += 1;
     window.clearTimeout(this.stallTimer);
     window.clearTimeout(this.subSaveTimer);
     window.clearTimeout(this.subNoticeTimer);
@@ -382,13 +394,18 @@ export class Playback {
 
   // ----------------------------------------------------------------- source
 
-  private attach(session: SessionResponse, position: number, reload: boolean): void {
+  private attach(session: SessionResponse, position: number, reload: boolean, autoPlay = true): void {
+    window.clearTimeout(this.remuxSeekTimer);
+    this.remuxSeekTimer = undefined;
+    this.remuxSeekSeq += 1;
     this.destroyHls();
     this.unbindCueTrack();
     this.clearDirectSubtitles();
     this.subtitlesApplied = false;
     this.streamBps = 0;
     this.startedAt = Date.now();
+    this.attachedAtPos = position;
+    this.awaitingFirstBuffer = true;
     this.hlsCueLead = [];
     this.hlsCueCc = 0;
     // Fresh playlists and DirectPlay tracks serve cues at the latest saved offset.
@@ -400,7 +417,7 @@ export class Playback {
       this.attachDirectSubtitles();
       this.seekWhenReady(position);
       video.addEventListener("loadedmetadata", () => this.applySubtitleChoice(), { once: true });
-      this.play();
+      if (autoPlay) this.play();
       return;
     }
 
@@ -413,12 +430,13 @@ export class Playback {
     if (reload) url += `${url.includes("?") ? "&" : "?"}v=${Date.now()}`;
 
     if (Hls.isSupported()) {
-      // The server keeps only a small window in RAM, so the player must not ask for minutes ahead.
-      const hls = new Hls({ startPosition: position, maxBufferLength: 16, maxMaxBufferLength: 24, backBufferLength: 8 });
+      // Keep 30 s behind in browser MSE so short rewinds stay instant without restarting FFmpeg,
+      // while capping forward buffer so the server's bounded RAM window stays ahead of playback.
+      const hls = new Hls({ startPosition: position, maxBufferLength: 16, maxMaxBufferLength: 24, backBufferLength: 30 });
       this.hls = hls;
       hls.on(Events.MANIFEST_PARSED, () => {
         this.applySubtitleChoice();
-        this.play();
+        if (autoPlay) this.play();
       });
       hls.on(Events.SUBTITLE_TRACKS_UPDATED, () => {
         this.applySubtitleChoice();
@@ -436,8 +454,11 @@ export class Playback {
       });
       hls.on(Events.FRAG_LOADED, (_event, data) => this.onFragLoaded(data));
       hls.on(Events.FRAG_BUFFERED, (_event, data) => {
-        if (data.frag.type === PlaylistLevelType.MAIN && data.frag.sn === 0) {
-          this.nudgeOverStartGap();
+        if (data.frag.type === PlaylistLevelType.MAIN) {
+          this.awaitingFirstBuffer = false;
+          if (data.frag.sn === 0) {
+            this.nudgeOverStartGap();
+          }
         }
       });
       hls.on(Events.ERROR, (_event, data) => this.onHlsError(data));
@@ -448,7 +469,7 @@ export class Playback {
       video.src = url;
       this.seekWhenReady(position);
       video.addEventListener("loadedmetadata", () => this.applySubtitleChoice(), { once: true });
-      this.play();
+      if (autoPlay) this.play();
     } else {
       this.events.onPhase({ kind: "failed", message: "This browser cannot play streaming video." });
     }
@@ -501,6 +522,52 @@ export class Playback {
     this.events.onPhase({ kind: "failed", message: `Playback stopped (${data.details}).` });
   }
 
+  private setVideoTimeInternally(time: number): void {
+    this.internalSeek = true;
+    try {
+      this.video.currentTime = time;
+    } finally {
+      this.internalSeek = false;
+    }
+  }
+
+  private isBuffered(time: number): boolean {
+    const { buffered } = this.video;
+    for (let i = 0; i < buffered.length; i += 1) {
+      if (time >= buffered.start(i) - 0.25 && time <= buffered.end(i) + 0.25) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Remuxed streams split on source keyframes (often 5-10 s apart), so hls.js's
+   * nominal 4 s VOD segment numbers drift from real movie time as playback advances.
+   * Seeking outside the browser buffer therefore restarts FFmpeg at the exact target
+   * time and re-attaches hls.js cleanly so video and subtitles never desync.
+   */
+  private async performRemuxSeek(target: number): Promise<void> {
+    this.remuxSeekTimer = undefined;
+    const current = this.session;
+    if (!current || !isRemux(current)) return;
+    const generation = this.generation;
+    const seekSeq = ++this.remuxSeekSeq;
+    const shouldPlay = this.remuxSeekWasPlaying;
+    try {
+      await api.seekSession(current.session_id, target, true);
+      if (generation !== this.generation || seekSeq !== this.remuxSeekSeq || this.session !== current) return;
+      this.attach(current, target, true, shouldPlay);
+    } catch (error) {
+      if (generation !== this.generation || seekSeq !== this.remuxSeekSeq || this.session !== current) return;
+      if (error instanceof ApiError && error.status === 404) {
+        void this.open(target);
+      } else {
+        this.attach(current, target, true, shouldPlay);
+      }
+    }
+  }
+
   /**
    * When a session starts mid-file, hls.js can keep a positive SourceBuffer timestampOffset
    * (for a keyframe before its playlist slot). Seeking back to 0 then buffers segment 0
@@ -511,7 +578,7 @@ export class Playback {
     if (buffered.length === 0) return;
     const firstStart = buffered.start(0);
     if (currentTime < firstStart - 0.05 && firstStart < 15) {
-      this.video.currentTime = firstStart + 0.01;
+      this.setVideoTimeInternally(firstStart + 0.01);
     }
   }
 
@@ -527,7 +594,7 @@ export class Playback {
     for (let i = 0; i < buffered.length; i += 1) {
       const start = buffered.start(i);
       if (start > currentTime + 0.05 && start - currentTime < 12) {
-        this.video.currentTime = start + 0.01;
+        this.setVideoTimeInternally(start + 0.01);
         return true;
       }
     }
@@ -578,7 +645,13 @@ export class Playback {
     this.adapting = true;
     const generation = this.generation;
     try {
+      const stalledAt = this.video.currentTime;
       const probe = await measureBandwidth({ fresh: true, bytes: STALL_PROBE_BYTES });
+      // Playback can recover or the user can seek while the speed test runs.
+      if (generation !== this.generation || this.session !== current || this.quality !== "auto") return;
+      if (this.video.paused || this.video.seeking || this.nativeFullscreen) return;
+      if (this.video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA || this.video.currentTime !== stalledAt) return;
+      if (Date.now() - this.startedAt < STALL_GRACE_MS) return;
       const bps = this.streamBps > 0 ? Math.min(probe, this.streamBps * STALL_HEADROOM) : probe;
       const position = this.position();
       const updated = await api.adaptSession(current.session_id, {
@@ -592,7 +665,9 @@ export class Playback {
       if (JSON.stringify(updated.decision) === JSON.stringify(current.decision)) return;
       this.session = { ...updated, direct_url: current.direct_url };
       this.events.onSession(this.session);
-      this.attach(this.session, position, true);
+      // The old stream may have advanced while the server switched quality.
+      const resumeAt = this.video.currentTime;
+      this.attach(this.session, Number.isFinite(resumeAt) && resumeAt >= 0 ? resumeAt : position, true);
     } catch {
       // The stall goes on and a later one tries again; a dropped session recovers through the error path.
     } finally {
@@ -888,19 +963,39 @@ export class Playback {
   };
 
   /**
-   * After a long pause, a session the server removed is started again where the
-   * viewer is. A parked one plays on by itself: the browser plays what it
-   * buffered while the server starts FFmpeg again for the next segment.
+   * After a long pause, check whether the server dropped, failed or parked the session.
+   * A dropped/failed session starts fresh; a parked remux session is cleanly restarted at
+   * the exact playhead time so variable-GOP segment drift never jumps video or subtitles.
    */
   private async reopenIfGone(session: SessionResponse): Promise<void> {
     const generation = this.generation;
+    const hls = this.hls;
+    const holdRemux = Boolean(hls && isRemux(session));
+    // Pause hls.js segment fetches during the check so it cannot wake a parked remux
+    // session with a drifted segment index before we inspect its status.
+    if (holdRemux) hls?.stopLoad();
     try {
-      await api.getSession(session.session_id);
-    } catch (error) {
-      const gone = error instanceof ApiError && error.status === 404;
-      // A recovery may already have started a new session meanwhile.
-      if (gone && generation === this.generation && this.session === session) {
+      const live = await api.getSession(session.session_id);
+      if (generation !== this.generation || this.session !== session) return;
+      if (typeof live.status === "object" && live.status !== null && "Failed" in live.status) {
         void this.open(this.position());
+        return;
+      }
+      if (holdRemux && live.status === "Parked") {
+        const pos = this.position();
+        await api.seekSession(session.session_id, pos, true);
+        if (generation !== this.generation || this.session !== session) return;
+        this.attach(session, pos, true, !this.video.paused);
+        return;
+      }
+      if (holdRemux && this.hls === hls) hls?.startLoad();
+    } catch (error) {
+      if (generation !== this.generation || this.session !== session) return;
+      const gone = error instanceof ApiError && error.status === 404;
+      if (gone) {
+        void this.open(this.position());
+      } else if (holdRemux && this.hls === hls) {
+        hls?.startLoad();
       }
     }
   }
@@ -947,11 +1042,45 @@ export class Playback {
   };
 
   private readonly onPlay = () => {
-    const pausedFor = this.pausedAt === null ? 0 : Date.now() - this.pausedAt;
+    const pausedFor =
+      this.pausedAt !== null
+        ? Date.now() - this.pausedAt
+        : this.startedAt > 0
+          ? Date.now() - this.startedAt
+          : 0;
     this.pausedAt = null;
     const session = this.session;
     if (!session || session.decision === "DirectPlay" || pausedFor < SESSION_CHECK_AFTER_MS) return;
     void this.reopenIfGone(session);
+  };
+
+  private readonly onSeeking = () => {
+    if (!this.hls || !isRemux(this.session) || this.internalSeek) return;
+    const target = this.video.currentTime;
+    if (!Number.isFinite(target) || target < 0) return;
+    // Ignore hls.js's own initial seek to startPosition right after attach().
+    if (this.awaitingFirstBuffer && Math.abs(target - this.attachedAtPos) < 1.5) return;
+    if (this.isBuffered(target)) {
+      if (this.remuxSeekTimer !== undefined) {
+        window.clearTimeout(this.remuxSeekTimer);
+        this.remuxSeekTimer = undefined;
+        this.remuxSeekSeq += 1;
+        this.hls.startLoad();
+      }
+      return;
+    }
+    if (this.remuxSeekTimer === undefined) {
+      this.remuxSeekWasPlaying = !this.video.paused;
+    }
+    // Stop hls.js from requesting stale/drifted segment numbers while we restart FFmpeg at `target`.
+    this.hls.stopLoad();
+    window.clearTimeout(this.stallTimer);
+    this.startedAt = Date.now();
+    this.remuxSeekSeq += 1;
+    window.clearTimeout(this.remuxSeekTimer);
+    this.remuxSeekTimer = window.setTimeout(() => {
+      void this.performRemuxSeek(target);
+    }, REMUX_SEEK_DEBOUNCE_MS);
   };
 
   private readonly onSeeked = () => {

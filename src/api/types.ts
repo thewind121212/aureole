@@ -62,6 +62,9 @@ export interface ShowcaseTitle {
 
 /** A HolyArrs movie or show that has files in the library. */
 export interface TitleSummary {
+  name_vi?: string;
+  /** Source title for matching after choosing a localized display name. */
+  source_name?: string;
   id: number;
   kind: TitleKind;
   name: string;
@@ -162,6 +165,13 @@ export interface AdaptRequest {
   immediate: boolean;
 }
 
+/** POST /api/sessions/{id}/seek: restart or reuse segments at a target movie timestamp. */
+export interface SeekSessionResponse {
+  cache_hit: boolean;
+  segment_index: number | null;
+  restarted_at_secs: number | null;
+}
+
 export interface AudioTrackResponse {
   track_id: number;
   label: string;
@@ -186,6 +196,7 @@ export interface ChapterResponse {
 export interface SessionResponse {
   session_id: string;
   decision: PlaybackDecision;
+  status?: string | { Failed: string };
   source_height?: number;
   master_playlist_url: string | null;
   playlist_url: string | null;
@@ -485,15 +496,16 @@ export interface ExploreTag {
   name: string;
 }
 
-export type ExploreKind = "all" | "movie" | "show" | "anime";
-export type ExploreSort = "recommended" | "rating" | "newest" | "popular" | "updated";
+export type ExploreKind = "all" | "movie" | "show" | "anime" | "animation";
+export type ExploreSort = "streaming" | "recommended" | "rating" | "newest" | "popular" | "updated";
 
 export interface ExploreTitle {
   slug: string;
   source: string;
   name: string;
   origin_name: string;
-  kind: "movie" | "show" | "anime" | string;
+  kind: string;
+  animation?: "anime" | "animation" | "";
   year: number;
   quality: string;
   lang: string;
@@ -539,6 +551,7 @@ export interface ExploreSyncStatus {
   movies: number;
   shows: number;
   anime: number;
+  animation: number;
   phase: string;
 }
 
@@ -551,6 +564,9 @@ export interface ExploreFacetsResponse {
 }
 
 export interface ExploreCatalogParams {
+  availability?: string;
+  provider?: string;
+  actor?: string;
   /** Single page of suggestions. Totals cover this preview only. */
   preview?: boolean;
   q?: string;
@@ -599,6 +615,8 @@ export interface HolyArrsRequestResult {
 }
 
 export interface ExploreRadioResponse {
+  cast?: PersonSummary[];
+  person_ids?: Record<string, string>;
   seed: ExploreTitle;
   seasons: ExploreSeasonSummary[];
   moods: string[];
@@ -639,7 +657,7 @@ export type ExploreEraPref = "any" | "modern" | "recent" | "classics";
 
 export interface ExploreTastePrefs {
   min_rating: number;
-  formats: ("movie" | "show" | "anime")[];
+  formats: ("movie" | "show" | "anime" | "animation")[];
   loved_genres: string[];
   hidden_genres: string[];
   loved_countries: string[];

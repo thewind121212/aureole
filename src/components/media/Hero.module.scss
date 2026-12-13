@@ -463,3 +463,113 @@ body:has(.trailerControls[data-expanded="true"]) {
     }
   }
 }
+
+.synopsis button {
+  @include reset-button;
+  @include focus-ring;
+  padding-block: space(2);
+  color: color("glow");
+  font-weight: 600;
+  font-size: font-size("sm");
+}
+
+@media (min-width: 768px) and (max-width: 1599px) {
+  .hero {
+    min-height: clamp(480px, min(72svh, 74vw), 680px);
+    padding-block: calc(var(--nav-height) + #{space(8)}) space(8);
+  }
+
+  .content:has(.detailCover) {
+    --cover-width: clamp(184px, min(27vw, 33svh), 290px);
+    gap: space(3) clamp(28px, 4vw, 64px);
+  }
+
+  .title {
+    font-size: clamp(2.5rem, min(5.2vw, 7svh), 3.75rem);
+    text-wrap: balance;
+  }
+
+  .logo {
+    max-height: clamp(80px, 13svh, 132px);
+  }
+
+  .skeletonTitle {
+    height: clamp(44px, min(5.7vw, 7.7svh), 66px);
+  }
+
+  .collapsed {
+    @include line-clamp(4);
+  }
+
+  .searchWrap {
+    margin-top: space(3);
+  }
+
+  .search input {
+    font-size: 1rem;
+  }
+
+  .actions {
+    gap: space(2);
+    margin-top: space(1);
+  }
+
+  .actions > :is(button, a) {
+    padding-inline: space(4);
+  }
+
+  @include respond("lg") {
+    .trailerControls {
+      bottom: space(8);
+    }
+  }
+
+  @include respond-below("lg") {
+    .hero {
+      padding-top: calc(var(--nav-height) + #{space(12)});
+    }
+
+    .actions > :is(button, a) {
+      padding-inline: space(2);
+      font-size: 0.875rem;
+    }
+
+    .meta {
+      gap: space(2) space(3);
+    }
+  }
+}
+
+@media (pointer: coarse) and (min-width: 768px) {
+  .trailerBtn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .search button,
+  .synopsis button {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .trailerAction {
+    min-width: 0;
+    animation: revealTrailer 300ms ease-out;
+  }
+}
+
+@keyframes revealTrailer {
+  from {
+    max-width: 0;
+    padding-inline: 0;
+    border-inline-width: 0;
+    opacity: 0;
+    overflow: hidden;
+  }
+  to {
+    max-width: 16rem;
+    opacity: 1;
+    overflow: hidden;
+  }
+}
