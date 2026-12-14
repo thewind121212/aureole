@@ -1,3 +1,4 @@
+import { playerRatio } from "@/components/player/landscape";
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
 import { Captions, Check, ListVideo, RectangleHorizontal, Volume2 } from "lucide-react";
 import type { AudioTrackResponse, ChapterResponse, TranslateJobSnapshot } from "@/api";
@@ -148,11 +149,7 @@ export function PlayerBar({
   const volPct = Math.round(displayedVol * 100);
 
   const ratioFromEvent = (e: PointerEvent<HTMLDivElement>): number => {
-    const el = trackRef.current;
-    if (!el) return 0;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return 0;
-    return Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    return trackRef.current ? playerRatio(trackRef.current, e) : 0;
   };
 
   const startScrub = (e: PointerEvent<HTMLDivElement>) => {
@@ -207,12 +204,7 @@ export function PlayerBar({
 
   // Horizontal volume slider: left = 0, right = 1.
   const volFromHorizontalEvent = (e: PointerEvent<HTMLDivElement>) => {
-    const el = volRef.current;
-    if (!el) return displayedVol;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return 0;
-    const fromLeft = (e.clientX - rect.left) / rect.width;
-    return Math.min(1, Math.max(0, fromLeft));
+    return volRef.current ? playerRatio(volRef.current, e) : displayedVol;
   };
 
   const startVolDrag = (e: PointerEvent<HTMLDivElement>) => {

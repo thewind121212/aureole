@@ -1,0 +1,14 @@
+.transfer {
+  display: grid;
+  gap: space(2);
+  small { @include muted("xs"); }
+}
+.bar > div { background: #48adff; }
+.loading {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: space(5);
+  height: 48px;
+  border-radius: radius("md");
+  background: color("surface");
+}

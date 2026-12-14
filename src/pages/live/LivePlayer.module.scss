@@ -17,15 +17,15 @@
   border-radius: 0;
 
   .topHud {
-    top: env(safe-area-inset-top);
-    right: env(safe-area-inset-right);
-    left: env(safe-area-inset-left);
+    top: var(--player-safe-top, env(safe-area-inset-top));
+    right: var(--player-safe-right, env(safe-area-inset-right));
+    left: var(--player-safe-left, env(safe-area-inset-left));
   }
 
   .bar {
-    right: env(safe-area-inset-right);
-    bottom: env(safe-area-inset-bottom);
-    left: env(safe-area-inset-left);
+    right: var(--player-safe-right, env(safe-area-inset-right));
+    bottom: var(--player-safe-bottom, env(safe-area-inset-bottom));
+    left: var(--player-safe-left, env(safe-area-inset-left));
   }
 }
 

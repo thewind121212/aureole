@@ -3,12 +3,10 @@ export const paths = {
   home: "/",
   settings: "/settings",
   search: (q = "") => q ? `/search?q=${encodeURIComponent(q)}` : "/search",
+  tasteSearch: "/search?mode=taste",
   streaming: (id = "all") => id === "all" ? "/streaming" : `/streaming/${encodeURIComponent(id)}`,
   allMovie: "/all-movie",
   exploreRadio: (slug: string) => `/explore/${encodeURIComponent(slug)}`,
-  /** Plays an Explore movie or episode straight from the source in the browser. */
-  explorePlay: (slug: string, episodeIndex = 0) =>
-    `/explore/${encodeURIComponent(slug)}/play${episodeIndex > 0 ? `?ep=${episodeIndex}` : ""}`,
   movies: "/movies",
   movie: (movieId: string) => `/movies/${encodeURIComponent(movieId)}`,
   shows: "/shows",
@@ -31,5 +29,5 @@ export const paths = {
 } as const;
 
 export function watchPath(item: Pick<import("@/lib/library").LibraryItem,"id"|"explore">) {
-  return item.explore ? paths.explorePlay(item.explore.slug, item.explore.index) : paths.watch(item.id);
+  return item.explore ? paths.exploreRadio(item.explore.slug) : paths.watch(item.id);
 }

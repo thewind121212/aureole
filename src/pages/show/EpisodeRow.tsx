@@ -1,5 +1,7 @@
+import { EpisodeDownload } from "@/components/media/SeasonDownload";
+import { useLanguage } from "@/app/Language";
 import { Metadata } from "@/app/Metadata";
-import { ArrowDownToLine, AudioLines, Check, Clock, Languages } from "lucide-react";
+import { ArrowDownToLine, AudioLines, Check, Clock, Languages, Play } from "lucide-react";
 import { Link } from "react-router";
 import type { ProgressResponse, TranslateJobSnapshot } from "@/api";
 import { watchPath } from "@/app/paths";
@@ -41,21 +43,17 @@ export function EpisodeRow({
   replace = false,
   translateJob = null,
 }: EpisodeRowProps) {
+  const vi = useLanguage().language === "vi";
   const started = progress && !progress.finished && progress.position_secs >= CONTINUE_MIN_SECS;
+  const remaining = started ? formatDuration(progress.duration_secs - progress.position_secs) : null;
   const meta = [
     episode.airDate ? airDateFormat.format(new Date(`${episode.airDate}T00:00:00`)) : null,
     episode.runtimeMins ? formatDuration(episode.runtimeMins * 60) : null,
-    started ? `${formatDuration(progress.duration_secs - progress.position_secs)} left` : null,
+    remaining && (vi ? `Còn ${remaining}` : `${remaining} left`),
   ].filter(Boolean);
 
-  return (
-    <Link
-      to={watchPath(episode)}
-      replace={replace}
-      className={cx(styles.row, current && styles.current)}
-      aria-label={current ? `Playing now: ${episode.episodeCode}: ${episode.name}` : `Play ${episode.episodeCode}: ${episode.name}`}
-      aria-current={current ? "true" : undefined}
-    >
+  const content = (
+    <>
       <div className={styles.still}>
         <PosterArt ratio="wide" seed={episode.show ?? episode.name} caption={episode.episodeCode ?? undefined} src={episode.still} />
         {started && <ProgressBar className={styles.progress} value={watchedPercent(progress)} label="Watched" />}
@@ -73,14 +71,19 @@ export function EpisodeRow({
         {episode.overview && <p className={styles.overview}><Metadata text={episode.overview}/></p>}
       </div>
       <div className={styles.badges}>
+        {!episode.explore && !current && !progress?.finished && (
+          <Badge tone="accent" icon={Play}>
+            {started ? Math.floor(watchedPercent(progress)) + "%" : vi ? "Phát" : "Play"}
+          </Badge>
+        )}
         {current && (
           <Badge tone="accent" icon={AudioLines}>
-            Playing now
+            {vi ? "Đang phát" : "Playing now"}
           </Badge>
         )}
         {!current && progress?.finished && (
           <Badge tone="success" icon={Check}>
-            Watched
+            {vi ? "Đã xem" : "Watched"}
           </Badge>
         )}
         {translateJob &&
@@ -95,8 +98,18 @@ export function EpisodeRow({
             VI ready
           </Badge>
         ) : null}
+        {episode.explore && <EpisodeDownload slug={episode.explore.slug} index={episode.explore.index}
+          season={episode.season!} episode={episode.episode!} holyUrl={episode.title?.holyarrs_url} titleId={episode.title?.id} />}
         {episode.quality && <Badge tone={episode.quality === "4K" ? "glow" : "neutral"}>{episode.quality}</Badge>}
       </div>
+    </>
+  );
+  if (episode.explore) return <div className={styles.row}>{content}</div>;
+  return (
+    <Link to={watchPath(episode)} replace={replace} className={cx(styles.row, current && styles.current)}
+      aria-label={current ? `Playing now: ${episode.episodeCode}: ${episode.name}` : `Play ${episode.episodeCode}: ${episode.name}`}
+      aria-current={current ? "true" : undefined}>
+      {content}
     </Link>
   );
 }
@@ -114,16 +127,17 @@ export function PendingEpisodeRow({
   showName: string;
   fallbackBackdrop?: string | null;
 }) {
+  const vi = useLanguage().language === "vi";
   const code = episodeCode(episode.season, episode.episode);
   const { status } = episode;
   const download = status.kind === "download" ? status.download : null;
-  const timeLeft = download ? downloadTimeLeft(download) : null;
+  const timeLeft = download ? downloadTimeLeft(download, vi) : null;
   const meta = [
     episode.airDate ? formatReleaseDate(episode.airDate) : null,
     episode.runtimeMins ? formatDuration(episode.runtimeMins * 60) : null,
     timeLeft,
   ].filter(Boolean);
-  const label = download ? downloadLabel(download) : status.kind === "upcoming" ? status.countdown : "";
+  const label = download ? downloadLabel(download, vi) : status.kind === "upcoming" ? status.countdown : vi ? "Chưa có" : "Unavailable";
 
   return (
     <div

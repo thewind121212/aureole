@@ -1,3 +1,4 @@
+import { Favorite } from "@/components/media/Favorite";
 import { ImdbLink, Rating } from "@/components/media/TitleMetadata";
 import { Local } from "@/app/Language";
 import { HeroSummary } from "@/components/media/HeroSummary";
@@ -123,17 +124,6 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
   const { isSuperAdmin } = useCurrentUser();
   const title = item.title;
   const backdrop = title?.backdrop_url ?? null;
-  // Resolve the same typed identity used by discovery. Only offer online playback for a real stream.
-  const onlineSlug = title?.tmdb_id ? `ha-movie-${title.tmdb_id}` : undefined;
-  const [online, setOnline] = useState<string>();
-  useEffect(() => {
-    if (!onlineSlug) return;
-    const controller = new AbortController();
-    api.exploreStream(onlineSlug, 0, controller.signal).then((stream) => {
-      if (!controller.signal.aborted) setOnline(stream.slug);
-    }).catch(() => {});
-    return () => controller.abort();
-  }, [onlineSlug]);
   const [logoFailed, setLogoFailed] = useState(false);
   const trailer = useHeroTrailer(title?.trailer_key || title?.tmdb_id ? title.id : undefined, title?.trailer_key);
   const [probe, setProbe] = useState<MediaProbe | null>(null);
@@ -287,10 +277,8 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
               Start over
             </ButtonLink>
           )}
-          {online && <ButtonLink to={paths.explorePlay(online)} size="lg" variant="secondary" icon={Play}>
-            Play online
-          </ButtonLink>}
           {trailer.button}
+          <Favorite card={itemCard(item)} kind="movie" tmdb={title?.tmdb_id} />
           {translateRunning && translateJob ? (
             <ButtonLink to={paths.status} size="lg" variant="secondary" icon={Languages}>
               {translateStageLabel(translateJob.stage, translateJob.progress_text)} ·{" "}

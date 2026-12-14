@@ -1,11 +1,9 @@
+import { streamKey as key } from "@/lib/series";
 import Hls, { Events } from "hls.js";
 import { api, type ProgressResponse } from "@/api";
 import type { LibraryItem } from "@/lib/library";
 import type { Phase } from "./playback";
 
-function key(id: string, user?: number) {
-  return "aureole.stream." + user + "." + id;
-}
 export function readStreamProgress(items: LibraryItem[], user?: number) {
   const map = new Map<string, ProgressResponse>();
   for (const item of items) {
@@ -54,7 +52,7 @@ export function streamPlayback(
       updated_at: Math.floor(Date.now() / 1000),
     };
     try {
-      localStorage.setItem(key(item.id, user), JSON.stringify(progress));
+      localStorage.setItem(key(item.id, user), JSON.stringify({ ...progress, episode_count: external.count }));
       saved(position);
     } catch {
       /* Optional browser progress. */

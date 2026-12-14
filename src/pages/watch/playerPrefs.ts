@@ -68,8 +68,8 @@ export function writePlayerPrefs(prefs: PlayerPrefs): void {
 
 const SUB_STYLE_KEY = "aureole.subtitle.style";
 
-export type SubFont = "sans" | "serif" | "mono";
-export type SubWeight = "normal" | "bold";
+export type SubFont = "oswald" | "sans" | "serif" | "mono";
+export type SubWeight = "normal" | "medium" | "bold";
 export type SubColor = "white" | "yellow" | "cyan" | "silver";
 export type SubEdge = "none" | "shadow" | "outline";
 export type SubBackdropMode = "none" | "line" | "box";
@@ -98,7 +98,7 @@ export interface SubtitleStyle {
   position: SubPosition;
 }
 
-export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
+const modern: SubtitleStyle = {
   sizePct: 105,
   font: "sans",
   weight: "bold",
@@ -113,6 +113,21 @@ export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
   backdropColor: "black",
   position: "low",
 };
+
+export const SUBTITLE_PRESETS = {
+  Cinema: {
+    ...modern,
+    font: "oswald",
+    weight: "medium",
+    sizePct: 100,
+    backdropMode: "none",
+    backdropWidth: "wide",
+  },
+  Modern: modern,
+  Classic: { ...modern, font: "serif", weight: "normal", edge: "shadow", backdropMode: "none" },
+} satisfies Record<string, SubtitleStyle>;
+
+export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = SUBTITLE_PRESETS.Cinema;
 
 export function readSubtitleStyle(): SubtitleStyle {
   try {

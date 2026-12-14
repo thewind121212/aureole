@@ -61,3 +61,101 @@
     grid-row: 1;
   }
 }
+
+.taste {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: space(1);
+  padding: space(2);
+  margin-left: -8px;
+  border-radius: radius("md");
+  color: #513094;
+  background: #9565f821;
+  font-size: font-size("xs");
+  font-weight: 700;
+
+  &[aria-pressed="true"] {
+    color: white;
+    background: #6336c5;
+  }
+}
+.hint {
+  padding: space(4);
+  color: color("text");
+  font-size: font-size("sm");
+  small { display: block; margin-top: space(2); white-space: normal; }
+}
+.mobileIcon { display: none; }
+@media (max-width: 540px) {
+  .submitText { display: none; }
+  .mobileIcon { display: block; }
+}
+
+.heading { @include heading("2xl", 700); }
+.prompt, .lens {
+  max-width: 80ch;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.prompt { margin-top: -#{space(4)}; color: color("text-muted"); }
+.lens {
+  summary { cursor: pointer; color: color("text-muted"); font-size: font-size("sm"); }
+  p { margin-top: space(3); border-left: 3px solid color("accent"); padding-inline-start: space(4); }
+}
+.loading {
+  display: flex;
+  align-items: center;
+  gap: space(3);
+  &::before {
+    content: "";
+    width: 20px;
+    aspect-ratio: 1;
+    flex: none;
+    border-radius: 50%;
+    border: 2px solid color("border");
+    border-top-color: color("accent");
+    @media (prefers-reduced-motion: no-preference) { animation: finding 1s linear infinite; }
+  }
+}
+@keyframes finding { to { transform: rotate(360deg); } }
+.picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: space(6) space(3);
+  list-style: none;
+  padding: 0;
+  @include respond("md") { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: space(5); }
+  @include respond("lg") { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  > li {
+    display: flex;
+    flex-direction: column;
+    gap: space(2);
+    font-size: font-size("sm");
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  small { color: color("text-muted"); }
+  summary { cursor: pointer; color: color("accent"); font-weight: 600; }
+  details p { margin-top: space(2); line-height: 1.55; }
+}
+.score {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  color: color("glow");
+  font-weight: 600;
+  font-size: font-size("xs");
+  strong { font-size: font-size("lg"); color: color("text"); }
+}
+
+.waiting {
+  @include surface("surface", "xl");
+  display: grid;
+  gap: space(4);
+  padding: clamp(16px, 3vw, 28px);
+  p { color: color("text-muted"); line-height: 1.5; }
+  time { color: color("glow"); font-variant-numeric: tabular-nums; }
+  > div:last-child { display: flex; flex-wrap: wrap; gap: space(2); }
+}

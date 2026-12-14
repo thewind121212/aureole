@@ -1,3 +1,4 @@
+import { FilmSearchProvider } from "./FilmSearches";
 import { LanguageProvider } from "./Language";
 import { SessionCacheProvider } from "./SessionCache";
 import { RotateCw } from "lucide-react";
@@ -41,7 +42,9 @@ export function RequireAccount() {
     <SessionCacheProvider key={user.id}>
       <ActivityProvider>
         <LanguageProvider key={user.id} account={user.id}>
-          <Outlet />
+          <FilmSearchProvider owner={user.id}>
+            <Outlet />
+          </FilmSearchProvider>
         </LanguageProvider>
       </ActivityProvider>
     </SessionCacheProvider>

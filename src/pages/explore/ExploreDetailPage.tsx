@@ -1,40 +1,37 @@
+import { HeroDownload } from "@/components/media/HeroDownload";
+import { Favorite } from "@/components/media/Favorite";
+import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
+import seriesStyles from "../show/ShowPage.module.scss";
+import { EpisodeDownload, SeasonDownload, TransferLink } from "@/components/media/SeasonDownload";
+import { useCurrentUser } from "@/app/CurrentUser";
+import { preferredSeason, rememberSeason, streamHistory } from "@/lib/series";
 import { ImdbLink, Rating } from "@/components/media/TitleMetadata";
 import { Metadata } from "@/app/Metadata";
 import { displayTitle, useLanguage, Local } from "@/app/Language";
 import { HeroSummary } from "@/components/media/HeroSummary";
 import { CastRail } from "@/components/media/CastRail";
-import { useSessionCache } from "@/app/SessionCache";
+import { downloadJob } from "@/components/media/DownloadButton";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   ArrowLeft,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Layers,
-  Download,
-  ExternalLink,
-  HardDrive,
   ListVideo,
   Play,
   Radio,
   RotateCw,
-  X,
-  Zap,
 } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router";
 import {
   api,
-  type ExploreDownloadJob,
+  type DownloadSummary,
   type ExploreEpisodeItem,
   type ExploreRadioResponse,
   type ExploreSeasonEpisodesResponse,
   type ExploreSeasonSummary,
 } from "@/api";
-import { useActivity, useRefreshActivity } from "@/app/Activity";
+import { useActivity } from "@/app/Activity";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { ExploreCard as MediaCard } from "./AvailableCard";
@@ -44,9 +41,9 @@ import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonAnchor, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/lib/cx";
 import { formatDuration } from "@/lib/format";
-import { episodeCode } from "@/lib/library";
+import { downloadLabel, episodeCode, seasonTransfer } from "@/lib/library";
 import { getCachedRadio, getCachedSeasonEpisodes, setCachedRadio, setCachedSeasonEpisodes } from "./exploreCache";
-import { exploreKindLabel, radioToMediaCard } from "./exploreCard";
+import { exploreToMediaCard, exploreKindLabel, radioToMediaCard } from "./exploreCard";
 import { ExploreDetailSkeleton, ExploreEpisodesSkeleton } from "./ExploreSkeletons";
 import styles from "./ExploreDetailPage.module.scss";
 
@@ -75,93 +72,41 @@ export function ExploreDetailPage() {
   const [retryTick, setRetryTick] = useState(0);
   const [trail, setTrail] = useState<TrailEntry[]>([]);
 
-  // Expanded season panel (collapsed by default; click a season to fetch episodes on demand).
-  const [expandedSeasonSlug, setExpandedSeasonSlug] = useState<string | null>(null);
-  const [renderedSeasonSlug, setRenderedSeasonSlug] = useState<string | null>(null);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [panelSettled, setPanelSettled] = useState(false);
-  const [openMenuKey, setOpenMenuKey] = useState<string | null>(null);
   const [episodesCache, setEpisodesCache] = useState<Record<string, ExploreSeasonEpisodesResponse>>({});
   const [episodesLoading, setEpisodesLoading] = useState(false);
   const [episodesError, setEpisodesError] = useState<string | null>(null);
   const [episodesRetryTick, setEpisodesRetryTick] = useState(0);
 
-  // Smooth open/close animation for the season episode drawer (allows overflow:visible once settled).
-  useEffect(() => {
-    setOpenMenuKey(null);
-    if (expandedSeasonSlug) {
-      setRenderedSeasonSlug(expandedSeasonSlug);
-      setPanelSettled(false);
-      const raf = requestAnimationFrame(() => setPanelOpen(true));
-      const settle = window.setTimeout(() => setPanelSettled(true), 360);
-      return () => {
-        cancelAnimationFrame(raf);
-        window.clearTimeout(settle);
-      };
-    }
-    setPanelSettled(false);
-    setPanelOpen(false);
-    const timer = window.setTimeout(() => setRenderedSeasonSlug(null), 320);
-    return () => window.clearTimeout(timer);
-  }, [expandedSeasonSlug]);
-
-  // Close any open Download source popover on Escape.
-  useEffect(() => {
-    if (!openMenuKey) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpenMenuKey(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [openMenuKey]);
-
-  // Per-target RoPhim download state (keyed by `${slug}` for full season/movie or `${slug}:${epIdx}`).
-  const [startingKey, setStartingKey] = useState<string | null>(null);
-  const [localJobs, setLocalJobs] = useState<Record<string, ExploreDownloadJob>>({});
-  const [downloadError, setDownloadError] = useState<string | null>(null);
-
   const activity = useActivity();
-  const refreshActivity = useRefreshActivity();
 
-  // Whether the opened movie (or the opened season's first episode) streams in the browser.
-  const [streamable, setStreamable] = useState<{ slug: string; ok: boolean } | null>(null);
-  const cache = useSessionCache();
+  const seasonList: ExploreSeasonSummary[] = data && data.seed.source !== "holyarrs" && data.seed.kind !== "movie"
+    ? data.seasons.length > 0
+      ? data.seasons
+      : [
+          {
+            slug: data.seed.slug,
+            source: data.seed.source,
+            season_num: 1,
+            label: "Season 1",
+            year: data.seed.year,
+            episode_current: data.seed.episode_current,
+            quality: data.seed.quality,
+          },
+        ]
+    : [];
+
+  const { user } = useCurrentUser();
+  const history = useMemo(() => streamHistory(user?.id), [user?.id, slug]);
+  const seriesId = data?.seed.tmdb_id && data.seed.tmdb_id !== "0" ? data.seed.tmdb_id : "explore:" + slug;
+  const sources = Object.fromEntries(seasonList.map(s => [s.season_num || 1, s.slug]));
+  const preferred = useMemo(() => preferredSeason(user?.id, seriesId, sources, history), [user?.id, seriesId, data, history]);
+  const [selected, setSelected] = useState<string>();
+  const initial = seasonList.find(s => (s.season_num || 1) === preferred) ?? seasonList[0];
+  const chosen = seasonList.find(s => s.slug === selected) ?? initial;
   const { lookup } = useSearchLibrary();
-  const seedSlug = data?.seed.source === "holyarrs" ? undefined : data?.seed.slug;
-  const [request, setRequest] = useState<{ slug: string; state: "pending" | "sent" | "failed" } | null>(null);
-  async function requestTitle(target: string) {
-    setRequest({ slug: target, state: "pending" });
-    try {
-      await api.exploreRequestHolyArrs({ slug: target });
-      setRequest({ slug: target, state: "sent" });
-      refreshActivity();
-    } catch {
-      setRequest({ slug: target, state: "failed" });
-    }
-  }
   useEffect(() => {
-    if (!seedSlug) return;
-    const controller = new AbortController();
-    api
-      .exploreStream(seedSlug, 0, controller.signal)
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        cache.stream = { result, until: Date.now() + 30_000 };
-        setStreamable({ slug: seedSlug, ok: true });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setStreamable({ slug: seedSlug, ok: false });
-      });
-    return () => controller.abort();
-  }, [seedSlug, cache]);
-
-  useEffect(() => {
-    setExpandedSeasonSlug(null);
-    setRenderedSeasonSlug(null);
-    setPanelOpen(false);
+    setSelected(undefined);
     setEpisodesError(null);
-    setDownloadError(null);
-    setLocalJobs({});
     window.scrollTo({ top: 0, behavior: "instant" });
 
     const cached = retryTick === 0 && slug ? getCachedRadio(slug) : null;
@@ -205,24 +150,9 @@ export function ExploreDetailPage() {
     return () => controller.abort();
   }, [slug, retryTick]);
 
-  const seasonList: ExploreSeasonSummary[] = data && data.seed.source !== "holyarrs" && data.seed.kind !== "movie"
-    ? data.seasons.length > 0
-      ? data.seasons
-      : [
-          {
-            slug: data.seed.slug,
-            source: data.seed.source,
-            season_num: 1,
-            label: "Season 1",
-            year: data.seed.year,
-            episode_current: data.seed.episode_current,
-            quality: data.seed.quality,
-          },
-        ]
-    : [];
-
-  const activePanelSlug = expandedSeasonSlug ?? renderedSeasonSlug;
-  const expandedSeason = activePanelSlug ? (seasonList.find((s) => s.slug === activePanelSlug) ?? null) : null;
+  const expandedSeason = chosen;
+  const expandedSeasonSlug = chosen?.slug;
+  const activePanelSlug = expandedSeasonSlug;
   const cachedEpisodes = activePanelSlug
     ? (episodesCache[activePanelSlug] ?? getCachedSeasonEpisodes(activePanelSlug) ?? undefined)
     : undefined;
@@ -261,45 +191,6 @@ export function ExploreDetailPage() {
     return () => controller.abort();
   }, [expandedSeasonSlug, expandedSeason?.season_num, cachedEpisodes, episodesRetryTick]);
 
-  const handleDownload = async (targetSlug: string, episodeIdx?: number) => {
-    const key = episodeIdx !== undefined ? `${targetSlug}:${episodeIdx}` : targetSlug;
-    if (startingKey === key) return;
-    setStartingKey(key);
-    setDownloadError(null);
-    try {
-      const job = await api.exploreDownload({
-        slug: targetSlug,
-        ...(episodeIdx !== undefined ? { episode_idx: episodeIdx } : {}),
-      });
-      setLocalJobs((prev) => ({ ...prev, [key]: job }));
-      refreshActivity();
-    } catch (err: unknown) {
-      setDownloadError(err instanceof Error ? err.message : "Could not start Fast Download.");
-    } finally {
-      setStartingKey(null);
-    }
-  };
-
-  const findLiveJob = (targetSlug: string, episodeIdx?: number): ExploreDownloadJob | null => {
-    const dlSnap = activity?.explore_downloads;
-    const key = episodeIdx !== undefined ? `${targetSlug}:${episodeIdx}` : targetSlug;
-    const matches = (j: ExploreDownloadJob | null | undefined): boolean => {
-      if (!j || j.slug !== targetSlug) return false;
-      if (episodeIdx === undefined) {
-        return j.episode_idx === undefined;
-      }
-      // A full-season job (episode_idx === undefined) covers every episode in that season.
-      return j.episode_idx === undefined || j.episode_idx === episodeIdx;
-    };
-
-    if (matches(dlSnap?.active)) return dlSnap!.active!;
-    const queued = dlSnap?.queued.find((j) => matches(j));
-    if (queued) return queued;
-    const done = dlSnap?.recent.find((j) => matches(j) && j.status === "done");
-    if (done) return done;
-    return localJobs[key] ?? (episodeIdx !== undefined ? (localJobs[targetSlug] ?? null) : null);
-  };
-
   const trailer = useHeroTrailer(
     !loading && !error && data && Number(data.seed.tmdb_id) > 0 ? data.seed.slug : undefined,
   );
@@ -333,10 +224,7 @@ export function ExploreDetailPage() {
   const { seed, moods, local_path, holyarrs_url, radio } = data;
   const match = lookup(seed)?.card;
   if (match && !match.downloading) return <Navigate replace to={match.to} />;
-  const isShow = seed.kind === "show";
-  const metadataOnly = seed.source === "holyarrs";
-  const requestState = request?.slug === seed.slug ? request.state : null;
-  const downloading = data.holyarrs_status?.downloading || match?.downloading;
+  if (local_path && /^\/(movies|shows)\//.test(local_path)) return <Navigate replace to={local_path} />;
   const vi = language === "vi";
   const people = [...(data.cast ?? [])];
   const names = new Set(people.map(person => person.name.trim().toLowerCase()));
@@ -348,8 +236,16 @@ export function ExploreDetailPage() {
       people.push({ name, role, id: data.person_ids?.[name] ?? null, character: null, profile_url: null });
     }
   }
-  const movieJob = !isShow ? findLiveJob(seed.slug) : null;
-  const expandedSeasonJob = activePanelSlug ? findLiveJob(activePanelSlug) : null;
+  const downloads = activity?.downloads ?? [];
+  const titleId = data.holyarrs_status?.holyarrs_id ?? downloads.find(d =>
+    Number(seed.tmdb_id) > 0 && d.kind === seed.kind && d.tmdb_id === seed.tmdb_id
+  )?.title_id;
+  const transfer = downloads.find(d => d.title_id === titleId);
+  const queue = activity?.explore_downloads;
+  const slugs = new Set([seed.slug, ...seasonList.map(s => s.slug)]);
+  const job = [queue?.active, ...(queue?.queued ?? [])].find(j => j && slugs.has(j.slug)) ?? undefined;
+  const firstSeason = initial && (episodesCache[initial.slug] ?? getCachedSeasonEpisodes(initial.slug));
+  const first = firstSeason?.episodes.find(ep => ep.downloadable && !ep.local_movie_id);
   const expandedEpisodes = cachedEpisodes?.episodes ?? [];
   const allExpandedOnServer = expandedEpisodes.length > 0 && expandedEpisodes.every((ep) => Boolean(ep.local_movie_id));
 
@@ -430,296 +326,89 @@ export function ExploreDetailPage() {
         {seed.overview && <HeroSummary key={seed.overview} text={seed.overview} />}
 
         <div className={hero.actions}>
-          {local_path && (
-            <ButtonLink to={local_path} size="lg" variant="secondary" icon={Play}>
-              Play from library
-            </ButtonLink>
-          )}
-          {streamable?.slug === seed.slug && streamable.ok && (
-            <ButtonLink to={paths.explorePlay(seed.slug)} size="lg" variant="rose" icon={Play}>
-              {isShow ? "Play episode 1" : "Play now"}
-            </ButtonLink>
-          )}
-
+          <HeroDownload title={seed} holyUrl={holyarrs_url} slug={initial?.slug ?? seed.slug}
+            season={initial ? initial.season_num || 1 : undefined} first={first}
+            transfer={transfer} job={job}
+            progress={data.holyarrs_status?.downloading && !activity ? data.holyarrs_status.download_progress : undefined}
+            loading={!!initial && !firstSeason && !episodesError && initial.slug === chosen?.slug} />
+          {initial && <ButtonAnchor href="#episodes" variant="secondary" size="lg" icon={ListVideo}>
+            <Local text="Episodes" />
+          </ButtonAnchor>}
           {trailer.button}
-          {metadataOnly && !local_path && (downloading ? (
-            <ButtonLink to={paths.status} size="lg" icon={Download}>{vi ? "Đang tải" : "Downloading"}</ButtonLink>
-          ) : (
-            <Button icon={Download} size="lg" disabled={requestState === "pending" || requestState === "sent"}
-              onClick={() => void requestTitle(seed.slug)}>
-              {requestState === "sent" ? (vi ? "Đã gửi yêu cầu" : "Requested")
-                : requestState === "pending" ? (vi ? "Đang gửi…" : "Requesting…")
-                : data.holyarrs_status?.tracked ? (vi ? "Tìm bản tải" : "Search for download")
-                : vi ? "Yêu cầu tải về" : "Request download"}
-            </Button>
-          ))}
-          {!metadataOnly && !isShow &&
-            !local_path &&
-            (movieJob?.status === "downloading" ? (
-              <ButtonLink to={paths.status} size="lg" icon={Download}>
-                Downloading ({Math.round(movieJob.progress * 100)}%)
-              </ButtonLink>
-            ) : movieJob?.status === "queued" ? (
-              <ButtonLink to={paths.status} variant="secondary" size="lg" icon={Download}>
-                Download queued
-              </ButtonLink>
-            ) : movieJob?.status === "done" ? (
-              <Button variant="secondary" size="lg" icon={Check} disabled>
-                Saved to server
-              </Button>
-            ) : (
-              <DownloadChoiceMenu
-                label="Download"
-                size="lg"
-                variant={streamable?.slug === seed.slug && streamable.ok ? "secondary" : "primary"}
-                align="left"
-                open={openMenuKey === `movie:${seed.slug}`}
-                onToggle={() => setOpenMenuKey((k) => (k === `movie:${seed.slug}` ? null : `movie:${seed.slug}`))}
-                onClose={() => setOpenMenuKey(null)}
-                canFastDownload
-                starting={startingKey === seed.slug}
-                onFastDownload={() => void handleDownload(seed.slug)}
-                holyarrsUrl={holyarrs_url}
-              />
-            ))}
-
-          {(isShow || local_path || metadataOnly) && holyarrs_url && (
-            <ButtonAnchor
-              href={holyarrs_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant={local_path || metadataOnly ? "secondary" : "primary"}
-              size="lg"
-              trailingIcon={ExternalLink}
-            >
-              Find in HolyArrs
-            </ButtonAnchor>
-          )}
-
-          <ButtonAnchor variant="ghost" size="lg" icon={Layers} href="#similar-titles">
-            More like that
-          </ButtonAnchor>
+          <Favorite key={seed.slug} card={exploreToMediaCard(seed)} kind={seed.kind} tmdb={seed.tmdb_id} />
         </div>
-
-        {!isShow &&
-          movieJob &&
-          (movieJob.status === "downloading" || movieJob.status === "queued" || movieJob.status === "done") && (
-            <p className={styles.holyarrsFeedback}>
-              <Check aria-hidden />{" "}
-              {movieJob.status === "done"
-                ? "Saved directly to your server library (Vietsub)!"
-                : movieJob.status === "downloading"
-                  ? `Downloading (${Math.round(movieJob.progress * 100)}%) to your server library.`
-                  : "Queued for direct download to your server library."}{" "}
-              <Link to={paths.status} className={styles.activityLink}>
-                View status →
-              </Link>
-            </p>
-          )}
-
-        {requestState === "failed" && <p role="alert" className={styles.holyarrsError}>
-          {vi ? "Không gửi được yêu cầu. Hãy thử lại hoặc mở HolyArrs." : "Request failed. Try again or open HolyArrs."}
-        </p>}
-        {downloadError && <p className={styles.holyarrsError}>{downloadError}</p>}
       </HeroFrame>
       <div className={cx("container", styles.page)}>
-        <CastRail people={people} from={seed.slug} />
-        {seasonList.length > 0 && (
-          <section className={styles.seasonsSection} aria-label="Seasons">
-            <div className={styles.seasonsHeader}>
-              <h2 className={styles.seasonsTitle}>
-                {seasonList.length > 1 ? `Seasons (${seasonList.length})` : "Episodes & Download"}
-              </h2>
-              <span className={styles.seasonsHint}>Select any season to view all episodes and download in Vietsub</span>
-            </div>
-
-            <div className={styles.seasonsList}>
-              {seasonList.map((s) => {
-                const active = s.slug === expandedSeasonSlug;
-                const sJob = findLiveJob(s.slug);
-                return (
-                  <button
-                    key={s.slug}
-                    type="button"
-                    aria-expanded={active}
-                    className={cx(styles.seasonCard, active && styles.seasonCardActive)}
-                    onClick={() => {
-                      setExpandedSeasonSlug((prev) => (prev === s.slug ? null : s.slug));
-                      setDownloadError(null);
-                    }}
-                  >
-                    <div className={styles.seasonThumb} aria-hidden>
-                      <PosterArt
-                        seed={`${seed.name}-${s.label}`}
-                        src={`/api/explore/image/${encodeURIComponent(s.slug)}?kind=poster`}
-                        eager
-                      />
-                    </div>
-
-                    <div className={styles.seasonBody}>
-                      <div className={styles.seasonMetaRow}>
-                        {s.year > 0 && <span className={styles.seasonPill}>{s.year}</span>}
-                        <span className={styles.seasonPill}>Vietsub</span>
-                      </div>
-
-                      <div className={styles.seasonTitleBlock}>
-                        <span className={styles.seasonLabel}>{s.label}</span>
-                        {s.episode_current && (
-                          <span className={styles.seasonStatus}>
-                            <span className={styles.seasonStatusDot} aria-hidden />
-                            {s.episode_current}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className={styles.seasonFooter}>
-                        {sJob?.status === "downloading" ? (
-                          <Badge tone="glow">Downloading {Math.round(sJob.progress * 100)}%</Badge>
-                        ) : sJob?.status === "queued" ? (
-                          <Badge tone="accent"><Local text="Queued"/></Badge>
-                        ) : active ? (
-                          <span className={cx(styles.seasonAction, styles.seasonActionActive)}>
-                            <span><Local text="Hide episodes"/></span>
-                            <ChevronUp aria-hidden />
-                          </span>
-                        ) : (
-                          <span className={styles.seasonAction}>
-                            <ListVideo aria-hidden />
-                            <span><Local text="Open episodes"/></span>
-                            <ArrowRight className={styles.seasonActionArrow} aria-hidden />
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {expandedSeason && (
-              <div className={cx(styles.seasonPanelOuter, panelOpen && styles.seasonPanelOpen)}>
-                <div className={cx(styles.seasonPanelInner, panelSettled && styles.seasonPanelSettled)}>
-                  <div className={styles.seasonPanel}>
-                    <div className={styles.seasonPanelHeader}>
-                      <div className={styles.seasonPanelTitleWrap}>
-                        <h3 className={styles.seasonPanelTitle}>{expandedSeason.label}</h3>
-                        <span className={styles.seasonPanelMeta}>
-                          {[
-                            cachedEpisodes?.server_name || "Vietsub",
-                            expandedEpisodes.length > 0
-                              ? `${expandedEpisodes.length} episodes`
-                              : expandedSeason.episode_current,
-                            expandedSeason.year > 0 ? String(expandedSeason.year) : "",
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </div>
-
-                      <div className={styles.seasonPanelActions}>
-                        {allExpandedOnServer ? (
-                          <Badge tone="success" icon={Check}>
-                            All on server
-                          </Badge>
-                        ) : expandedSeasonJob?.status === "downloading" ? (
-                          <ButtonLink to={paths.status} size="sm" icon={Download}>
-                            Downloading ({Math.round(expandedSeasonJob.progress * 100)}%)
-                          </ButtonLink>
-                        ) : expandedSeasonJob?.status === "queued" ? (
-                          <ButtonLink to={paths.status} variant="secondary" size="sm" icon={Download}>
-                            Queued
-                          </ButtonLink>
-                        ) : expandedSeasonJob?.status === "done" ? (
-                          <Badge tone="success" icon={Check}>
-                            Saved to server
-                          </Badge>
-                        ) : (
-                          <DownloadChoiceMenu
-                            label="Download Season"
-                            size="sm"
-                            variant="primary"
-                            align="right"
-                            open={openMenuKey === `season:${expandedSeason.slug}`}
-                            onToggle={() =>
-                              setOpenMenuKey((k) =>
-                                k === `season:${expandedSeason.slug}` ? null : `season:${expandedSeason.slug}`,
-                              )
-                            }
-                            onClose={() => setOpenMenuKey(null)}
-                            canFastDownload={!episodesLoading && expandedEpisodes.length > 0}
-                            starting={startingKey === expandedSeason.slug}
-                            onFastDownload={() => void handleDownload(expandedSeason.slug)}
-                            holyarrsUrl={holyarrs_url}
-                          />
-                        )}
-
-                        <button
-                          type="button"
-                          className={styles.closePanelBtn}
-                          aria-label="Collapse season episodes"
-                          onClick={() => setExpandedSeasonSlug(null)}
-                        >
-                          <X aria-hidden />
-                        </button>
-                      </div>
-                    </div>
-
-                    {episodesLoading ? (
-                      <ExploreEpisodesSkeleton count={4} />
-                    ) : episodesError ? (
-                      <Notice
-                        kind="error"
-                        title="Could not load episodes for this season."
-                        action={
-                          <Button
-                            variant="secondary"
-                            icon={RotateCw}
-                            onClick={() => setEpisodesRetryTick((n) => n + 1)}
-                          >
-                            Try again
-                          </Button>
-                        }
-                      >
-                        {episodesError}
-                      </Notice>
-                    ) : expandedEpisodes.length === 0 ? (
-                      <Notice title="No downloadable Vietsub episodes found for this season." />
-                    ) : (
-                      <ol key={expandedSeason.slug} className={styles.episodesList}>
-                        {expandedEpisodes.map((ep, idx) => {
-                          const epMenuKey = `ep:${expandedSeason.slug}:${ep.index}`;
-                          const epMenuOpen = openMenuKey === epMenuKey;
-                          return (
-                            <li
-                              key={`${ep.index}:${ep.slug}`}
-                              className={cx(styles.episodeItem, epMenuOpen && styles.episodeItemMenuOpen)}
-                              style={{ "--ep-i": Math.min(idx, 12) } as CSSProperties}
-                            >
-                              <ExploreDownloadEpisodeRow
-                                episode={ep}
-                                seasonSlug={expandedSeason.slug}
-                                seasonNum={cachedEpisodes?.season_num ?? expandedSeason.season_num ?? 1}
-                                showName={displayTitle(seed,language)}
-                                fallbackArt={seed.backdrop || seed.poster}
-                                job={findLiveJob(expandedSeason.slug, ep.index)}
-                                starting={startingKey === `${expandedSeason.slug}:${ep.index}`}
-                                menuOpen={epMenuOpen}
-                                onToggleMenu={() => setOpenMenuKey((k) => (k === epMenuKey ? null : epMenuKey))}
-                                onCloseMenu={() => setOpenMenuKey(null)}
-                                onFastDownload={() => void handleDownload(expandedSeason.slug, ep.index)}
-                                holyarrsUrl={holyarrs_url}
-                              />
-                            </li>
-                          );
-                        })}
-                      </ol>
-                    )}
-                  </div>
-                </div>
+        {expandedSeason && (
+          <section id="episodes" className={styles.seasonsSection} aria-label="Seasons">
+            <div className={seriesStyles.episodesHeader}>
+              <h2 className={seriesStyles.episodesTitle}><Local text="Episodes" /></h2>
+              {seasonList.length > 1 && <ChoiceGroup label="Season" value={expandedSeason.slug}
+                choices={seasonList.map(s => {
+                  const number = s.season_num || 1;
+                  const ha = seasonTransfer(downloads, titleId, number);
+                  const direct = downloadJob(queue, s.slug);
+                  const status = ha ? downloadLabel(ha, vi) : direct?.status === "downloading"
+                    ? Math.floor(direct.progress * 100) + "%" : "";
+                  return { value: s.slug, label: (vi ? "Mùa " : "Season ") + number + (status ? " · " + status : "") };
+                })}
+                onChange={value => {
+                  const current = seasonList.find(s => s.slug === value);
+                  if (current) rememberSeason(user?.id, seriesId, current.season_num || 1);
+                  setSelected(value);
+                }} />}
+              <div className={seriesStyles.episodeActions}>
+                <SeasonDownload key={expandedSeason.slug} season={expandedSeason.season_num || 1}
+                  holyUrl={holyarrs_url} titleId={titleId} complete={allExpandedOnServer}
+                  slug={expandedEpisodes.some(ep => ep.downloadable && !ep.local_movie_id) ? expandedSeason.slug : undefined} />
               </div>
+            </div>
+            {episodesLoading || (!cachedEpisodes && !episodesError) ? (
+              <ExploreEpisodesSkeleton count={4} />
+            ) : episodesError ? (
+              <Notice
+                kind="error"
+                title="Could not load episodes for this season."
+                action={
+                  <Button
+                    variant="secondary"
+                    icon={RotateCw}
+                    onClick={() => setEpisodesRetryTick((n) => n + 1)}
+                  >
+                    Try again
+                  </Button>
+                }
+              >
+                {episodesError}
+              </Notice>
+            ) : expandedEpisodes.length === 0 ? (
+              <Notice title="No downloadable Vietsub episodes found for this season." />
+            ) : (
+              <ol key={expandedSeason.slug} className={styles.episodesList}>
+                {expandedEpisodes.map((ep, idx) => {
+                  return (
+                    <li
+                      key={`${ep.index}:${ep.slug}`}
+                      className={styles.episodeItem}
+                      style={{ "--ep-i": Math.min(idx, 12) } as CSSProperties}
+                    >
+                      <ExploreDownloadEpisodeRow
+                        episode={ep} holyUrl={holyarrs_url} titleId={titleId}
+                        transfer={downloads.find(d => d.title_id === titleId && d.episodes.some(item =>
+                          item.season === (expandedSeason.season_num || 1) && item.episode === ep.number))}
+                        seasonSlug={expandedSeason.slug}
+                        seasonNum={cachedEpisodes?.season_num ?? expandedSeason.season_num ?? 1}
+                        showName={displayTitle(seed,language)}
+                        fallbackArt={seed.backdrop || seed.poster}
+                      />
+                    </li>
+                  );
+                })}
+              </ol>
             )}
           </section>
         )}
+        <CastRail people={people} from={seed.slug} />
 
         <section id="similar-titles" className={styles.radioSection} aria-label="Similar titles">
           <div className={styles.radioHeader}>
@@ -751,163 +440,24 @@ export function ExploreDetailPage() {
   );
 }
 
-interface DownloadChoiceMenuProps {
-  label: string;
-  size: "sm" | "lg";
-  variant: "primary" | "secondary";
-  align: "left" | "right";
-  open: boolean;
-  onToggle: () => void;
-  onClose: () => void;
-  canFastDownload: boolean;
-  starting: boolean;
-  onFastDownload: () => void;
-  holyarrsUrl?: string;
-}
-
-/** Single Download button that opens the two download paths: Fast Download (Vietsub) & Get via HolyArrs. */
-function DownloadChoiceMenu({
-  label,
-  size,
-  variant,
-  align,
-  open,
-  onToggle,
-  onClose,
-  canFastDownload,
-  starting,
-  onFastDownload,
-  holyarrsUrl,
-}: DownloadChoiceMenuProps) {
-  const wrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [open, onClose]);
-
-  const hasBoth = canFastDownload && Boolean(holyarrsUrl);
-
-  if (!hasBoth) {
-    if (canFastDownload) {
-      return (
-        <Button size={size} variant={variant} icon={Download} disabled={starting} onClick={onFastDownload}>
-          {starting ? "Starting..." : label}
-        </Button>
-      );
-    }
-    if (holyarrsUrl) {
-      return (
-        <ButtonAnchor
-          href={holyarrsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          size={size}
-          variant={variant}
-          trailingIcon={ExternalLink}
-        >
-          Find in HolyArrs
-        </ButtonAnchor>
-      );
-    }
-    return <Badge tone="neutral">Unavailable</Badge>;
-  }
-
-  return (
-    <div ref={wrapRef} className={styles.dlMenuWrap}>
-      <Button
-        size={size}
-        variant={variant}
-        icon={Download}
-        trailingIcon={ChevronDown}
-        disabled={starting}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onClick={onToggle}
-      >
-        {starting ? "Starting..." : label}
-      </Button>
-
-      {open && (
-        <div
-          role="menu"
-          className={cx(styles.dlMenuPopover, align === "right" ? styles.dlMenuRight : styles.dlMenuLeft)}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            className={styles.dlMenuOption}
-            onClick={() => {
-              onClose();
-              onFastDownload();
-            }}
-          >
-            <span className={cx(styles.dlMenuIcon, styles.dlMenuIconFast)} aria-hidden>
-              <Zap />
-            </span>
-            <span className={styles.dlMenuCopy}>
-              <span className={styles.dlMenuTitle}>Fast Download</span>
-              <span className={styles.dlMenuSub}>Quick Vietsub saved direct to server</span>
-            </span>
-          </button>
-
-          <a
-            href={holyarrsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            role="menuitem"
-            className={styles.dlMenuOption}
-            onClick={onClose}
-          >
-            <span className={styles.dlMenuIcon} aria-hidden>
-              <ExternalLink />
-            </span>
-            <span className={styles.dlMenuCopy}>
-              <span className={styles.dlMenuTitle}>Get from HolyArrs</span>
-              <span className={styles.dlMenuSub}>Pick release, quality &amp; audio tracks</span>
-            </span>
-          </a>
-        </div>
-      )}
-    </div>
-  );
-}
-
 interface ExploreDownloadEpisodeRowProps {
   episode: ExploreEpisodeItem;
-  /** The season's Explore slug, for playing its episodes in the browser. */
+  holyUrl?: string;
+  titleId?: number;
+  transfer?: DownloadSummary;
   seasonSlug: string;
   seasonNum: number;
   showName: string;
   fallbackArt: string;
-  job: ExploreDownloadJob | null;
-  starting: boolean;
-  menuOpen: boolean;
-  onToggleMenu: () => void;
-  onCloseMenu: () => void;
-  onFastDownload: () => void;
-  holyarrsUrl?: string;
 }
 
 function ExploreDownloadEpisodeRow({
-  episode,
+  episode, holyUrl, titleId,
+  transfer,
   seasonSlug,
   seasonNum,
   showName,
   fallbackArt,
-  job,
-  starting,
-  menuOpen,
-  onToggleMenu,
-  onCloseMenu,
-  onFastDownload,
-  holyarrsUrl,
 }: ExploreDownloadEpisodeRowProps) {
   const code = episodeCode(seasonNum, episode.number);
   const displayName = episode.name || episode.label;
@@ -918,7 +468,7 @@ function ExploreDownloadEpisodeRow({
   ].filter((part): part is string => Boolean(part));
 
   return (
-    <div className={cx(styles.episodeRow, menuOpen && styles.episodeRowMenuOpen)}>
+    <div className={styles.episodeRow}>
       <div className={styles.episodeStill}>
         <PosterArt ratio="wide" seed={`${showName}-${code}`} caption={code} src={episode.still_url || fallbackArt} />
       </div>
@@ -944,40 +494,12 @@ function ExploreDownloadEpisodeRow({
             Play from library
           </ButtonLink>
         )}
-        {episode.downloadable && (
-          <ButtonLink to={paths.explorePlay(seasonSlug, episode.index)} size="sm" variant="rose" icon={Play}>
-            Play now
-          </ButtonLink>
+        {!episode.local_movie_id && transfer && <TransferLink transfer={transfer} />}
+        {!episode.local_movie_id && !transfer && episode.downloadable && (
+          <EpisodeDownload slug={seasonSlug} index={episode.index} season={seasonNum}
+            episode={episode.number} holyUrl={holyUrl} titleId={titleId} />
         )}
-        {episode.local_movie_id ? (
-          <Badge tone="success" icon={HardDrive}>
-            On server
-          </Badge>
-        ) : job?.status === "downloading" ? (
-          <ButtonLink to={paths.status} size="sm" variant="secondary" icon={Download}>
-            {Math.round(job.progress * 100)}%
-          </ButtonLink>
-        ) : job?.status === "queued" ? (
-          <Badge tone="accent"><Local text="Queued"/></Badge>
-        ) : job?.status === "done" ? (
-          <Badge tone="success" icon={Check}>
-            Saved
-          </Badge>
-        ) : (
-          <DownloadChoiceMenu
-            label="Download"
-            size="sm"
-            variant="secondary"
-            align="right"
-            open={menuOpen}
-            onToggle={onToggleMenu}
-            onClose={onCloseMenu}
-            canFastDownload={episode.downloadable}
-            starting={starting}
-            onFastDownload={onFastDownload}
-            holyarrsUrl={holyarrsUrl}
-          />
-        )}
+        {!episode.local_movie_id && !transfer && !episode.downloadable && <Local text="Unavailable" />}
       </div>
     </div>
   );

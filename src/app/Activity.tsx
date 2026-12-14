@@ -5,13 +5,18 @@ import { api, type ActivityResponse } from "@/api";
 const IDLE_POLL_MS = 15_000;
 const ACTIVE_POLL_MS = 3_000;
 
+type Requests = Record<string, "starting" | "failed">;
 interface ActivityContextValue {
+  requests: Requests;
+  start: (slug: string, index?: number) => Promise<void>;
   activity: ActivityResponse | null;
   stale: boolean;
   refresh: () => void;
 }
 
 const ActivityContext = createContext<ActivityContextValue>({
+  requests: {},
+  start: async () => {},
   activity: null,
   stale: false,
   refresh: () => undefined,
@@ -24,12 +29,13 @@ const ActivityContext = createContext<ActivityContextValue>({
 export function ActivityProvider({ children }: { children: ReactNode }) {
   const [activity, setActivity] = useState<ActivityResponse | null>(null);
   const [stale, setStale] = useState(false);
+  const last = useRef("");
   const pollRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     let timer: number | undefined;
     let controller: AbortController | null = null;
-    let last = "";
+    last.current = "";
     let stopped = false;
 
     const poll = async () => {
@@ -55,8 +61,8 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
           nextDelay = ACTIVE_POLL_MS;
         }
         const text = JSON.stringify(next);
-        if (!stopped && text !== last) {
-          last = text;
+        if (!stopped && text !== last.current) {
+          last.current = text;
           setActivity(next);
         }
       } catch {
@@ -88,7 +94,38 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
     pollRef.current();
   }, []);
 
-  return <ActivityContext value={{ activity, refresh, stale }}>{children}</ActivityContext>;
+  // The hero and the episode row can start the same download.
+  const [requests, setRequests] = useState<Requests>({});
+  const inFlight = useRef(new Set<string>());
+  const start = useCallback(async (slug: string, index?: number) => {
+    const key = slug + ":" + (index ?? "");
+    if (inFlight.current.has(key) || inFlight.current.has(slug + ":")) return;
+    inFlight.current.add(key);
+    setRequests(prev => ({ ...prev, [key]: "starting" }));
+    try {
+      const job = await api.exploreDownload({ slug, episode_idx: index });
+      last.current = "";
+      setActivity(prev => {
+        const queue = prev?.explore_downloads;
+        if (!prev || !queue || queue.active?.id === job.id || queue.queued.some(j => j.id === job.id)) return prev;
+        const updated = job.status === "done" ? { ...queue, recent: [job, ...queue.recent] }
+          : { ...queue, queued: [...queue.queued, job] };
+        return { ...prev, explore_downloads: updated };
+      });
+      setRequests(prev => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      refresh();
+    } catch {
+      setRequests(prev => ({ ...prev, [key]: "failed" }));
+    } finally {
+      inFlight.current.delete(key);
+    }
+  }, [refresh]);
+
+  return <ActivityContext value={{ activity, refresh, stale, requests, start }}>{children}</ActivityContext>;
 }
 
 /** The last activity answer, or null before the first one. */

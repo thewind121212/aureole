@@ -1,3 +1,5 @@
+import { useCurrentUser } from "@/app/CurrentUser";
+import { preferredSeason, seriesKey, streamHistory } from "@/lib/series";
 import { useLanguage, label } from "@/app/Language";
 import { useSessionCache } from "@/app/SessionCache";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -12,6 +14,7 @@ import { useAsync } from "./useAsync";
  */
 export function useLibrary({ playback = false } = {}) {
   const cache = useSessionCache();
+  const userId = useCurrentUser().user?.id;
   const { language } = useLanguage();
   const revision = useActivity()?.revision;
   const result = useAsync(async (signal) => {
@@ -73,14 +76,20 @@ export function useLibrary({ playback = false } = {}) {
       ]),
     );
     const items = data.movies.map((movie) => toLibraryItem(movie, titles));
+    const progressById = new Map(data.progress.map((entry) => [entry.movie_id, entry]));
+    const streams = streamHistory(userId);
+    const shows = groupShows(items);
+    for (const show of shows) {
+      show.preferredSeason = preferredSeason(userId, seriesKey(show), show.title?.online_seasons ?? {}, streams, show, progressById);
+    }
     return {
       items,
       movies: items.filter((item) => item.kind === "movie"),
-      shows: groupShows(items),
+      shows,
       continueEntries: continueWatching(data.progress, items),
-      progressById: new Map(data.progress.map((entry) => [entry.movie_id, entry])),
+      progressById,
     };
-  }, [data, language]);
+  }, [data, language, userId]);
 
   const forgetProgress = useCallback(
     async (movieId: MediaId) => {

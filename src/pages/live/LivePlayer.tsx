@@ -1,3 +1,5 @@
+import { openPhonePlayer } from "@/components/player/landscape";
+import { isIPhone, useIPhonePlayer } from "@/components/player/iphone";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Hls, { ErrorTypes, Events } from "hls.js";
 import {
@@ -52,6 +54,8 @@ type Phase = { kind: "tuning" } | { kind: "playing" } | { kind: "error"; title: 
 
 export interface LivePlayerProps {
   channel: LiveChannel;
+  expanded: boolean;
+  setExpanded: (value: boolean) => void;
   programme: LiveProgramme | null;
   /** Channel up (+1) or down (-1). */
   onStep: (step: 1 | -1) => void;
@@ -65,11 +69,12 @@ export interface LivePlayerProps {
  * The live TV player: tunes the channel on the server, waits for its first
  * segments, then plays with hls.js (or the browser's own HLS on iPhone).
  */
-export function LivePlayer({ channel, programme, onStep, onNumber, mini = false }: LivePlayerProps) {
+export function LivePlayer({ channel, expanded, setExpanded, programme, onStep, onNumber, mini = false }: LivePlayerProps) {
   const miniRef = useRef(mini);
   miniRef.current = mini;
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  useIPhonePlayer(videoRef, channel.name, "", channel.logo);
   const hlsRef = useRef<Hls | null>(null);
   const retunes = useRef(0);
   const [attempt, setAttempt] = useState(0);
@@ -78,7 +83,8 @@ export function LivePlayer({ channel, programme, onStep, onNumber, mini = false 
   const [buffering, setBuffering] = useState(false);
   const [needsUnmute, setNeedsUnmute] = useState(false);
   const [prefs, setPrefs] = useState(readPlayerPrefs);
-  const [fullscreen, setFullscreen] = useState(false);
+  const [nativeFullscreen, setFullscreen] = useState(false);
+  const fullscreen = expanded || nativeFullscreen;
   const [active, setActive] = useState(true);
   const [behind, setBehind] = useState(false);
   const [typed, setTyped] = useState("");
@@ -208,17 +214,22 @@ export function LivePlayer({ channel, programme, onStep, onNumber, mini = false 
   }, [savePrefs]);
 
   const toggleFullscreen = useCallback(async () => {
+    if (expanded) return setExpanded(false);
     const root = rootRef.current;
     const video = videoRef.current as NativeFullscreenVideo | null;
     if (document.fullscreenElement) {
       await document.exitFullscreen().catch(() => undefined);
+    } else if (await openPhonePlayer(video)) {
+      return;
+    } else if (isIPhone) {
+      setExpanded(true);
     } else if (root && typeof root.requestFullscreen === "function") {
       await root.requestFullscreen().catch(() => undefined);
     } else {
       // iPhone has no fullscreen for elements, only for the video itself.
       video?.webkitEnterFullscreen?.();
     }
-  }, []);
+  }, [expanded, setExpanded]);
 
   const miniWindow = useMiniWindow();
   // The app's own corner window where there is one, the browser's elsewhere.
@@ -290,7 +301,7 @@ export function LivePlayer({ channel, programme, onStep, onNumber, mini = false 
   const video = videoRef.current;
   const showControls = active || paused || phase.kind !== "playing";
   const canPictureInPicture =
-    miniWindow.available || (typeof document !== "undefined" && document.pictureInPictureEnabled);
+    !isIPhone && (miniWindow.available || document.pictureInPictureEnabled);
 
   return (
     <div
@@ -303,6 +314,7 @@ export function LivePlayer({ channel, programme, onStep, onNumber, mini = false 
         ref={videoRef}
         className={styles.video}
         playsInline
+        disablePictureInPicture={isIPhone}
         autoPlay
         onPlaying={() => {
           retunes.current = 0;

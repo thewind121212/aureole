@@ -75,6 +75,7 @@
 // ------------------------------------------------------------- episodes
 
 .episodes {
+  scroll-margin-top: calc(var(--nav-height) + #{space(4)});
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: space(5);
@@ -82,12 +83,32 @@
 }
 
 .episodesHeader {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: space(4);
+  gap: space(3) space(5);
   @include enter(fade-up, "slow", 80ms);
+
+  [role="group"] {
+    order: 1;
+    width: 100%;
+    @include respond("md") {
+      order: 0;
+      width: auto;
+      flex: 1;
+    }
+  }
+}
+
+.episodeActions {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: space(2);
+  flex-wrap: wrap;
 }
 
 .episodesTitle {

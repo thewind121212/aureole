@@ -123,3 +123,10 @@
     border-color: color("danger");
   }
 }
+
+.transfer {
+  color: white;
+  background: #1166c1;
+  box-shadow: 0 8px 24px -12px #48adff;
+  &:hover { background: #1674d6; }
+}

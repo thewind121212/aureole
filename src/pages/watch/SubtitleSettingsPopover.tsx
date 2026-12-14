@@ -1,3 +1,6 @@
+import { useLanguage } from "@/app/Language";
+import { playerRatio } from "@/components/player/landscape";
+import overlay from "./SubtitleOverlay.module.scss";
 import { useRef, useState, type PointerEvent } from "react";
 import { Check, Languages, Minus, Plus, RotateCcw } from "lucide-react";
 import type { TranslateJobSnapshot } from "@/api";
@@ -6,6 +9,7 @@ import { hasEnglishTrack, hasVietnameseTrack, translateStageLabel } from "@/page
 import { formatSubtitleOffset, type SubtitleState } from "./playback";
 import {
   DEFAULT_SUBTITLE_STYLE,
+  SUBTITLE_PRESETS,
   type SubBackdropBlur,
   type SubBackdropColor,
   type SubBackdropMode,
@@ -54,6 +58,7 @@ export function SubtitleSettingsPopover({
   onTranslateSubtitle,
   inSheet = false,
 }: SubtitleSettingsPopoverProps) {
+  const vi = useLanguage().language === "vi";
   const [tab, setTab] = useState<"tracks" | "style">("tracks");
 
   const patch = <K extends keyof SubtitleStyle>(key: K, value: SubtitleStyle[K]) => {
@@ -89,7 +94,7 @@ export function SubtitleSettingsPopover({
           className={cx(styles.tab, tab === "tracks" && styles.tabActive)}
           onClick={() => setTab("tracks")}
         >
-          Subtitles
+          {vi ? "Phụ đề" : "Subtitles"}
         </button>
         <button
           type="button"
@@ -98,7 +103,7 @@ export function SubtitleSettingsPopover({
           className={cx(styles.tab, tab === "style" && styles.tabActive)}
           onClick={() => setTab("style")}
         >
-          Appearance
+          {vi ? "Hiển thị" : "Appearance"}
         </button>
       </div>
 
@@ -214,10 +219,27 @@ export function SubtitleSettingsPopover({
         </div>
       ) : (
         <div className={styles.stylePanel}>
+          <div className={cx(styles.pills, styles.presets)} role="group" aria-label={vi ? "Mẫu phụ đề" : "Subtitle presets"}>
+            {Object.entries(SUBTITLE_PRESETS).map(([name, preset]) => {
+              const active = (Object.keys(preset) as (keyof SubtitleStyle)[]).every((key) => style[key] === preset[key]);
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={active}
+                  className={cx(styles.pill, active && styles.pillActive)}
+                  onClick={() => onStyleChange(preset)}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
           <div className={styles.previewStage} aria-hidden>
             <div
               className={cx(
                 styles.previewStack,
+                style.font === "oswald" && style.edge === "outline" && overlay.cinemaOutline,
                 style.backdropMode === "none"
                   ? styles.modeNone
                   : style.backdropMode === "line"
@@ -228,16 +250,16 @@ export function SubtitleSettingsPopover({
               )}
               style={subtitleVars(style)}
             >
-              <span className={styles.previewLine}>“The journey is just beginning.”</span>
+              <span className={styles.previewLine}>{vi ? "Hành trình chỉ vừa bắt đầu." : "The journey is just beginning."}</span>
             </div>
           </div>
 
           <div className={styles.styleColumns}>
             <div className={styles.col}>
-              <div className={styles.colTitle}>Text</div>
+              <div className={styles.colTitle}>{vi ? "Chữ" : "Text"}</div>
 
               <MiniSlider
-                label="Text size"
+                label={vi ? "Cỡ chữ" : "Text size"}
                 value={style.sizePct}
                 min={75}
                 max={175}
@@ -247,10 +269,11 @@ export function SubtitleSettingsPopover({
               />
 
               <PillRow<SubFont>
-                label="Font"
+                label={vi ? "Phông chữ" : "Font"}
                 value={style.font}
                 options={[
-                  { value: "sans", label: "Sans" },
+                  { value: "oswald", label: "Oswald" },
+                  { value: "sans", label: "Inter" },
                   { value: "serif", label: "Serif" },
                   { value: "mono", label: "Mono" },
                 ]}
@@ -258,17 +281,18 @@ export function SubtitleSettingsPopover({
               />
 
               <PillRow<SubWeight>
-                label="Weight"
+                label={vi ? "Độ đậm" : "Weight"}
                 value={style.weight}
                 options={[
-                  { value: "normal", label: "Regular" },
-                  { value: "bold", label: "Bold" },
+                  { value: "normal", label: vi ? "Thường" : "Regular" },
+                  { value: "medium", label: vi ? "Vừa" : "Medium" },
+                  { value: "bold", label: vi ? "Đậm" : "Bold" },
                 ]}
                 onChange={(v) => patch("weight", v)}
               />
 
               <div className={styles.row}>
-                <span className={styles.rowLabel}>Color</span>
+                <span className={styles.rowLabel}>{vi ? "Màu chữ" : "Color"}</span>
                 <div className={styles.swatches}>
                   {(
                     [
@@ -292,7 +316,7 @@ export function SubtitleSettingsPopover({
               </div>
 
               <MiniSlider
-                label="Text opacity"
+                label={vi ? "Độ đục chữ" : "Text opacity"}
                 value={style.textOpacity}
                 min={70}
                 max={100}
@@ -302,27 +326,27 @@ export function SubtitleSettingsPopover({
               />
 
               <PillRow<SubEdge>
-                label="Edge"
+                label={vi ? "Viền chữ" : "Edge"}
                 value={style.edge}
                 options={[
-                  { value: "none", label: "None" },
-                  { value: "shadow", label: "Shadow" },
-                  { value: "outline", label: "Outline" },
+                  { value: "none", label: vi ? "Không" : "None" },
+                  { value: "shadow", label: vi ? "Bóng" : "Shadow" },
+                  { value: "outline", label: vi ? "Viền" : "Outline" },
                 ]}
                 onChange={(v) => patch("edge", v)}
               />
             </div>
 
             <div className={styles.col}>
-              <div className={styles.colTitle}>Backdrop &amp; Position</div>
+              <div className={styles.colTitle}>{vi ? "Nền và vị trí" : "Backdrop & Position"}</div>
 
               <PillRow<SubBackdropMode>
-                label="Backdrop"
+                label={vi ? "Nền" : "Backdrop"}
                 value={style.backdropMode}
                 options={[
-                  { value: "none", label: "None" },
-                  { value: "line", label: "Per-line" },
-                  { value: "box", label: "Box" },
+                  { value: "none", label: vi ? "Không" : "None" },
+                  { value: "line", label: vi ? "Từng dòng" : "Per-line" },
+                  { value: "box", label: vi ? "Khối" : "Box" },
                 ]}
                 onChange={(v) => patch("backdropMode", v)}
               />
@@ -330,18 +354,18 @@ export function SubtitleSettingsPopover({
               {style.backdropMode !== "none" && (
                 <>
                   <PillRow<SubBackdropPadding>
-                    label="Backdrop size"
+                    label={vi ? "Cỡ nền" : "Backdrop size"}
                     value={style.backdropPadding}
                     options={[
-                      { value: "compact", label: "Compact" },
-                      { value: "normal", label: "Normal" },
-                      { value: "large", label: "Large" },
+                      { value: "compact", label: vi ? "Nhỏ" : "Compact" },
+                      { value: "normal", label: vi ? "Vừa" : "Normal" },
+                      { value: "large", label: vi ? "Lớn" : "Large" },
                     ]}
                     onChange={(v) => patch("backdropPadding", v)}
                   />
 
                   <PillRow<SubBackdropWidth>
-                    label="Max width"
+                    label={vi ? "Độ rộng" : "Max width"}
                     value={style.backdropWidth}
                     options={[
                       { value: "compact", label: "58%" },
@@ -352,7 +376,7 @@ export function SubtitleSettingsPopover({
                   />
 
                   <MiniSlider
-                    label="Backdrop opacity"
+                    label={vi ? "Độ đục nền" : "Backdrop opacity"}
                     value={style.backdropOpacity}
                     min={0}
                     max={100}
@@ -362,22 +386,22 @@ export function SubtitleSettingsPopover({
                   />
 
                   <PillRow<SubBackdropBlur>
-                    label="Blur"
+                    label={vi ? "Làm mờ" : "Blur"}
                     value={style.backdropBlur}
                     options={[
-                      { value: "off", label: "Off" },
-                      { value: "glass", label: "Glass" },
+                      { value: "off", label: vi ? "Tắt" : "Off" },
+                      { value: "glass", label: vi ? "Kính" : "Glass" },
                     ]}
                     onChange={(v) => patch("backdropBlur", v)}
                   />
 
                   <PillRow<SubBackdropColor>
-                    label="Color"
+                    label={vi ? "Màu nền" : "Color"}
                     value={style.backdropColor}
                     options={[
-                      { value: "black", label: "Black" },
-                      { value: "charcoal", label: "Slate" },
-                      { value: "navy", label: "Navy" },
+                      { value: "black", label: vi ? "Đen" : "Black" },
+                      { value: "charcoal", label: vi ? "Xám" : "Slate" },
+                      { value: "navy", label: vi ? "Xanh đậm" : "Navy" },
                     ]}
                     onChange={(v) => patch("backdropColor", v)}
                   />
@@ -385,12 +409,12 @@ export function SubtitleSettingsPopover({
               )}
 
               <PillRow<SubPosition>
-                label="Position"
+                label={vi ? "Vị trí" : "Position"}
                 value={style.position}
                 options={[
-                  { value: "low", label: "Low" },
-                  { value: "medium", label: "Mid" },
-                  { value: "high", label: "High" },
+                  { value: "low", label: vi ? "Thấp" : "Low" },
+                  { value: "medium", label: vi ? "Giữa" : "Mid" },
+                  { value: "high", label: vi ? "Cao" : "High" },
                 ]}
                 onChange={(v) => patch("position", v)}
               />
@@ -403,7 +427,7 @@ export function SubtitleSettingsPopover({
             onClick={() => onStyleChange(DEFAULT_SUBTITLE_STYLE)}
           >
             <RotateCcw aria-hidden />
-            Reset to defaults
+            {vi ? "Khôi phục mặc định" : "Reset to defaults"}
           </button>
         </div>
       )}
@@ -467,9 +491,7 @@ function MiniSlider({
   const updateFromPointer = (e: PointerEvent<HTMLDivElement>) => {
     const el = trackRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    const ratio = playerRatio(el, e);
     const raw = min + ratio * (max - min);
     const snapped = Math.round(raw / step) * step;
     onChange(Math.min(max, Math.max(min, snapped)));

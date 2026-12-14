@@ -1,4 +1,7 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { isIPhone } from "@/components/player/iphone";
+import { useExpandedPlayer } from "@/components/player/landscape";
+import landscape from "@/components/player/landscape.module.scss";
+import { useState, useRef, useCallback } from "react";
 import { PlayerSlot } from "@/components/player/NowPlaying";
 import { artStyle } from "@/lib/art";
 import { cx } from "@/lib/cx";
@@ -11,10 +14,6 @@ const THEATER_KEY = "aureole.player.theater";
 
 // The player plays from the app's frame, not this page; fetch it with the page.
 void import("./Player");
-
-// A phone turned on its side: the player fills the screen, and goes back to
-// the page when it is turned upright again.
-const SIDEWAYS_PHONE = "(orientation: landscape) and (pointer: coarse) and (max-height: 540px)";
 
 function readTheater(): boolean {
   try {
@@ -30,7 +29,8 @@ export function WatchSurface(props: Props) {
   // Outlives each episode's player, so fullscreen carries on to the next one.
   const frameRef = useRef<HTMLDivElement>(null);
   const [theater, setTheater] = useState(readTheater);
-  const [expanded, setExpanded] = useState(() => window.matchMedia(SIDEWAYS_PHONE).matches);
+  const [expanded, setExpanded] = useExpandedPlayer();
+  const wide = isIPhone && expanded;
 
   const toggleTheater = useCallback(() => {
     setTheater((current) => {
@@ -43,28 +43,10 @@ export function WatchSurface(props: Props) {
     });
   }, []);
 
-  useEffect(() => {
-    const sideways = window.matchMedia(SIDEWAYS_PHONE);
-    const follow = () => setExpanded(sideways.matches);
-    sideways.addEventListener("change", follow);
-    return () => sideways.removeEventListener("change", follow);
-  }, []);
-
-  // While the player fills the window, the page behind it must not scroll.
-  useEffect(() => {
-    if (!expanded) return;
-    const root = document.documentElement;
-    const before = root.style.overflow;
-    root.style.overflow = "hidden";
-    return () => {
-      root.style.overflow = before;
-    };
-  }, [expanded]);
-
   return (
     <article style={artStyle(show?.name ?? item.name)}>
-      <div className={cx(styles.stage, expanded ? styles.expanded : theater && styles.theater)}>
-        <div ref={frameRef} className={styles.frame}>
+      <div className={cx(styles.stage, wide ? landscape.stage : expanded ? styles.expanded : theater && styles.theater)}>
+        <div ref={frameRef} data-landscape-player={wide || undefined} className={cx(styles.frame, wide && landscape.frame)}>
           <PlayerSlot
             spec={{
               kind: "movie",

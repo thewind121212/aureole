@@ -74,3 +74,19 @@
     opacity: 1;
   }
 }
+
+.resume {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 4;
+  left: space(3);
+  top: space(3);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: white;
+  background: color("accent");
+  @include focus-ring;
+  &:hover { background: color("accent-hover"); }
+}

@@ -224,3 +224,36 @@
     font-size: font-size("sm");
   }
 }
+
+.floating {
+  position: fixed;
+}
+
+.large {
+  height: 48px;
+  padding-inline: space(5);
+  font-size: font-size("md");
+  border-radius: radius("md");
+  background: linear-gradient(135deg, #ff5470, #ff3fa4);
+  color: white;
+
+  &:hover { background: linear-gradient(135deg, #ff6a83, #ff57b0); }
+  svg { color: inherit; }
+}
+
+.rose { --source-color: #ff547e; }
+.accent { --source-color: #{color("accent")}; }
+
+.rose, .accent {
+  border-inline-start: 3px solid var(--source-color);
+  background: color-mix(in srgb, var(--source-color) 9%, transparent);
+
+  .optionLabel {
+    font-weight: 700;
+    color: color-mix(in srgb, var(--source-color) 78%, white);
+  }
+
+  &:hover, &.focused {
+    background: color-mix(in srgb, var(--source-color) 20%, transparent);
+  }
+}

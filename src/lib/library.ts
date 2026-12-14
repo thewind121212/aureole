@@ -10,7 +10,7 @@ export const QUALITIES: readonly Quality[] = ["4K", "1080p", "720p", "480p"];
 
 export interface LibraryItem {
   /** External episodes use their own route, even when a local copy exists. */
-  explore?: { slug: string; index: number; poster: string; imdb?: string; rating?: number; original?: string };
+  explore?: { slug: string; index: number; count?: number; poster: string; imdb?: string; rating?: number; original?: string };
   id: MediaId;
   kind: "movie" | "episode";
   /** Movie title, or the episode's own title when the file names one. */
@@ -184,6 +184,7 @@ export function matchesQuery(item: LibraryItem, query: string): boolean {
 // ------------------------------------------------------------------ shows
 
 export interface ShowGroup {
+  preferredSeason?: number;
   /** The address part of the show's page: its HolyArrs id, else its name. */
   key: string;
   name: string;
@@ -238,7 +239,7 @@ export interface PendingEpisode {
   airDate: string | null;
   runtimeMins: number | null;
   still: string | null;
-  status: { kind: "download"; download: DownloadSummary } | { kind: "upcoming"; countdown: string };
+  status: { kind: "download"; download: DownloadSummary } | { kind: "upcoming"; countdown: string } | { kind: "unavailable" };
 }
 
 /**
@@ -298,8 +299,15 @@ export function seasonsWithPending(show: ShowGroup, pending: readonly PendingEpi
 }
 
 /** "Downloading 73%", "Queued", "Almost ready"... */
-export function downloadLabel(download: DownloadSummary): string {
-  const percent = Math.floor(download.progress * 100);
+export function downloadLabel(download: DownloadSummary, vi = false): string {
+  const percent = download.progress > 0 && download.progress < 0.01 ? "<1" : Math.floor(download.progress * 100);
+  if (vi) return {
+    downloading: `Đang tải ${percent}%`,
+    stalled: `Chờ nguồn · ${percent}%`,
+    paused: `Tạm dừng · ${percent}%`,
+    importing: "Đang thêm vào thư viện",
+    queued: "Đang chờ",
+  }[download.phase];
   switch (download.phase) {
     case "downloading":
       return `Downloading ${percent}%`;
@@ -315,9 +323,9 @@ export function downloadLabel(download: DownloadSummary): string {
 }
 
 /** "About 4m left" while it downloads, else nothing. */
-export function downloadTimeLeft(download: DownloadSummary): string | null {
+export function downloadTimeLeft(download: DownloadSummary, vi = false): string | null {
   if (download.phase !== "downloading" || !download.eta_secs || download.eta_secs <= 0) return null;
-  return `About ${formatDuration(download.eta_secs)} left`;
+  return vi ? `Còn khoảng ${formatDuration(download.eta_secs)}` : `About ${formatDuration(download.eta_secs)} left`;
 }
 
 /** Vietnamese-specific diacritics (Ă/Â/Đ/Ê/Ô/Ơ/Ư & stacked tone marks) for uncatalogued fallback. */
@@ -514,8 +522,8 @@ export function nextUp(episodes: readonly LibraryItem[], progressById: ReadonlyM
   if (latest && !latest.progress.finished && latest.progress.position_secs >= CONTINUE_MIN_SECS) {
     return { item: latest.item, resume: true };
   }
-  const lastFinished = episodes.findLastIndex((item) => progressById.get(item.id)?.finished);
-  const item = episodes[lastFinished + 1] ?? episodes[0];
+  const next = latest?.progress.finished ? episodes[episodes.indexOf(latest.item) + 1] : latest?.item;
+  const item = next ?? episodes.find(ep => !progressById.get(ep.id)?.finished) ?? episodes[0];
   return item ? { item, resume: false } : null;
 }
 
@@ -537,4 +545,19 @@ export function episodeAfter(items: readonly LibraryItem[], item: LibraryItem): 
   if (!show) return null;
   const index = show.episodes.findIndex((episode) => episode.id === item.id);
   return show.episodes[index + 1] ?? null;
+}
+
+// A season pack is a single transfer even if it covers ten episodes.
+export function seasonTransfer(downloads: readonly DownloadSummary[], titleId: number | undefined, season: number) {
+  if (titleId == null) return undefined;
+  const group = groupDownloads(downloads.filter(d => d.title_id === titleId &&
+    d.episodes.some(ep => ep.season === season)))[0];
+  if (!group) return undefined;
+  if (group.downloads.length === 1) return group.lead;
+  return {
+    ...group.lead,
+    progress: downloadGroupProgress(group),
+    bytes_per_sec: group.downloads.reduce((sum, d) => sum + d.bytes_per_sec, 0),
+    eta_secs: null,
+  };
 }

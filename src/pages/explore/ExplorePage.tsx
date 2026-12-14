@@ -1072,7 +1072,7 @@ export function ExplorePage({
                     options={[
                       { value: "all", label: language === "vi" ? "Mọi nguồn" : "All sources" },
                       { value: "library", label: language === "vi" ? "Trong thư viện" : "In library" },
-                      { value: "online", label: language === "vi" ? "Xem trực tuyến" : "Online" },
+                      { value: "online", label: language === "vi" ? "Có thể tải" : "Downloadable" },
                       { value: "request", label: language === "vi" ? "Cần tải về" : "Request only" },
                     ]}
                     value={availability}

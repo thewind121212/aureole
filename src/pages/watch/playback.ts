@@ -40,6 +40,7 @@ export interface PlaybackOptions {
 export interface PlaybackEvents {
   onPhase: (phase: Phase) => void;
   onSession: (session: SessionResponse) => void;
+  onBeforeDetach?: () => void;
   onSubtitles?: (state: SubtitleState) => void;
   onActiveCues?: (cues: string[]) => void;
   onProgressSaved?: (positionSecs: number) => void;
@@ -161,6 +162,7 @@ export class Playback {
     video.addEventListener("canplay", this.onCanPlay);
     video.textTracks.addEventListener("change", this.onTextTracksChange);
     video.textTracks.addEventListener("addtrack", this.onAddTextTrack);
+    document.addEventListener("fullscreenchange", this.onFullscreenChange);
     video.addEventListener("webkitbeginfullscreen", this.onNativeFullscreenBegin);
     video.addEventListener("webkitendfullscreen", this.onNativeFullscreenEnd);
     window.addEventListener("pagehide", this.onPageHide);
@@ -214,6 +216,7 @@ export class Playback {
     video.removeEventListener("canplay", this.onCanPlay);
     video.textTracks.removeEventListener("change", this.onTextTracksChange);
     video.textTracks.removeEventListener("addtrack", this.onAddTextTrack);
+    document.removeEventListener("fullscreenchange", this.onFullscreenChange);
     video.removeEventListener("webkitbeginfullscreen", this.onNativeFullscreenBegin);
     video.removeEventListener("webkitendfullscreen", this.onNativeFullscreenEnd);
     window.removeEventListener("pagehide", this.onPageHide);
@@ -398,6 +401,7 @@ export class Playback {
     window.clearTimeout(this.remuxSeekTimer);
     this.remuxSeekTimer = undefined;
     this.remuxSeekSeq += 1;
+    if (this.hls) this.events.onBeforeDetach?.();
     this.destroyHls();
     this.unbindCueTrack();
     this.clearDirectSubtitles();
@@ -734,7 +738,7 @@ export class Playback {
   };
 
   private readActiveCues(): void {
-    if (this.usesNativeHls() || !this.boundCueTrack) {
+    if (!this.boundCueTrack) {
       this.emitActiveCues([]);
       return;
     }
@@ -765,7 +769,7 @@ export class Playback {
   private applySubtitleChoice(): void {
     const wanted = this.activeSubtitle();
     // Our overlay is not seen over the iPhone's own player, so the browser draws the cues there.
-    const useCustomOverlay = !this.usesNativeHls() && !this.nativeFullscreen;
+    const useCustomOverlay = !this.nativeFullscreen;
     if (this.hls) {
       const tracks = this.hls.subtitleTracks;
       if (tracks.length === 0) {
@@ -798,6 +802,7 @@ export class Playback {
       }
       let matchedTextTrack: TextTrack | null = null;
       for (const track of tracks) {
+        if (track.kind !== "subtitles" && track.kind !== "captions") continue;
         const isWanted = Boolean(wanted && track.label === wanted.label);
         if (isWanted) {
           track.mode = useCustomOverlay ? "hidden" : "showing";
@@ -937,7 +942,7 @@ export class Playback {
 
   /** The viewer picked subtitles in native fullscreen controls (Safari iOS): remember it. */
   private readonly onTextTracksChange = () => {
-    if (!this.subtitlesApplied || !(this.usesNativeHls() || this.nativeFullscreen)) return;
+    if (!this.subtitlesApplied || !this.nativeFullscreen) return;
     const showing = [...this.video.textTracks].find(
       (track) => track.mode === "showing" && (track.kind === "subtitles" || track.kind === "captions"),
     );
@@ -946,6 +951,11 @@ export class Playback {
     if (choice !== this.subtitleChoice) {
       this.selectSubtitleTrack(choice);
     }
+  };
+
+  private readonly onFullscreenChange = () => {
+    if (document.fullscreenElement === this.video) this.onNativeFullscreenBegin();
+    else if (this.nativeFullscreen) this.onNativeFullscreenEnd();
   };
 
   private readonly onNativeFullscreenBegin = () => {

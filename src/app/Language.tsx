@@ -299,6 +299,7 @@ export function label(text: string, language: Language) {
   if (language === "vi") {
     if (/^Season \d+$/i.test(text)) return text.replace(/^Season/i, "Mùa");
     if (/^\d+ seasons?$/i.test(text)) return text.replace(/seasons?/i, "mùa");
+    if (/^\d+ downloaded$/i.test(text)) return text.replace(/downloaded/i, "tập đã tải");
   }
   if (language === "en" && text === "Giả Tượng") return "Fantasy";
   if (language === "en") return english.get(text.toLowerCase()) ?? text;

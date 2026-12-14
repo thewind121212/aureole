@@ -1,9 +1,10 @@
+import { useCurrentUser } from "@/app/CurrentUser";
+import { FilmResults } from "./FilmResults";
 import { Local } from "@/app/Language";
 import { ExploreGridSkeleton } from "../explore/ExploreSkeletons";
 import { useLocation, useSearchParams } from "react-router";
 import { Notice } from "@/components/feedback/Notice";
-import { DownloadingPosterCard } from "@/components/media/DownloadingPosterCard";
-import { MediaCard } from "@/components/media/MediaCard";
+import { ExploreCard as MediaCard } from "../explore/AvailableCard";
 import { MediaRail } from "@/components/media/MediaRail";
 import { Button } from "@/components/ui/Button";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
@@ -19,16 +20,25 @@ import type { ExploreKind } from "@/api";
 export function SearchPage() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const q = params.get("q")?.trim() ?? "";
+  const { user } = useCurrentUser();
+  const taste = params.get("mode") === "taste";
+  const prompt = location.state?.owner === user?.id ? location.state?.prompt : "";
+  const q = taste ? (typeof prompt === "string" ? prompt.trim() : "") : params.get("q")?.trim() ?? "";
   const kind = KIND_CHOICES.find((k) => k.value === params.get("kind"))?.value ?? "all";
   return (
     <div className={cx("container", styles.page)}>
-      <GlobalSearch key={q} initial={q} />
-      <h1 className={styles.title}>{q ? "Results for “" + q + "”" : "Search"}</h1>
-      {q && (
+      <GlobalSearch key={JSON.stringify([taste, q])} initial={q} taste={taste} />
+      {taste ? (
+        <FilmResults key={location.key} prompt={q} />
+      ) : (
         <>
-          <ChoiceGroup choices={KIND_CHOICES} value={kind} label="Format" onChange={(kind) => setParams({ q, kind })} />
-          <Results key={location.key} q={q} kind={kind} />
+          <h1 className={styles.title}>{q ? "Results for “" + q + "”" : "Search"}</h1>
+          {q && (
+            <>
+              <ChoiceGroup choices={KIND_CHOICES} value={kind} label="Format" onChange={(kind) => setParams({ q, kind })} />
+              <Results key={location.key} q={q} kind={kind} />
+            </>
+          )}
         </>
       )}
     </div>
@@ -48,13 +58,7 @@ function Results({ q, kind }: { q: string; kind: ExploreKind }) {
       )}
       {downloads.length > 0 && (
         <MediaRail title="Downloading" total={downloads.length} shape="poster-lg">
-          {downloads.map(({ card, group }) =>
-            group ? (
-              <DownloadingPosterCard key={group.titleId} group={group} />
-            ) : (
-              <MediaCard key={card.id} data={card} size="lg" />
-            ),
-          )}
+          {downloads.map(({ card }) => <MediaCard key={card.id} data={card} size="lg" />)}
         </MediaRail>
       )}
       {more.length > 0 && (

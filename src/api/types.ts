@@ -62,6 +62,7 @@ export interface ShowcaseTitle {
 
 /** A HolyArrs movie or show that has files in the library. */
 export interface TitleSummary {
+  holyarrs_url?: string;
   name_vi?: string;
   /** Source title for matching after choosing a localized display name. */
   source_name?: string;
@@ -84,6 +85,8 @@ export interface TitleSummary {
   imdb_id: string | null;
   trailer_key: string | null;
   cast: PersonSummary[];
+  season_episodes?: Record<number, number[]>;
+  online_seasons?: Record<number, string>;
   upcoming_episodes?: UpcomingEpisodeSummary[];
 }
 
@@ -303,6 +306,7 @@ export interface DownloadEpisodeSummary {
 
 /** One download HolyArrs is working on, for a movie or episodes of one show. */
 export interface DownloadSummary {
+  tmdb_id?: string;
   title_id: number;
   kind: TitleKind;
   name: string;
@@ -607,13 +611,6 @@ export interface HolyArrsTitleStatus {
   download_progress?: number;
 }
 
-export interface HolyArrsRequestResult {
-  status: "added" | "searching" | "already_in_library" | string;
-  holyarrs_id?: number;
-  holyarrs_url?: string;
-  message: string;
-}
-
 export interface ExploreRadioResponse {
   cast?: PersonSummary[];
   person_ids?: Record<string, string>;
@@ -744,3 +741,18 @@ export interface ExploreDownloadSnapshot {
   queued: ExploreDownloadJob[];
   recent: ExploreDownloadJob[];
 }
+
+export type FilmFormat = "any" | "movie" | "tv";
+export type FilmSearch =
+  | { status: "pending"; id: string }
+  | { status: "failed" | "busy" }
+  | { status: "ready"; ranking_lens: string; items: Array<{
+      title: ExploreTitle;
+      rank: number;
+      cand_id: string;
+      match_score: number | null;
+      imdb_rating: number | null;
+      badge: string;
+      why: string;
+      difference: string;
+    }> };

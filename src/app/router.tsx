@@ -2,7 +2,7 @@ import { StreamingPage } from "@/pages/explore/StreamingPage";
 import { streamingService } from "@/pages/explore/StreamingRail";
 import { SettingsPage } from "@/pages/account/SettingsPage";
 import { PlayerError } from "./PlayerError";
-import { createBrowserRouter, Navigate, useLocation } from "react-router";
+import { createBrowserRouter, Navigate, redirect, useLocation } from "react-router";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { AppShell } from "@/components/layout/AppShell";
 import { ChoosePasswordPage } from "@/pages/account/ChoosePasswordPage";
@@ -89,9 +89,7 @@ export const router = createBrowserRouter([
           },
           {
             path: "explore/:slug/play",
-            hydrateFallbackElement: <FullPageLoader label="Opening the player" />,
-            errorElement: <PlayerError />,
-            lazy: async () => ({ Component: (await import("@/pages/explore/ExplorePlayerPage")).ExplorePlayerPage }),
+            loader: ({ params }) => redirect(paths.exploreRadio(params.slug!)),
           },
           { path: "vietnam", element: <Navigate to={paths.home} replace /> },
           { path: "vietnam/*", element: <Navigate to={paths.home} replace /> },

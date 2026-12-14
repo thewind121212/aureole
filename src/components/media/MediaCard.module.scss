@@ -71,12 +71,26 @@
 
 .rightBadges {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: space(1);
 }
 
-// More of this title is still downloading: the same rose as the downloading cards,
-// shaped like the other poster badges.
+ .owned, .available {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(10, 10, 16, .88);
+  color: color("accent-hover");
+  border: 1px solid currentColor;
+  svg { width: 14px; height: 14px; stroke-width: 2.5; }
+}
+.available { color: #ff7799; }
+.transfer > div { background: #48adff; }
+
 @keyframes downloadingNudge {
   0%,
   100% {
@@ -93,11 +107,11 @@
   gap: 4px;
   height: 20px;
   padding-inline: 6px space(2);
-  border: 1px solid rgba(255, 84, 112, 0.7);
+  border: 1px solid rgba(72, 173, 255, 0.7);
   border-radius: radius("sm");
-  background: rgba(40, 8, 18, 0.72);
+  background: rgba(6, 38, 74, 0.92);
   backdrop-filter: blur(6px);
-  color: #ff8fa3;
+  color: #83ccff;
   font-size: font-size("2xs");
   font-weight: 600;
   letter-spacing: 0.06em;

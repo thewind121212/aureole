@@ -4,7 +4,9 @@ import { useActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { showCard } from "@/components/media/cardModels";
 import { ContinueCard } from "@/components/media/ContinueCard";
-import { MediaCard } from "@/components/media/MediaCard";
+import { ExploreCard as MediaCard } from "../explore/AvailableCard";
+import { favorites } from "@/components/media/Favorite";
+import { useLanguage } from "@/app/Language";
 import { MediaRail } from "@/components/media/MediaRail";
 import { RailSkeleton } from "@/components/media/RailSkeleton";
 import { Notice } from "@/components/feedback/Notice";
@@ -18,7 +20,9 @@ import styles from "./HomePage.module.scss";
 
 export function HomePage() {
   const { status, error, reload, library, forgetProgress } = useSearchLibrary();
-  const { isSuperAdmin } = useCurrentUser();
+  const { isSuperAdmin, user } = useCurrentUser();
+  const vi = useLanguage().language === "vi";
+  const [saved] = useState(() => favorites(user?.id));
   const activity = useActivity();
   const [forgetting, setForgetting] = useState<string | null>(null);
   const [forgetFailed, setForgetFailed] = useState<string | null>(null);
@@ -81,6 +85,11 @@ export function HomePage() {
                 </Notice>
               )}
             </div>
+          )}
+          {saved.length > 0 && (
+            <MediaRail title={vi ? "Yêu thích" : "Favorites"} total={saved.length}>
+              {saved.map(({ key, card }) => <MediaCard key={key} data={card} size="lg" />)}
+            </MediaRail>
           )}
           <ChapterScanBanner scan={activity?.chapter_scan} />
         </>

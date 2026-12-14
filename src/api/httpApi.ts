@@ -2,6 +2,7 @@ import type { AureoleApi } from "./contract";
 import { apiFetch } from "./http";
 import type {
   ActivityResponse,
+  FilmSearch,
   AdminSessionResponse,
   CatalogStatusResponse,
   ExploreBecauseResponse,
@@ -16,7 +17,6 @@ import type {
   ExploreSeasonEpisodesResponse,
   ExploreSuggestionsResponse,
   ExploreTastePrefs,
-  HolyArrsRequestResult,
   LiveChannelsResponse,
   LiveGuideResponse,
   LiveWatchResponse,
@@ -127,6 +127,9 @@ export const httpApi: AureoleApi = {
     const suffix = query.size > 0 ? `?${query}` : "";
     return apiFetch<ExploreCatalogResponse>(`/api/explore/catalog${suffix}`, { signal });
   },
+  filmSearch: (prompt, format, signal) =>
+    apiFetch<FilmSearch>("/api/explore/filmrec", { method: "POST", json: { prompt, format }, signal }),
+  filmSearchStatus: (job, signal) => apiFetch<FilmSearch>(`/api/explore/filmrec/${id(job)}`, { signal }),
   exploreForYou: (limit = 20, signal) =>
     apiFetch<ExploreForYouResponse>(`/api/explore/for-you?limit=${limit}`, { signal }),
   exploreSuggestions: (signal) =>
@@ -152,8 +155,6 @@ export const httpApi: AureoleApi = {
   exploreWhatsNew: (signal) =>
     apiFetch<ExploreWhatsNewResponse>("/api/explore/whats-new?days=7&limit=24", { signal }),
   exploreSurprise: (kind = "all", signal) => apiFetch<{ slug: string }>(`/api/explore/surprise?kind=${encodeURIComponent(kind)}`, { signal }),
-  exploreRequestHolyArrs: (payload) =>
-    apiFetch<HolyArrsRequestResult>("/api/explore/holyarrs/request", { method: "POST", json: payload }),
   exploreDownload: (payload) =>
     apiFetch<ExploreDownloadJob>("/api/explore/download", { method: "POST", json: payload }),
   exploreCancelDownload: (jobId) =>

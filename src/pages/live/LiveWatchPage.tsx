@@ -1,3 +1,6 @@
+import { isIPhone } from "@/components/player/iphone";
+import { useExpandedPlayer } from "@/components/player/landscape";
+import landscape from "@/components/player/landscape.module.scss";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, RotateCw, Search } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -32,6 +35,7 @@ void import("./LivePlayer");
 export function LiveWatchPage() {
   const { channelId = "" } = useParams();
   const navigate = useNavigate();
+  const [expanded, setExpanded] = useExpandedPlayer(false);
   const { status, data, error, reload, now } = useLiveChannels();
   const channels = useMemo(() => data?.channels ?? [], [data]);
   const found = channels.find((candidate) => candidate.id === channelId);
@@ -94,13 +98,13 @@ export function LiveWatchPage() {
   const onAir = onAirAt(channel, now);
   return (
     <>
-      <div className={styles.stage}>
-        <div className={styles.frame}>
+      <div className={cx(styles.stage, expanded && landscape.stage)}>
+        <div data-landscape-player={isIPhone && expanded || undefined} className={cx(styles.frame, expanded && landscape.frame)}>
           <PlayerSlot
             spec={{
               kind: "live",
               path: paths.liveChannel(channel.id),
-              props: { channel, programme: onAir.now, onStep: step, onNumber: pickNumber },
+              props: { channel, expanded, setExpanded, programme: onAir.now, onStep: step, onNumber: pickNumber },
             }}
           />
         </div>

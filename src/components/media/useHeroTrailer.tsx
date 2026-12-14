@@ -1,3 +1,5 @@
+import { autoplayTrailers } from "./trailerPrefs";
+import { isIPhone, useIPhoneBackground } from "@/components/player/iphone";
 import { useEffect, useState } from "react";
 import { Clapperboard, Maximize2, Minimize2, Volume2, VolumeX, X } from "lucide-react";
 import buttonStyles from "@/components/ui/Button.module.scss";
@@ -16,15 +18,28 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
   }>({ id, mode: "waiting", muted: true });
   if (preview.id !== id) setPreview({ id, mode: "waiting", muted: true });
   const mode = preview.id === id ? preview.mode : "waiting";
-  const manual = mode === "waiting" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [autoplay] = useState(autoplayTrailers);
+  const manual = mode === "waiting" && !autoplay;
   const ready = preview.id === id && preview.ready;
   const trailerMuted = preview.muted;
   const showTrailer = id !== undefined && mode === "playing";
   useEffect(() => {
-    if (id === undefined || mode !== "waiting" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setTimeout(() => setPreview({ id, mode: "playing", muted: true }), 1600);
-    return () => clearTimeout(timer);
-  }, [id, mode]);
+    if (id === undefined || mode !== "waiting" || manual) return;
+    let timer: number;
+    function schedule() {
+      window.clearTimeout(timer);
+      if (isIPhone && document.hidden) return;
+      timer = window.setTimeout(() => {
+        if (!isIPhone || !document.hidden) setPreview({ id, mode: "playing", muted: true });
+      }, 1600);
+    }
+    schedule();
+    if (isIPhone) document.addEventListener("visibilitychange", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [id, mode, manual]);
   const expanded = showTrailer && !!preview.expanded;
   const zoomLabel = expanded ? "Shrink trailer" : "Expand trailer";
   useEffect(() => {
@@ -38,6 +53,9 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
   function stop() {
     setPreview({ id, mode: "stopped", muted: true, ready: true });
   }
+  useIPhoneBackground(() => {
+    if (showTrailer) stop();
+  });
   function toggle() {
     if (showTrailer) stop();
     else setPreview({ id, mode: "playing", muted: false, ready: true });

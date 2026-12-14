@@ -1,3 +1,4 @@
+import { pending, useFilmSearches } from "@/app/FilmSearches";
 import { Local } from "@/app/Language";
 import { useEffect, useId, useRef, useState } from "react";
 import { Activity, LogOut, Settings } from "lucide-react";
@@ -11,7 +12,8 @@ import { useSignOut } from "@/app/useSignOut";
 import styles from "./AccountMenu.module.scss";
 
 export function AccountMenu({ user }: { user: UserResponse }) {
-  const { total } = statusCounts(useActivity());
+  const { jobs } = useFilmSearches();
+  const total = statusCounts(useActivity()).total + jobs.filter(j => pending(j) || j.unread).length;
   const { logout, signOut } = useSignOut();
   const [open, setOpen] = useState(false);
   const menuId = useId();

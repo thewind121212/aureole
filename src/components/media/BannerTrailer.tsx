@@ -1,3 +1,4 @@
+import { isIPhone, useIPhoneBackground } from "@/components/player/iphone";
 import type Hls from "hls.js";
 import { useEffect, useRef, useState } from "react";
 import { api, type TrailerResponse } from "@/api";
@@ -50,6 +51,13 @@ export function BannerTrailer({ titleId, fallbackKey, active, manual = false, ex
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  useIPhoneBackground(() => {
+    videoRef.current?.pause();
+    iframeRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+      "https://www.youtube-nocookie.com",
+    );
+  });
   const onReadyRef = useRef(onReady);
   const onUnavailableRef = useRef(onUnavailable);
   onReadyRef.current = onReady;
@@ -187,6 +195,7 @@ export function BannerTrailer({ titleId, fallbackKey, active, manual = false, ex
           autoPlay
           muted={muted}
           playsInline
+          disablePictureInPicture={isIPhone}
           loop
           onPlaying={() => {
             setVisible(true);
@@ -207,7 +216,7 @@ export function BannerTrailer({ titleId, fallbackKey, active, manual = false, ex
           className={styles.iframe}
           src={embedSrc}
           title="Trailer preview"
-          allow="autoplay; encrypted-media; picture-in-picture"
+          allow={isIPhone ? "autoplay; encrypted-media; picture-in-picture 'none'" : "autoplay; encrypted-media; picture-in-picture"}
           tabIndex={-1}
           onLoad={() => {
             const send = (message: object) => iframeRef.current?.contentWindow?.postMessage(

@@ -132,8 +132,8 @@ export function ExploreSpotlight({
             </p>
           )}
           <div className={styles.actions}>
-            {local && (
-              <ButtonLink size="lg" icon={Play} to={local.playTo ?? local.to}>
+            {local?.playTo && (
+              <ButtonLink size="lg" icon={Play} to={local.playTo}>
                 {local.actionLabel.startsWith("Resume") ? "Resume" : "Play"}
               </ButtonLink>
             )}

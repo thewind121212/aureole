@@ -1,19 +1,21 @@
+import { SeasonDownload } from "@/components/media/SeasonDownload";
 import { ImdbLink, Rating } from "@/components/media/TitleMetadata";
 import { Metadata } from "@/app/Metadata";
-import { useState } from "react";
+import { useSeriesEpisodes } from "../show/useSeriesEpisodes";
 import { Check, ChevronLeft, ChevronRight, Info } from "lucide-react";
 import { Link } from "react-router";
 import type { MediaId, ProgressResponse, TitleSummary } from "@/api";
-import { useActivity } from "@/app/Activity";
+
 import { paths, watchPath } from "@/app/paths";
 import { CastRail } from "@/components/media/CastRail";
 import { PosterArt } from "@/components/media/PosterArt";
 import { Badge } from "@/components/ui/Badge";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { cx } from "@/lib/cx";
 import { formatDuration, plural } from "@/lib/format";
-import { pendingEpisodes, seasonsWithPending, type LibraryItem, type ShowGroup } from "@/lib/library";
+import { knownSeasons } from "@/lib/series";
+import type { LibraryItem, ShowGroup } from "@/lib/library";
 import { EpisodeRow, PendingEpisodeRow } from "@/pages/show/EpisodeRow";
 import styles from "./WatchDetails.module.scss";
 
@@ -103,7 +105,7 @@ function EpisodeDetails({ item, show, progressById, prev, next }: WatchDetailsPr
           explore={item.explore}
           to={item.explore ? paths.exploreRadio(item.explore.slug) : paths.show(show.key)}
           linkLabel="Show page"
-          facts={[title?.year ? String(title.year) : null, plural(show.seasons.length, "season")]}
+          facts={[title?.year ? String(title.year) : null, plural(knownSeasons(show).length, "season")]}
         />
       </section>
 
@@ -229,19 +231,9 @@ function SeasonEpisodes({
   current: LibraryItem;
   progressById: ReadonlyMap<MediaId, ProgressResponse>;
 }) {
-  const [season, setSeason] = useState(() => String(current.season ?? show.seasons[0] ?? 1));
-  const downloads = useActivity()?.downloads ?? [];
-  const pending = pendingEpisodes(show, downloads);
-  const allSeasons = seasonsWithPending(show, pending);
+  const series = useSeriesEpisodes(show, progressById, current.season);
+  const { season, rows } = series;
   const backdrop = show.title?.backdrop_url ?? show.episodes.find((e) => e.still)?.still ?? null;
-  const rows = [
-    ...show.episodes
-      .filter((episode) => String(episode.season) === season)
-      .map((episode) => ({ kind: "available" as const, number: episode.episode ?? 0, episode })),
-    ...pending
-      .filter((ep) => String(ep.season) === season)
-      .map((ep) => ({ kind: "pending" as const, number: ep.episode, episode: ep })),
-  ].sort((a, b) => a.number - b.number);
 
   return (
     <section className={cx("container", styles.episodes)} aria-labelledby="watch-episodes-title">
@@ -249,28 +241,21 @@ function SeasonEpisodes({
         <h2 id="watch-episodes-title" className={styles.episodesTitle}>
           Episodes
         </h2>
-        {allSeasons.length > 1 && (
-          <ChoiceGroup
-            label="Season"
-            value={season}
-            onChange={setSeason}
-            choices={allSeasons.map((number) => ({
-              value: String(number),
-              label: number === 0 ? "Specials" : `Season ${number}`,
-              count:
-                show.episodes.filter((episode) => episode.season === number).length +
-                pending.filter((ep) => ep.season === number).length,
-            }))}
-          />
+        {series.choices.length > 1 && (
+          <ChoiceGroup label="Season" value={String(season)} onChange={series.select} choices={series.choices} />
         )}
+        <SeasonDownload key={season} season={season} holyUrl={show.title?.holyarrs_url}
+          titleId={show.title?.id} slug={series.downloadSlug} complete={series.complete} />
       </div>
+      {series.loading && <p role="status">Loading…</p>}
+      {series.failed && <Button variant="secondary" onClick={series.retry}>Retry</Button>}
       <ol key={season} className={styles.list}>
         {rows.map((row) =>
           row.kind === "available" ? (
             <li key={row.episode.id}>
               <EpisodeRow
                 episode={row.episode}
-                progress={progressById.get(row.episode.id)}
+                progress={series.progress.get(row.episode.id)}
                 current={row.episode.id === current.id}
                 replace
               />

@@ -1,3 +1,4 @@
+import "@fontsource-variable/oswald";
 import type { CSSProperties, ReactNode } from "react";
 import { cx } from "@/lib/cx";
 import type { SubtitleStyle } from "./playerPrefs";
@@ -17,6 +18,7 @@ const BACKDROP_COLORS: Record<SubtitleStyle["backdropColor"], string> = {
 };
 
 const FONT_FAMILIES: Record<SubtitleStyle["font"], string> = {
+  oswald: '"Oswald Variable", "Inter Variable", sans-serif',
   sans: '"Inter Variable", "Inter", system-ui, -apple-system, sans-serif',
   serif: 'Georgia, "Times New Roman", serif',
   mono: 'ui-monospace, "JetBrains Mono", Menlo, monospace',
@@ -84,7 +86,10 @@ export function subtitleVars(style: SubtitleStyle): CSSProperties {
   return {
     "--sub-scale": String(style.sizePct / 100),
     "--sub-font": FONT_FAMILIES[style.font],
-    "--sub-weight": style.weight === "bold" ? "650" : "450",
+    "--sub-weight": style.weight === "medium" ? "460" : style.weight === "bold" ? "650" : style.font === "oswald" ? "400" : "450",
+    "--sub-base": style.font === "oswald" ? "clamp(17px, min(3.6cqw, 6.4cqh), 96px)" : undefined,
+    "--sub-preview": style.font === "oswald" ? "1.32rem" : undefined,
+    "--sub-gap": style.font === "oswald" ? "0" : undefined,
     "--sub-color": `rgba(${textRgb}, ${style.textOpacity / 100})`,
     "--sub-bg": `rgba(${bgRgb}, ${bgAlpha})`,
     "--sub-pad": PADDINGS[style.backdropPadding],
@@ -132,6 +137,7 @@ export function SubtitleOverlay({ cues, style, lifted, clearance = 0, sideOpen =
       <div
         className={cx(
           styles.stack,
+          style.font === "oswald" && style.edge === "outline" && styles.cinemaOutline,
           modeClass,
           edgeClass,
           style.backdropBlur === "glass" && style.backdropMode !== "none" && style.backdropOpacity > 0 && styles.blur,

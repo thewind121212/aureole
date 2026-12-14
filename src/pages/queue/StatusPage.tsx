@@ -1,3 +1,7 @@
+import { Link } from "react-router";
+import { Sparkles } from "lucide-react";
+import { filmKey, pending, useFilmSearches } from "@/app/FilmSearches";
+import { useLanguage } from "@/app/Language";
 import { useMemo } from "react";
 import { AlertCircle, AudioWaveform, Clock, Download, Languages, PauseCircle, Play, X } from "lucide-react";
 import { api } from "@/api";
@@ -25,6 +29,8 @@ import styles from "./StatusPage.module.scss";
 export function StatusPage() {
   const { activity, stale, refresh } = useActivityStatus();
   const counts = statusCounts(activity);
+  const searches = useFilmSearches();
+  const total = counts.total + searches.jobs.filter(pending).length;
   const scan = activity?.chapter_scan;
   const translate = activity?.subtitle_translate;
   const rophim = activity?.explore_downloads;
@@ -58,8 +64,8 @@ export function StatusPage() {
         title="Status"
         subtitle={
           activity
-            ? counts.total
-              ? `${plural(counts.total, "pending task")} across your library`
+            ? total
+              ? `${plural(total, "pending task")} across your library`
               : "No pending tasks in your library."
             : stale
               ? "Status unavailable."
@@ -71,6 +77,7 @@ export function StatusPage() {
           </Button>
         }
       />
+      {searches.jobs.length > 0 && <SearchHistory />}
       {stale && (
         <p role="alert">
           {activity ? "Showing the last available update. " : ""}Couldn’t refresh status. Retrying automatically.
@@ -460,5 +467,34 @@ export function StatusPage() {
         </section>
       )}
     </div>
+  );
+}
+
+function SearchHistory() {
+  const vi = useLanguage().language === "vi";
+  const { jobs, owner, dismiss } = useFilmSearches();
+  return (
+    <section className={styles.panel} aria-label={vi ? "Gợi ý theo gu" : "Film searches"}>
+      <div className={styles.panelTitle}>
+        <Sparkles aria-hidden />
+        <h2>{vi ? "Gợi ý theo gu" : "Film searches"}</h2>
+      </div>
+      {jobs.map(job => {
+        const { prompt, format, result } = job;
+        const label = pending(job) ? (vi ? "Đang tìm" : "Finding picks") :
+          result?.status === "ready" ? (vi ? `${result.items.length} phim · Xem kết quả` : `${result.items.length} picks · View results`) :
+            (vi ? "Chưa có kết quả · Xem chi tiết" : "Search failed · View details");
+        return (
+          <div className={styles.searchItem} key={filmKey(prompt, format)}>
+            <Link to={paths.tasteSearch} state={{ owner, prompt, format }}>
+              <strong>{prompt}</strong>
+              <span>{format === "tv" ? (vi ? "Phim bộ" : "TV") : format === "movie" ? (vi ? "Phim lẻ" : "Movies") : (vi ? "Tất cả" : "All")} · {label}</span>
+            </Link>
+            {job.unread && <Badge tone="accent">{vi ? "Mới" : "New"}</Badge>}
+            {!pending(job) && <Button variant="ghost" size="sm" icon={X} aria-label={vi ? "Xóa khỏi lịch sử" : "Remove from history"} onClick={() => dismiss(job)} />}
+          </div>
+        );
+      })}
+    </section>
   );
 }

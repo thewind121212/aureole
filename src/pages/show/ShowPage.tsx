@@ -1,28 +1,32 @@
+import { Favorite } from "@/components/media/Favorite";
+import { showCard } from "@/components/media/cardModels";
+import { SeasonDownload } from "@/components/media/SeasonDownload";
+import { useSeriesEpisodes } from "./useSeriesEpisodes";
 import { ImdbLink, Rating } from "@/components/media/TitleMetadata";
-import { Local } from "@/app/Language";
+import { Local, useLanguage } from "@/app/Language";
 import { Skeleton } from "@/components/ui/Skeleton";
 import episode from "./EpisodeRow.module.scss";
 import { HeroSummary } from "@/components/media/HeroSummary";
 import { useState } from "react";
-import { ArrowDownToLine, Languages, Play, RotateCw, Trash2 } from "lucide-react";
+import { ListVideo, Languages, Play, RotateCw, Trash2 } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { api, type MediaId, type ProgressResponse } from "@/api";
 import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
-import { paths } from "@/app/paths";
+import { paths, watchPath } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { HeroSkeleton } from "@/components/media/HeroSkeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
 import { CastRail, CastRailSkeleton } from "@/components/media/CastRail";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonAnchor, ButtonLink } from "@/components/ui/Button";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { useLibrary } from "@/hooks/useLibrary";
 import { artStyle } from "@/lib/art";
 import { cx } from "@/lib/cx";
-import { plural } from "@/lib/format";
-import { nextUp, pendingEpisodes, seasonsWithPending, type ShowGroup } from "@/lib/library";
+import { formatBytes, plural } from "@/lib/format";
+import { nextUp, downloadTimeLeft, type ShowGroup } from "@/lib/library";
 import { clearExploreSessionCache } from "@/pages/explore/exploreCache";
 import { findTranslateJob } from "@/pages/queue/chapterScan";
 import { EpisodeRow, PendingEpisodeRow } from "./EpisodeRow";
@@ -83,7 +87,7 @@ export function ShowPage() {
       </div>
     );
   }
-  return <ShowDetails show={show} progressById={library.progressById} onDeleted={reload} />;
+  return <ShowDetails key={show.key} show={show} progressById={library.progressById} onDeleted={reload} />;
 }
 
 interface ShowDetailsProps {
@@ -96,14 +100,15 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
   const navigate = useNavigate();
   const { isSuperAdmin } = useCurrentUser();
   const title = show.title;
+  const vi = useLanguage().language === "vi";
+  const series = useSeriesEpisodes(show, progressById);
+  const { season, rows: seasonRows, transfer } = series;
   const up = nextUp(show.episodes, progressById);
-  const [season, setSeason] = useState(() => String(up?.item.season ?? show.seasons[0] ?? 1));
   const backdrop = title?.backdrop_url ?? show.episodes.find((e) => e.still)?.still ?? null;
   const [logoFailed, setLogoFailed] = useState(false);
   const trailer = useHeroTrailer(title?.trailer_key || title?.tmdb_id ? title.id : undefined, title?.trailer_key);
   const activity = useActivity();
   const refreshActivity = useRefreshActivity();
-  const downloads = activity?.downloads ?? [];
   const subtitleTranslate = activity?.subtitle_translate;
   const translateConfigured = Boolean(subtitleTranslate?.configured);
   const [translateNotice, setTranslateNotice] = useState<string | null>(null);
@@ -128,7 +133,7 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
 
   const handleTranslateSeason = async () => {
     const targets = seasonRows
-      .filter((row): row is Extract<typeof row, { kind: "available" }> => row.kind === "available")
+      .filter((row): row is Extract<typeof row, { kind: "available" }> => row.kind === "available" && !row.episode.explore)
       .map((row) => row.episode)
       .filter((ep) => {
         const job = findTranslateJob(subtitleTranslate, ep.id);
@@ -155,17 +160,6 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
       setTranslateNotice("No English text subtitles were found in this season.");
     }
   };
-  const pending = pendingEpisodes(show, downloads);
-  const downloadingCount = pending.filter((ep) => ep.status.kind === "download").length;
-  const allSeasons = seasonsWithPending(show, pending);
-  const seasonRows = [
-    ...show.episodes
-      .filter((episode) => String(episode.season) === season)
-      .map((episode) => ({ kind: "available" as const, number: episode.episode ?? 0, episode })),
-    ...pending
-      .filter((ep) => String(ep.season) === season)
-      .map((ep) => ({ kind: "pending" as const, number: ep.episode, episode: ep })),
-  ].sort((a, b) => a.number - b.number);
   const years = title?.year ?? show.episodes[0]?.year;
 
   return (
@@ -189,14 +183,8 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
 
         <ul className={hero.meta}>
           {years && <li>{years}</li>}
-          <li>{plural(show.seasons.length, "season")}</li>
-          <li>{plural(show.episodes.length, "episode")} on this server</li>
-          {downloadingCount > 0 && (
-            <li className={styles.downloading}>
-              <ArrowDownToLine aria-hidden />
-              {downloadingCount} downloading
-            </li>
-          )}
+          <li>{vi ? series.choices.length + " mùa" : plural(series.choices.length, "season")}</li>
+          <li>{vi ? show.episodes.length + " tập đã tải" : plural(show.episodes.length, "episode") + " on this server"}</li>
           <li><Rating score={title?.score} /></li>
           {show.quality && <li className={styles.quality}>{show.quality}</li>}
           <li><ImdbLink id={title?.imdb_id} name={title?.source_name || show.name} /></li>
@@ -214,11 +202,13 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
 
         <div className={hero.actions}>
           {up && (
-            <ButtonLink to={paths.watch(up.item.id)} size="lg" icon={Play}>
-              {up.resume ? "Resume" : "Play"} {up.item.episodeCode}
+            <ButtonLink to={watchPath(up.item)} size="lg" icon={Play}>
+              {up.resume ? (vi ? "Tiếp tục" : "Resume") : (vi ? "Phát" : "Play")} {up.item.episodeCode}
             </ButtonLink>
           )}
+          <ButtonAnchor href="#episodes" size="lg" variant="secondary" icon={ListVideo}><Local text="Episodes" /></ButtonAnchor>
           {trailer.button}
+          <Favorite card={showCard(show)} kind="show" tmdb={title?.tmdb_id} />
           {isSuperAdmin && !confirmDelete && (
             <Button
               size="lg"
@@ -259,45 +249,48 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
         {deleteError && <p className={styles.deleteError}>{deleteError}</p>}
       </HeroFrame>
 
-      <section className={cx("container", styles.episodes)} aria-labelledby="episodes-title">
+      <section id="episodes" className={cx("container", styles.episodes)} aria-labelledby="episodes-title">
         <div className={styles.episodesHeader}>
           <h2 id="episodes-title" className={styles.episodesTitle}>
             <Local text="Episodes"/>
           </h2>
-          {translateConfigured && (
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={Languages}
-              disabled={queueingSeason}
-              onClick={() => void handleTranslateSeason()}
-            >
-              {queueingSeason ? "Queueing…" : "Translate season VI"}
-            </Button>
+          {series.choices.length > 1 && (
+            <ChoiceGroup label="Season" value={String(season)} choices={series.choices}
+              onChange={value => { setTranslateNotice(null); series.select(value); }} />
           )}
-          {allSeasons.length > 1 && (
-            <ChoiceGroup
-              label="Season"
-              value={season}
-              onChange={setSeason}
-              choices={allSeasons.map((number) => ({
-                value: String(number),
-                label: number === 0 ? "Specials" : `Season ${number}`,
-                count:
-                  show.episodes.filter((episode) => episode.season === number).length +
-                  pending.filter((ep) => ep.season === number).length,
-              }))}
-            />
-          )}
+          <div className={styles.episodeActions}>
+            {translateConfigured && show.episodes.some(ep => ep.season === season) && (
+              <Button
+                size="sm"
+                variant="secondary"
+                icon={Languages}
+                disabled={queueingSeason}
+                onClick={() => void handleTranslateSeason()}
+              >
+                {queueingSeason ? "Queueing…" : "Translate season VI"}
+              </Button>
+            )}
+            <SeasonDownload key={season} season={season} holyUrl={title?.holyarrs_url}
+              titleId={title?.id} slug={series.downloadSlug} complete={series.complete} />
+          </div>
         </div>
+        {transfer && <p className={styles.upNext}>
+          {[transfer.bytes_per_sec > 0 && formatBytes(transfer.bytes_per_sec) + "/s",
+            downloadTimeLeft(transfer, vi)].filter(Boolean).join(" · ")}
+        </p>}
         {translateNotice && <p className={styles.overview}>{translateNotice}</p>}
+        {series.loading && <div role="status"><Skeleton style={{ height: 90 }} /></div>}
+        {series.failed && <Button variant="secondary" onClick={series.retry} icon={RotateCw}>
+          {vi ? "Tải lại danh sách tập" : "Reload episodes"}
+        </Button>}
+        {!series.loading && !series.failed && !seasonRows.length && <Local text="Unavailable" />}
         <ol key={season} className={styles.list}>
           {seasonRows.map((row) =>
             row.kind === "available" ? (
               <li key={row.episode.id}>
                 <EpisodeRow
                   episode={row.episode}
-                  progress={progressById.get(row.episode.id)}
+                  progress={series.progress.get(row.episode.id)}
                   translateJob={findTranslateJob(subtitleTranslate, row.episode.id)}
                 />
               </li>

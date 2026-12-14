@@ -1,0 +1,30 @@
+// Safari's native player owns its orientation. Rotate the whole inline frame
+// so the controls, captions and video all share the same coordinate system.
+.stage.stage {
+  z-index: z("overlay");
+}
+
+.stage .frame {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+  background: black;
+
+  @media (orientation: portrait) {
+    inset: 0 auto auto 100%;
+    margin: 0;
+    width: 100dvh;
+    height: 100dvw;
+    transform-origin: top left;
+    transform: rotate(90deg);
+    --player-safe-left: env(safe-area-inset-top);
+    --player-safe-right: env(safe-area-inset-bottom);
+    --player-safe-top: env(safe-area-inset-right);
+    --player-safe-bottom: env(safe-area-inset-left);
+  }
+}

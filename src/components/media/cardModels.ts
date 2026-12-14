@@ -1,9 +1,11 @@
+import { knownSeasons } from "@/lib/series";
 import type { MediaId, ProgressResponse } from "@/api";
 import { paths } from "@/app/paths";
-import { formatBytes, formatClock, formatDuration, plural } from "@/lib/format";
+import { formatBytes, formatDuration, plural } from "@/lib/format";
 import {
   CONTINUE_MIN_SECS,
   headline,
+  showKey,
   nextUp,
   posterOf,
   watchedPercent,
@@ -120,21 +122,15 @@ export function itemCard(item: LibraryItem, progress?: ProgressResponse): MediaC
 
   return {
     id: item.id,
-    to: item.kind === "movie" ? paths.movie(item.id) : paths.watch(item.id),
+    inLibrary: true,
+    to: item.kind === "movie" ? paths.movie(item.id) : paths.show(showKey(item) ?? item.id),
     playTo: paths.watch(item.id),
     title,
     meta: meta.filter(Boolean),
     kindLabel: item.kind === "episode" ? "Episode" : "Movie",
     quality: item.quality,
     score: item.title?.score ?? null,
-    actionLabel:
-      item.kind === "movie"
-        ? resumable && progress
-          ? `Resume ${formatClock(progress.position_secs)}`
-          : "Details"
-        : resumable && progress
-          ? `Resume ${formatClock(progress.position_secs)}`
-          : "Play",
+    actionLabel: resumable ? "Resume" : "Details",
     art: { seed: title, title, caption: item.episodeCode ?? item.year?.toString(), src: posterOf(item) },
     progress: pct,
     progressLabel,
@@ -148,9 +144,10 @@ export function showCard(
   show: ShowGroup,
   progressById?: ReadonlyMap<MediaId, ProgressResponse>,
 ): MediaCardData {
-  const seasons = show.seasons.length;
-  const first = show.seasons[0];
-  const last = show.seasons.at(-1);
+  const known = knownSeasons(show);
+  const seasons = known.length;
+  const first = known[0];
+  const last = known.at(-1);
   const stats = showProgressStats(show, progressById);
 
   let progressLabel: string | undefined;
@@ -166,10 +163,11 @@ export function showCard(
 
   return {
     id: `show:${show.key}`,
+    inLibrary: true,
     to: paths.show(show.key),
     playTo: stats.upNext ? paths.watch(stats.upNext.item.id) : undefined,
     title: show.name,
-    meta: [plural(show.episodes.length, "episode"), plural(seasons, "season")],
+    meta: [plural(seasons, "season"), show.episodes.length + " downloaded"],
     kindLabel: "TV Show",
     quality: show.quality,
     score: show.title?.score ?? null,

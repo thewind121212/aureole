@@ -1,3 +1,4 @@
+import { autoplayTrailers, saveTrailerAutoplay } from "@/components/media/trailerPrefs";
 import { Local, useLanguage } from "@/app/Language";
 import { useState } from "react";
 import { CircleUserRound, Languages, LogOut, MonitorPlay, ShieldCheck, Users } from "lucide-react";
@@ -19,6 +20,8 @@ import styles from "./SettingsPage.module.scss";
 const speeds = PLAYBACK_SPEEDS.map((rate) => ({ value: String(rate), label: rate === 1 ? "Normal" : rate + "×" }));
 
 function PlaybackSettings() {
+  const vi = useLanguage().language === "vi";
+  const [autoplay, setAutoplay] = useState(autoplayTrailers);
   const [prefs, setPrefs] = useState(readPlayerPrefs);
   const [failed, setFailed] = useState(false);
   function update(change: Partial<PlayerPrefs>) {
@@ -55,6 +58,23 @@ function PlaybackSettings() {
           value={String(prefs.rate)}
           searchable={false}
           onChange={(rate) => update({ rate: Number(rate) })}
+        />
+      </div>
+      <div className={styles.row}>
+        <Local text="Trailer" />
+        <SelectMenu
+          label={vi ? "Đoạn giới thiệu" : "Trailer"}
+          options={[
+            { value: "on", label: vi ? "Tự phát · Tắt tiếng" : "Autoplay muted" },
+            { value: "off", label: vi ? "Chỉ khi bấm" : "Play on tap" },
+          ]}
+          value={autoplay ? "on" : "off"}
+          searchable={false}
+          onChange={(value) => {
+            const saved = saveTrailerAutoplay(value === "on");
+            setFailed(!saved);
+            if (saved) setAutoplay(value === "on");
+          }}
         />
       </div>
       {failed && <p role="alert">This browser couldn’t save your preferences.</p>}

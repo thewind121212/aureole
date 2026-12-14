@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useLanguage, label as localLabel } from "@/app/Language";
 import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, Search, X, type LucideIcon } from "lucide-react";
@@ -9,9 +10,12 @@ export interface SelectOption<T extends string> {
   value: T;
   label: string;
   hint?: string;
+  tone?: "rose" | "accent";
 }
 
 interface SelectMenuProps<T extends string> {
+  triggerLabel?: string;
+  large?: boolean;
   label: string;
   options: readonly SelectOption<T>[];
   value: T;
@@ -24,6 +28,8 @@ interface SelectMenuProps<T extends string> {
 }
 
 export function SelectMenu<T extends string>({
+  triggerLabel,
+  large,
   label,
   options,
   value,
@@ -81,7 +87,7 @@ export function SelectMenu<T extends string>({
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (!rootRef.current?.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
@@ -106,7 +112,12 @@ export function SelectMenu<T extends string>({
       panel.classList.toggle(styles.above!, up);
       const preferred = align === "left" ? rect.left : rect.right - panel.offsetWidth;
       const rightLimit = document.documentElement.clientWidth - margin - panel.offsetWidth;
-      panel.style.left = Math.max(margin, Math.min(preferred, rightLimit)) - rect.left + "px";
+      const left = Math.max(margin, Math.min(preferred, rightLimit));
+      panel.style.left = (triggerLabel ? left : left - rect.left) + "px";
+      if (triggerLabel) {
+        panel.style.top = (up ? rect.top - panel.offsetHeight - 8 : rect.bottom + 8) + "px";
+        panel.style.bottom = "auto";
+      }
     };
     position();
     (inputRef.current ?? list).focus({ preventScroll: true });
@@ -120,7 +131,7 @@ export function SelectMenu<T extends string>({
       viewport?.removeEventListener("resize", position);
       viewport?.removeEventListener("scroll", position);
     };
-  }, [open, align, options.length, showSearch]);
+  }, [open, align, options.length, showSearch, triggerLabel]);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -157,18 +168,103 @@ export function SelectMenu<T extends string>({
     }
   }
 
+  // Download menus can sit inside an animated episode row or a clipped hero.
+  const panel = open && (
+    <div
+      ref={menuRef}
+      className={cx(styles.menu, triggerLabel && styles.floating, styles[align], showSearch && styles.searchable)}
+      onKeyDown={handleKey}
+    >
+      {showSearch && (
+        <div className={styles.search}>
+          <Search aria-hidden />
+          <input
+            ref={inputRef}
+            role="combobox"
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={`Search ${label.toLowerCase()}`}
+            placeholder={`Search ${label.toLowerCase()}…`}
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeId}
+            value={query}
+            onChange={(event) => filter(event.target.value)}
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              tabIndex={-1}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                filter("");
+                inputRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              <X aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+      <div
+        ref={listRef}
+        id={listId}
+        role="listbox"
+        tabIndex={-1}
+        aria-label={label}
+        aria-activedescendant={showSearch ? undefined : activeId}
+        className={styles.options}
+      >
+        {filtered.map((option, index) => (
+          <button
+            key={option.value}
+            id={`${listId}-opt-${index}`}
+            type="button"
+            role="option"
+            aria-selected={option.value === value}
+            tabIndex={-1}
+            className={cx(
+              styles.option,
+              option.tone && styles[option.tone],
+              option.value === value && styles.selected,
+              index === active && styles.focused,
+            )}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => choose(index)}
+          >
+            <span className={styles.optionCopy}>
+              <span className={styles.optionLabel}>{localLabel(option.label, language)}</span>
+              {option.hint && <span className={styles.optionHint}>{option.hint}</span>}
+            </span>
+            <span className={styles.check} aria-hidden>
+              {option.value === value && <Check />}
+            </span>
+          </button>
+        ))}
+      </div>
+      {!filtered.length && (
+        <p role="status" className={styles.empty}>
+          No matches found
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <div
       ref={rootRef}
       className={cx(styles.root, className)}
       onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        if (event.relatedTarget && !menuRef.current?.contains(event.relatedTarget) && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
     >
       <button
         ref={triggerRef}
         type="button"
-        className={styles.trigger}
+        className={cx(styles.trigger, large && styles.large)}
         aria-label={label}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -189,91 +285,10 @@ export function SelectMenu<T extends string>({
         }}
       >
         {Icon && <Icon className={styles.leadIcon} aria-hidden />}
-        <span className={styles.value}>{localLabel(selected?.label ?? "", language)}</span>
+        <span className={styles.value}>{triggerLabel ?? localLabel(selected?.label ?? "", language)}</span>
         <ChevronDown className={cx(styles.chevron, open && styles.chevronOpen)} aria-hidden />
       </button>
-      {open && (
-        <div
-          ref={menuRef}
-          className={cx(styles.menu, styles[align], showSearch && styles.searchable)}
-          onKeyDown={handleKey}
-        >
-          {showSearch && (
-            <div className={styles.search}>
-              <Search aria-hidden />
-              <input
-                ref={inputRef}
-                role="combobox"
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                aria-label={`Search ${label.toLowerCase()}`}
-                placeholder={`Search ${label.toLowerCase()}…`}
-                aria-expanded="true"
-                aria-controls={listId}
-                aria-autocomplete="list"
-                aria-activedescendant={activeId}
-                value={query}
-                onChange={(event) => filter(event.target.value)}
-              />
-              {query && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  tabIndex={-1}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    filter("");
-                    inputRef.current?.focus({ preventScroll: true });
-                  }}
-                >
-                  <X aria-hidden />
-                </button>
-              )}
-            </div>
-          )}
-          <div
-            ref={listRef}
-            id={listId}
-            role="listbox"
-            tabIndex={-1}
-            aria-label={label}
-            aria-activedescendant={showSearch ? undefined : activeId}
-            className={styles.options}
-          >
-            {filtered.map((option, index) => (
-              <button
-                key={option.value}
-                id={`${listId}-opt-${index}`}
-                type="button"
-                role="option"
-                aria-selected={option.value === value}
-                tabIndex={-1}
-                className={cx(
-                  styles.option,
-                  option.value === value && styles.selected,
-                  index === active && styles.focused,
-                )}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(index)}
-              >
-                <span className={styles.optionCopy}>
-                  <span className={styles.optionLabel}>{localLabel(option.label, language)}</span>
-                  {option.hint && <span className={styles.optionHint}>{option.hint}</span>}
-                </span>
-                <span className={styles.check} aria-hidden>
-                  {option.value === value && <Check />}
-                </span>
-              </button>
-            ))}
-          </div>
-          {!filtered.length && (
-            <p role="status" className={styles.empty}>
-              No matches found
-            </p>
-          )}
-        </div>
-      )}
+      {open && (triggerLabel ? createPortal(panel, document.body) : panel)}
     </div>
   );
 }

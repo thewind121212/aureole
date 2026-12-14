@@ -1,5 +1,7 @@
 import type {
   ActivityResponse,
+  FilmSearch,
+  FilmFormat,
   AdaptRequest,
   AdminSessionResponse,
   CatalogStatusResponse,
@@ -16,7 +18,6 @@ import type {
   ExploreSeasonEpisodesResponse,
   ExploreSuggestionsResponse,
   ExploreTastePrefs,
-  HolyArrsRequestResult,
   LiveChannelsResponse,
   LiveGuideResponse,
   LiveWatchResponse,
@@ -117,6 +118,8 @@ export interface AureoleApi {
   exploreFacets(signal?: AbortSignal): Promise<ExploreFacetsResponse>;
   /** GET /api/explore/catalog */
   exploreCatalog(params: ExploreCatalogParams, signal?: AbortSignal): Promise<ExploreCatalogResponse>;
+  filmSearch(prompt: string, format: FilmFormat, signal?: AbortSignal): Promise<FilmSearch>;
+  filmSearchStatus(job: string, signal?: AbortSignal): Promise<FilmSearch>;
   /** GET /api/explore/for-you */
   exploreForYou(limit?: number, signal?: AbortSignal): Promise<ExploreForYouResponse>;
   /** GET /api/explore/suggestions */
@@ -141,14 +144,6 @@ export interface AureoleApi {
   exploreWhatsNew(signal?: AbortSignal): Promise<ExploreWhatsNewResponse>;
   /** GET /api/explore/surprise */
   exploreSurprise(kind?: import("./types").ExploreKind, signal?: AbortSignal): Promise<{ slug: string }>;
-  /** POST /api/explore/holyarrs/request */
-  exploreRequestHolyArrs(payload: {
-    slug?: string;
-    kind?: string;
-    tmdb_id?: string;
-    name?: string;
-    year?: number;
-  }): Promise<HolyArrsRequestResult>;
   /** POST /api/explore/download */
   exploreDownload(payload: {
     slug: string;

@@ -2,11 +2,12 @@ import { normalizeSearch as normalize } from "@/lib/search";
 import { createContext, use, useMemo } from "react";
 import { Outlet } from "react-router";
 import type { ExploreTitle, ExploreKind } from "@/api";
+import { useLanguage } from "@/app/Language";
 import { useActivity } from "@/app/Activity";
 import { paths } from "@/app/paths";
 import { useLibrary } from "@/hooks/useLibrary";
 import { itemCard, showCard, type MediaCardData } from "@/components/media/cardModels";
-import { groupDownloads, downloadGroupProgress, type DownloadGroup } from "@/lib/library";
+import { downloadLabel, groupDownloads, downloadGroupProgress, type DownloadGroup } from "@/lib/library";
 
 export const KIND_CHOICES: readonly { value: ExploreKind; label: string }[] = [
   { value: "all", label: "All" },
@@ -61,7 +62,8 @@ function useIndex() {
     }
     return entries;
   }, [library]);
-  const pending = useMemo(() => {
+  const vi = useLanguage().language === "vi";
+  const transfers = useMemo(() => {
     const entries: Entry[] = [];
     const queue = activity?.explore_downloads;
     function add(
@@ -72,35 +74,54 @@ function useIndex() {
       group?: DownloadGroup,
       slug?: string,
     ) {
-      const label = Math.round(progress * 100) + "%";
+      const label = (progress > 0 && progress < .01 ? "<1" : Math.floor(progress * 100)) + "%";
+      const tmdb = group?.lead.tmdb_id;
+      const detail = group ? downloadLabel({ ...group.lead, progress }, vi) : (vi ? "Đang tải " : "Downloading ") + label;
+      const target = slug ?? (tmdb && tmdb !== "0" ? "ha-" + kind + "-" + tmdb : undefined);
       entries.push({
         kind,
         year,
         group,
+        tmdb,
         slug,
         words: normalize(name),
         card: {
           id: slug ?? String(group?.titleId),
           title: name,
-          to: paths.status,
+          to: target ? paths.exploreRadio(target) : paths.status,
           meta: year ? [String(year)] : [],
           quality: null,
           kindLabel: kind === "movie" ? "Movie" : "Series",
           actionLabel: "View download",
           art: { seed: name, title: name, src: group?.poster },
-          downloading: { label, detail: "Downloading " + label },
+          downloading: { label, detail },
           progress: progress * 100,
-          progressLabel: "Downloading " + label,
+          progressLabel: detail,
         },
       });
     }
     for (const g of groupDownloads(activity?.downloads ?? []))
-      if (!g.inLibrary) add(g.name, g.kind, g.lead.year, downloadGroupProgress(g), g);
+      add(g.name, g.kind, g.lead.year, downloadGroupProgress(g), g);
     if (queue)
       for (const j of [queue.active, ...queue.queued])
         if (j && !entries.some((e) => e.slug === j.slug)) add(j.title, j.kind, j.year, j.progress, undefined, j.slug);
     return entries;
-  }, [activity?.downloads, activity?.explore_downloads]);
+  }, [activity?.downloads, activity?.explore_downloads, vi]);
+  const { pending, cards } = useMemo(() => {
+    const cards = new Map<string, MediaCardData>();
+    const byId = new Map(transfers.map(t => [t.group?.titleId, t]));
+    const bySlug = new Map(transfers.map(t => [t.slug, t]));
+    const covered = new Set<Entry>();
+    for (const entry of local) {
+      const title = entry.title;
+      const match = title && (byId.get(title.id) ?? Object.values(title.online_seasons ?? {})
+        .map(slug => bySlug.get(slug)).find(Boolean));
+      if (match) covered.add(match);
+      cards.set(entry.card.to, match ? { ...entry.card, downloading: match.card.downloading,
+        progress: match.card.progress, progressLabel: match.card.progressLabel } : entry.card);
+    }
+    return { pending: transfers.filter(t => !covered.has(t)), cards };
+  }, [local, transfers]);
   const lookup = useMemo(() => {
     const ids = new Map<string, Entry>(),
       names = new Map<string, Entry>(),
@@ -125,7 +146,7 @@ function useIndex() {
       return slug;
     };
   }, [local, pending]);
-  return { ...result, local, pending, lookup };
+  return { ...result, local, pending, lookup, cards };
 }
 const Context = createContext<ReturnType<typeof useIndex> | null>(null);
 export function SearchLibrary() {

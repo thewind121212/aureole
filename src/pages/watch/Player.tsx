@@ -1,3 +1,5 @@
+import { openPhonePlayer, playerRatio } from "@/components/player/landscape";
+import { isIPhone, useIPhonePlayer } from "@/components/player/iphone";
 import {streamPlayback,automatic,type StreamLevel} from "./streamPlayback";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { useNavigate } from "react-router";
@@ -133,6 +135,9 @@ export function Player({
   const translateJob = findTranslateJob(activity?.subtitle_translate, item.id);
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const freezeRef = useRef<HTMLCanvasElement>(null);
+  const freezeReadyRef = useRef(false);
+  const freezeClearRaf = useRef<number | undefined>(undefined);
   const remoteRef = useRef<ReturnType<typeof streamPlayback> | null>(null);
   const [levels, setLevels] = useState<StreamLevel[]>([automatic]);
   const [level, setLevel] = useState(-1);
@@ -150,6 +155,7 @@ export function Player({
 
   const [paused, setPaused] = useState(true);
   const [buffering, setBuffering] = useState(false);
+  const [hasFrame, setHasFrame] = useState(false);
   const [currentTime, setCurrentTime] = useState(startSecs);
   const [duration, setDuration] = useState(0);
   const [bufferedEnd, setBufferedEnd] = useState(0);
@@ -163,7 +169,7 @@ export function Player({
   const sheetHosts = useMemo(() => ({ frame: frameRef, player: stageRef }), [frameRef]);
   const [nativePip, setNativePip] = useState(false);
   const miniWindow = useMiniWindow();
-  const pipSupported = miniWindow.available || nativePip;
+  const pipSupported = !isIPhone && (miniWindow.available || nativePip);
   const [resolution, setResolution] = useState<ResolutionBadge | null>(null);
   const [savedAtSecs, setSavedAtSecs] = useState(0);
 
@@ -258,6 +264,14 @@ export function Player({
     setNextCountdown(null);
   }, []);
 
+  useIPhonePlayer(
+    videoRef,
+    headline(item),
+    item.episodeCode ? [item.episodeCode, item.name].join(" · ") : "",
+    item.title?.poster_url || item.explore?.poster || item.still || item.title?.backdrop_url,
+    clearCountdown,
+  );
+
   // The corner window has no menus, and the next episode waits for the page.
   useEffect(() => {
     if (!mini) return;
@@ -284,7 +298,7 @@ export function Player({
   }, [clearCountdown, navigate, next]);
 
   const startAutoNextCountdown = useCallback(() => {
-    if (!next || nextDismissed) return;
+    if (!next || nextDismissed || (isIPhone && document.hidden)) return;
     clearCountdown();
     setNextCountdown(6);
     countdownTimer.current = window.setInterval(() => {
@@ -312,12 +326,74 @@ export function Player({
     }
   }, [bumpHud, clearCountdown]);
 
+  const snapshotFrame = useCallback(() => {
+    const video = videoRef.current;
+    const canvas = freezeRef.current;
+    if (!video || !canvas) return;
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth <= 0 || video.videoHeight <= 0) {
+      return;
+    }
+    try {
+      const scale = Math.min(1, 1920 / video.videoWidth);
+      const width = Math.max(1, Math.round(video.videoWidth * scale));
+      const height = Math.max(1, Math.round(video.videoHeight * scale));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(video, 0, 0, width, height);
+      freezeReadyRef.current = true;
+    } catch {
+      // Ignore cross-origin or unavailable video surfaces.
+    }
+  }, []);
+
+  const showFreezeFrame = useCallback(() => {
+    if (freezeClearRaf.current !== undefined) {
+      window.cancelAnimationFrame(freezeClearRaf.current);
+      freezeClearRaf.current = undefined;
+    }
+    snapshotFrame();
+    const canvas = freezeRef.current;
+    if (canvas && freezeReadyRef.current) {
+      canvas.hidden = false;
+    }
+  }, [snapshotFrame]);
+
+  const clearFreezeFrame = useCallback((force = false) => {
+    const canvas = freezeRef.current;
+    if (!canvas || canvas.hidden) return;
+    if (force) {
+      if (freezeClearRaf.current !== undefined) {
+        window.cancelAnimationFrame(freezeClearRaf.current);
+        freezeClearRaf.current = undefined;
+      }
+      canvas.hidden = true;
+      return;
+    }
+    const video = videoRef.current;
+    if (!video || video.seeking || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+    if (freezeClearRaf.current !== undefined) {
+      window.cancelAnimationFrame(freezeClearRaf.current);
+    }
+    freezeClearRaf.current = window.requestAnimationFrame(() => {
+      freezeClearRaf.current = undefined;
+      const v = videoRef.current;
+      const c = freezeRef.current;
+      if (c && v && !v.seeking && v.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        c.hidden = true;
+      }
+    });
+  }, []);
+
   const seekTo = useCallback(
     (secs: number) => {
       const video = videoRef.current;
       if (!video || !Number.isFinite(secs)) return;
       const max = stateRef.current.duration > 0 ? stateRef.current.duration : Math.max(secs, 0);
       const target = Math.min(max, Math.max(0, secs));
+      snapshotFrame();
+      setHasFrame(true);
       video.currentTime = target;
       setCurrentTime(target);
       clearCountdown();
@@ -325,7 +401,7 @@ export function Player({
         setNextDismissed(false);
       }
     },
-    [clearCountdown],
+    [clearCountdown, snapshotFrame],
   );
 
   const skipBy = useCallback(
@@ -442,7 +518,17 @@ export function Player({
       await document.exitFullscreen().catch(() => undefined);
       return;
     }
-    // An iPhone cannot put the page fullscreen, only the video in its own
+    if (isIPhone && stateRef.current.expanded) {
+      onExpandedChange(false);
+      return;
+    }
+    setActiveMenu("none");
+    if (await openPhonePlayer(videoRef.current)) return;
+    if (isIPhone) {
+      onExpandedChange(true);
+      return;
+    }
+    // Older WebKit browsers can put just the video in their own
     // player, which hides Safari's bars. The playback engine hands it the
     // subtitles while it is open. This runs before any await, while the tap
     // still counts, because iOS opens that player only in response to one.
@@ -517,12 +603,18 @@ export function Player({
         quality: initialPrefs.quality,
       },
       {
-        onPhase: setPhase,
+        onPhase: (nextPhase) => {
+          setPhase(nextPhase);
+          if (nextPhase.kind === "failed" || nextPhase.kind === "busy") {
+            clearFreezeFrame(true);
+          }
+        },
         onSession: (nextSession) => {
           setSession(nextSession);
           setAudioTracks(nextSession.audio_tracks);
           setAudioTrack(nextSession.audio_track);
         },
+        onBeforeDetach: showFreezeFrame,
         onSubtitles: setSubtitles,
         onActiveCues: setActiveCues,
         onProgressSaved: setSavedAtSecs,
@@ -531,6 +623,10 @@ export function Player({
     playbackRef.current = playback;
     playback.start();
     return () => {
+      if (freezeClearRaf.current !== undefined) {
+        window.cancelAnimationFrame(freezeClearRaf.current);
+        freezeClearRaf.current = undefined;
+      }
       playback.dispose();
       playbackRef.current = null;
     };
@@ -829,8 +925,7 @@ export function Player({
       togglePlay();
       return;
     }
-    const rect = stageRef.current?.getBoundingClientRect();
-    const xRatio = rect && rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+    const xRatio = stageRef.current ? playerRatio(stageRef.current, e) : 0.5;
     const side: "left" | "right" | "center" = xRatio < 0.35 ? "left" : xRatio > 0.65 ? "right" : "center";
     const now = Date.now();
     if (side !== "center" && lastTap.current.side === side && now - lastTap.current.time < 300) {
@@ -934,16 +1029,30 @@ export function Player({
           ref={videoRef}
           className={cx(styles.video, fillMode && styles.videoFill)}
           playsInline
+          disablePictureInPicture={isIPhone}
           preload="auto"
-          poster={item.still ?? item.title?.backdrop_url ?? undefined}
+          poster={hasFrame ? undefined : (item.still ?? item.title?.backdrop_url ?? undefined)}
           onPointerUp={mini ? undefined : handleVideoPointerUp}
+          onLoadedData={() => {
+            setHasFrame(true);
+            clearFreezeFrame();
+          }}
           onWaiting={() => setBuffering(true)}
+          onSeeking={() => {
+            const video = videoRef.current;
+            if (video && video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) setBuffering(true);
+          }}
           onPlaying={() => {
+            setHasFrame(true);
             setBuffering(false);
             setPaused(false);
             syncResolution();
+            clearFreezeFrame();
           }}
-          onCanPlay={() => setBuffering(false)}
+          onCanPlay={() => {
+            setBuffering(false);
+            clearFreezeFrame();
+          }}
           onPlay={() => {
             setPaused(false);
             bumpHud();
@@ -968,7 +1077,7 @@ export function Player({
           onTimeUpdate={() => {
             const video = videoRef.current;
             if (!video) return;
-            if (!scrubbing) setCurrentTime(video.currentTime);
+            if (!scrubbing && video.readyState > 0) setCurrentTime(video.currentTime);
             syncBuffer();
           }}
           onSeeked={() => {
@@ -976,12 +1085,20 @@ export function Player({
             if (!video) return;
             setCurrentTime(video.currentTime);
             if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) setBuffering(false);
+            clearFreezeFrame();
           }}
           onEnded={() => {
             setPaused(true);
             setHudVisible(true);
             if (!stateRef.current.mini) startAutoNextCountdown();
           }}
+        />
+
+        <canvas
+          ref={freezeRef}
+          className={cx(styles.freezeFrame, fillMode && styles.videoFill)}
+          aria-hidden="true"
+          hidden
         />
 
         <SubtitleOverlay
@@ -1068,9 +1185,7 @@ export function Player({
             muted={muted}
             playbackRate={playbackRate}
             fillMode={fillMode}
-            // Filling the window on an iPhone is not fullscreen yet: the button
-            // still offers the iPhone's own player.
-            fullscreen={fullscreen || (expanded && !videoOnlyFullscreen)}
+            fullscreen={fullscreen || (expanded && (isIPhone || !videoOnlyFullscreen))}
             pipSupported={pipSupported}
             audioTracks={audioTracks}
             audioTrack={audioTrack}

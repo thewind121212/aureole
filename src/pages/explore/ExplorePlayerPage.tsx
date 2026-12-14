@@ -36,7 +36,7 @@ function streamItems(
     const episode = ep?.number ?? index + 1;
     return {
       id,
-      explore: { slug, index, poster: stream.poster, imdb: seed?.imdb_id, rating: seed?.rating, original: seed?.origin_name },
+      explore: { slug, index, count: stream.episode_count, poster: stream.poster, imdb: seed?.imdb_id, rating: seed?.rating, original: seed?.origin_name },
       name,
       kind: series ? "episode" : "movie",
       show: series ? displayName : null,

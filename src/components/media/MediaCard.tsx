@@ -34,7 +34,7 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
         to={data.to}
         className={styles.link}
         aria-label={[
-          `${data.actionLabel}: ${title}`,
+          `${language === "vi" ? "Chi tiết" : "Details"}: ${title}`,
           data.fresh && `(${data.fresh.detail})`,
           data.downloading && `(${data.downloading.detail})`,
         ]
@@ -46,10 +46,15 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
           <span className={styles.badges}>
             <Rating score={data.score} overlay />
             <span className={styles.rightBadges}>
-              {data.inLibrary && (
-                <Badge surface="overlay" tone="success" icon={Check}>
-                  <Local text="Library" />
-                </Badge>
+              {data.inLibrary && !data.watched && !data.downloading && (
+                <span className={styles.owned} title={language === "vi" ? "Đã tải" : "In library"}>
+                  <Check aria-hidden />
+                </span>
+              )}
+              {data.explore && !data.inLibrary && !data.downloading && !/trailer/i.test(data.explore.episode_current) && (
+                <span className={styles.available} title={language === "vi" ? "Chưa tải" : "Not downloaded"}>
+                  <ArrowDownToLine aria-hidden />
+                </span>
               )}
               {data.fresh && (
                 <span className={styles.fresh} title={data.fresh.detail}>
@@ -62,12 +67,12 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
                   {data.downloading.label}
                 </span>
               )}
-              {data.watched && (
+              {data.watched && !data.downloading && (
                 <Badge surface="overlay" tone="success" icon={Check}>
                   <Local text="Watched" />
                 </Badge>
               )}
-              {data.quality && (
+              {data.quality && !data.downloading && (
                 <Badge surface="overlay" tone={data.quality === "4K" ? "glow" : "neutral"}>
                   {data.quality}
                 </Badge>
@@ -96,7 +101,7 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
 
           {data.progress !== undefined && (
             <ProgressBar
-              className={styles.progress}
+              className={cx(styles.progress, data.downloading && styles.transfer)}
               value={data.progress}
               label={`${Math.round(data.progress)}% ${data.downloading ? "downloaded" : "watched"}`}
             />

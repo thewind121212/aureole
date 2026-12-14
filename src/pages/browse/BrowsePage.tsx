@@ -1,3 +1,4 @@
+import { knownSeasons } from "@/lib/series";
 import { Rating } from "@/components/media/TitleMetadata";
 import { Local, useLanguage } from "@/app/Language";
 import { Metadata } from "@/app/Metadata";
@@ -9,10 +10,8 @@ import hero from "@/components/media/Hero.module.scss";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle } from "lucide-react";
 import { useNavigate } from "react-router";
-import { useActivity } from "@/app/Activity";
 import { itemCard, showCard, showProgressStats, type MediaCardData } from "@/components/media/cardModels";
-import { DownloadingPosterCard } from "@/components/media/DownloadingPosterCard";
-import { MediaCard } from "@/components/media/MediaCard";
+import { ExploreCard as MediaCard } from "../explore/AvailableCard";
 import { GlobalSearch } from "@/pages/search/GlobalSearch";
 import { Notice } from "@/components/feedback/Notice";
 import { Badge } from "@/components/ui/Badge";
@@ -26,9 +25,6 @@ import { cx } from "@/lib/cx";
 import { formatDuration, plural } from "@/lib/format";
 import {
   CONTINUE_MIN_SECS,
-  downloadBadgeLabel,
-  downloadGroupStatus,
-  groupDownloads,
   isVietnameseMovie,
   type Quality,
 } from "@/lib/library";
@@ -123,35 +119,6 @@ export function BrowsePage({ kind }: { kind: Kind }) {
   const navigate = useNavigate();
   const {language} = useLanguage();
   const text = copy[kind];
-  const downloads = useActivity()?.downloads;
-  const downloadGroups = useMemo(() => {
-    if (kind === "vietnam") {
-      return groupDownloads(
-        (downloads ?? []).filter(
-          (download) => download.kind === "movie" && download.original_language?.trim().toLowerCase() === "vi",
-        ),
-      );
-    }
-    const wanted = kind === "movies" ? "movie" : "show";
-    return groupDownloads((downloads ?? []).filter((download) => download.kind === wanted));
-  }, [downloads, kind]);
-  const pendingDownloads = useMemo(() => downloadGroups.filter((group) => !group.inLibrary), [downloadGroups]);
-  // Titles that can already be played while more of them downloads, by HolyArrs id,
-  // so their normal card gets a downloading badge.
-  const libraryDownloads = useMemo(() => {
-    const byTitle = new Map<number, NonNullable<MediaCardData["downloading"]>>();
-    for (const group of downloadGroups) {
-      if (group.inLibrary) {
-        byTitle.set(group.titleId, { label: downloadBadgeLabel(group), detail: downloadGroupStatus(group) });
-      }
-    }
-    return byTitle;
-  }, [downloadGroups]);
-  const withDownload = (entry: BrowseEntry): MediaCardData => {
-    const downloading = entry.titleId === null ? undefined : libraryDownloads.get(entry.titleId);
-    return downloading ? { ...entry.card, downloading } : entry.card;
-  };
-
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [sort, setSort] = useState<SortMode>("progress");
   const [spotlightSeed, setSpotlightSeed] = useState(() => Math.random());
@@ -212,8 +179,8 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           : "unwatched";
       const meta = [
         show.title?.year ? String(show.title.year) : "",
-        plural(show.seasons.length, "season"),
-        plural(show.episodes.length, "episode"),
+        plural(knownSeasons(show).length, "season"),
+        show.episodes.length + " downloaded",
       ].filter(Boolean);
 
       return {
@@ -433,9 +400,9 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           </Notice>
         )}
 
-        {library && entries.length === 0 && pendingDownloads.length === 0 && <Notice title={text.empty} />}
+        {library && entries.length === 0 && <Notice title={text.empty} />}
 
-        {(entries.length > 0 || pendingDownloads.length > 0) && (
+        {entries.length > 0 && (
           <>
             <header className={styles.header}>
               <div className={styles.headingGroup}>
@@ -481,8 +448,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
               </div>
             )}
 
-            {visibleEntries.length === 0 &&
-            !(activeStatus === "all" && pendingDownloads.length > 0) ? (
+            {visibleEntries.length === 0 ? (
               <Notice
                 title="Nothing matches those filters."
                 action={
@@ -500,15 +466,9 @@ export function BrowsePage({ kind }: { kind: Kind }) {
               <ul key={`${kind}:${activeStatus}:${sort}`} className={styles.grid}>
                 {visibleEntries.map((entry) => (
                   <li key={entry.id}>
-                    <MediaCard data={withDownload(entry)} size="lg" />
+                    <MediaCard data={entry.card} size="lg" />
                   </li>
                 ))}
-                {activeStatus === "all" &&
-                  pendingDownloads.map((group) => (
-                    <li key={`dl-${group.titleId}`}>
-                      <DownloadingPosterCard group={group} />
-                    </li>
-                  ))}
               </ul>
             )}
           </>
