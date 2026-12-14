@@ -623,9 +623,11 @@ export class Playback {
 
   private watchForStall(): void {
     window.clearTimeout(this.stallTimer);
-    if (this.video.paused) return;
+    if (this.video.paused || this.video.seeking) return;
     this.stallTimer = window.setTimeout(() => {
-      if (!this.video.paused && this.video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) void this.stepDown();
+      if (!this.video.paused && !this.video.seeking && this.video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) {
+        void this.stepDown();
+      }
     }, STALL_MS);
   }
 
@@ -1065,6 +1067,10 @@ export class Playback {
   };
 
   private readonly onSeeking = () => {
+    // Any seek (including native iOS HLS and Transcode) needs time for FFmpeg/network;
+    // never let watchForStall() fire a 512 KB bandwidth probe or stepDown() mid-seek.
+    window.clearTimeout(this.stallTimer);
+    this.startedAt = Date.now();
     if (!this.hls || !isRemux(this.session) || this.internalSeek) return;
     const target = this.video.currentTime;
     if (!Number.isFinite(target) || target < 0) return;

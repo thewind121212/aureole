@@ -68,6 +68,18 @@ const RESUME_BANNER_MS = 5_000;
 const UP_NEXT_LEAD_SECS = 15;
 /** How long a pop-up waits, fading, after the mouse leaves it. */
 const MENU_LEAVE_MS = 600;
+/** Coalesces rapid skip taps on iPhone / unbuffered seeks so only one seek hits the server. */
+const SKIP_COALESCE_MS = 380;
+
+function isTimeBuffered(video: HTMLVideoElement, secs: number): boolean {
+  const { buffered } = video;
+  for (let i = 0; i < buffered.length; i += 1) {
+    if (secs >= buffered.start(i) - 0.25 && secs <= buffered.end(i) + 0.25) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const emptySubtitles: SubtitleState = {
   tracks: [],
@@ -192,8 +204,15 @@ export function Player({
   const flashTimer = useRef<number | undefined>(undefined);
   const tapTimer = useRef<number | undefined>(undefined);
   const countdownTimer = useRef<number | undefined>(undefined);
+  const skipCommitTimer = useRef<number | undefined>(undefined);
+  const pendingSkipTarget = useRef<number | null>(null);
+  const pendingSkipDelta = useRef(0);
   const seekSeq = useRef(0);
-  const lastTap = useRef<{ time: number; side: "left" | "right" | "center" }>({ time: 0, side: "center" });
+  const lastTap = useRef<{ time: number; side: "left" | "right" | "center"; chained: boolean }>({
+    time: 0,
+    side: "center",
+    chained: false,
+  });
 
   const chapters = session?.chapters ?? EMPTY_CHAPTERS;
   const activeSkippable = useMemo(() => {
@@ -386,8 +405,16 @@ export function Player({
     });
   }, []);
 
+  const cancelPendingSkip = useCallback(() => {
+    window.clearTimeout(skipCommitTimer.current);
+    skipCommitTimer.current = undefined;
+    pendingSkipTarget.current = null;
+    pendingSkipDelta.current = 0;
+  }, []);
+
   const seekTo = useCallback(
     (secs: number) => {
+      cancelPendingSkip();
       const video = videoRef.current;
       if (!video || !Number.isFinite(secs)) return;
       const max = stateRef.current.duration > 0 ? stateRef.current.duration : Math.max(secs, 0);
@@ -401,21 +428,63 @@ export function Player({
         setNextDismissed(false);
       }
     },
-    [clearCountdown, snapshotFrame],
+    [cancelPendingSkip, clearCountdown, snapshotFrame],
   );
 
   const skipBy = useCallback(
     (delta: number) => {
       const video = videoRef.current;
       if (!video) return;
-      seekTo((video.currentTime || stateRef.current.currentTime) + delta);
+      const max = stateRef.current.duration > 0 ? stateRef.current.duration : Math.max(stateRef.current.currentTime + delta, 0);
+      const alreadyPending = pendingSkipTarget.current !== null;
+      const base =
+        pendingSkipTarget.current !== null
+          ? pendingSkipTarget.current
+          : Number.isFinite(video.currentTime) && video.currentTime > 0
+            ? video.currentTime
+            : stateRef.current.currentTime;
+      const target = Math.min(max, Math.max(0, base + delta));
+
+      const sameDirection =
+        pendingSkipDelta.current !== 0 && Math.sign(pendingSkipDelta.current) === Math.sign(delta);
+      const shownDelta = sameDirection ? pendingSkipDelta.current + delta : delta;
+      pendingSkipDelta.current = shownDelta;
+
       bumpHud();
       seekSeq.current += 1;
-      setSeekFlash({ side: delta < 0 ? "left" : "right", delta, seq: seekSeq.current });
+      setSeekFlash({ side: delta < 0 ? "left" : "right", delta: shownDelta, seq: seekSeq.current });
       window.clearTimeout(flashTimer.current);
-      flashTimer.current = window.setTimeout(() => setSeekFlash(null), 650);
+      flashTimer.current = window.setTimeout(() => {
+        setSeekFlash(null);
+        if (pendingSkipTarget.current === null) pendingSkipDelta.current = 0;
+      }, 750);
+
+      // Instant local seek on desktop when already buffered and not mid-seek;
+      // on iPhone (native AVPlayer) or unbuffered/mid-seek, coalesce rapid taps into one commit.
+      const instantLocal = !isIPhone && !alreadyPending && !video.seeking && isTimeBuffered(video, target);
+      if (instantLocal) {
+        const preservedDelta = pendingSkipDelta.current;
+        seekTo(target);
+        pendingSkipDelta.current = preservedDelta;
+        return;
+      }
+
+      pendingSkipTarget.current = target;
+      setCurrentTime(target);
+      clearCountdown();
+      window.clearTimeout(skipCommitTimer.current);
+      skipCommitTimer.current = window.setTimeout(() => {
+        const finalTarget = pendingSkipTarget.current;
+        pendingSkipTarget.current = null;
+        skipCommitTimer.current = undefined;
+        if (finalTarget !== null) {
+          const preservedDelta = pendingSkipDelta.current;
+          seekTo(finalTarget);
+          pendingSkipDelta.current = preservedDelta;
+        }
+      }, SKIP_COALESCE_MS);
     },
-    [bumpHud, seekTo],
+    [bumpHud, clearCountdown, seekTo],
   );
 
   const skipChapter = useCallback(
@@ -785,6 +854,9 @@ export function Player({
       window.clearTimeout(hudTimer.current);
       window.clearTimeout(flashTimer.current);
       window.clearTimeout(tapTimer.current);
+      window.clearTimeout(skipCommitTimer.current);
+      pendingSkipTarget.current = null;
+      pendingSkipDelta.current = 0;
       clearCountdown();
     };
   }, [
@@ -928,13 +1000,15 @@ export function Player({
     const xRatio = stageRef.current ? playerRatio(stageRef.current, e) : 0.5;
     const side: "left" | "right" | "center" = xRatio < 0.35 ? "left" : xRatio > 0.65 ? "right" : "center";
     const now = Date.now();
-    if (side !== "center" && lastTap.current.side === side && now - lastTap.current.time < 300) {
+    const tapWindowMs = lastTap.current.chained ? 600 : 300;
+    if (side !== "center" && lastTap.current.side === side && now - lastTap.current.time < tapWindowMs) {
       window.clearTimeout(tapTimer.current);
-      lastTap.current = { time: 0, side: "center" };
+      // Stay chained so rapid 3rd/4th taps keep stepping -10s without needing pairs of taps.
+      lastTap.current = { time: now, side, chained: true };
       skipBy(side === "left" ? -10 : 10);
       return;
     }
-    lastTap.current = { time: now, side };
+    lastTap.current = { time: now, side, chained: false };
     window.clearTimeout(tapTimer.current);
     tapTimer.current = window.setTimeout(() => {
       if (hudVisible && !stateRef.current.paused) setHudVisible(false);
@@ -1077,7 +1151,9 @@ export function Player({
           onTimeUpdate={() => {
             const video = videoRef.current;
             if (!video) return;
-            if (!scrubbing && video.readyState > 0) setCurrentTime(video.currentTime);
+            if (!scrubbing && pendingSkipTarget.current === null && video.readyState > 0) {
+              setCurrentTime(video.currentTime);
+            }
             syncBuffer();
           }}
           onSeeked={() => {
