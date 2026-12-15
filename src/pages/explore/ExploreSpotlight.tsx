@@ -91,6 +91,7 @@ export function ExploreSpotlight({
   return (
     <HeroFrame
       seed={item?.name ?? "Explore"}
+      title={name}
       poster={item ? (item.poster ?? null) : undefined}
       backdrop={item?.backdrop}
       trailer={trailer}

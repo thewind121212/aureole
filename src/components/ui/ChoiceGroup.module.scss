@@ -67,52 +67,59 @@
 
 .segmented {
   overflow-x: auto;
-  gap: space(1);
+  gap: 2px;
   padding: 3px;
   background: color("surface");
-  border: 1px solid color("border-strong");
-  border-radius: radius("md");
+  border: 1px solid color("border");
+  border-radius: radius("pill");
 
   .choice {
+    flex: none;
     height: 28px;
     padding-inline: space(3);
-    border-radius: radius("sm");
+    gap: 6px;
+    border-radius: radius("pill");
     font-size: font-size("xs");
+    font-weight: 600;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.04);
+    }
 
     &[aria-pressed="true"] {
-      background: color("accent");
-      box-shadow: 0 6px 18px -8px color("accent");
+      background: color-mix(in srgb, #{color("accent")} 24%, #{color("surface-raised")});
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, #{color("accent")} 48%, transparent);
+      color: #fff;
     }
   }
 
-  // The count is a small badge, so it stays readable on the purple of the picked choice.
-  // Every state keeps the same padding, so choices do not change width when picked.
   .count {
-    min-width: 18px;
-    padding: 1px 6px;
-    border-radius: radius("pill");
-    background: rgba(255, 255, 255, 0.06);
-    color: color("text-muted");
+    font-size: font-size("2xs");
     font-weight: 600;
-    line-height: 1.4;
-    text-align: center;
+    color: color("text-subtle");
     font-variant-numeric: tabular-nums;
-    @include transition(color, background-color);
+    @include transition(color);
   }
 
   .choice:hover .count {
-    color: color("text");
+    color: color("text-muted");
   }
 
   .choice[aria-pressed="true"] .count {
-    background: rgba(255, 255, 255, 0.24);
-    color: #fff;
+    color: color-mix(in srgb, #{color("accent")} 32%, #fff);
+  }
+}
+
+@include respond-below("sm") {
+  .segmented .choice {
+    height: 32px;
+    padding-inline: 11px;
   }
 }
 
 @media (pointer: coarse) and (min-width: 768px) {
   .segmented .choice {
-    height: 40px;
+    height: 36px;
     font-size: font-size("sm");
   }
 }

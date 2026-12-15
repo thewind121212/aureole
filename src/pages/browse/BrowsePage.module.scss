@@ -114,32 +114,9 @@
   gap: space(3);
 }
 
-@include respond-below("sm") {
-  .filters {
-    width: 100%;
-
-    > [role="group"] {
-      width: 100%;
-      display: grid;
-      align-items: stretch;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(0, 1fr);
-
-      button {
-        flex-direction: column;
-        justify-content: center;
-        gap: space(1);
-        padding: space(2) 0;
-        height: auto;
-        min-height: 44px;
-        white-space: normal;
-        text-align: center;
-      }
-    }
-  }
-
+@include respond-below("md") {
   .toolbar [aria-haspopup="listbox"] {
-    min-height: 44px;
+    height: 40px;
   }
 }
 

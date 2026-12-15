@@ -1,9 +1,23 @@
 import { isIPhone, useIPhoneBackground } from "@/components/player/iphone";
 import type Hls from "hls.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { api, type TrailerResponse } from "@/api";
 import { cx } from "@/lib/cx";
 import styles from "./BannerTrailer.module.scss";
+
+export interface BannerTrailerHandle {
+  togglePlay: () => void;
+  setPaused: (paused: boolean) => void;
+  seekTo: (seconds: number) => void;
+  seekBy: (delta: number) => void;
+}
+
+export interface TrailerPlaybackState {
+  currentTime: number;
+  duration: number;
+  buffered: number;
+  paused: boolean;
+}
 
 interface BannerTrailerProps {
   titleId: number | string;
@@ -12,6 +26,9 @@ interface BannerTrailerProps {
   manual?: boolean;
   expanded?: boolean;
   muted: boolean;
+  volume: number;
+  controlRef?: MutableRefObject<BannerTrailerHandle | null>;
+  onProgress?: (state: TrailerPlaybackState) => void;
   onReady?: () => void;
   onUnavailable?: () => void;
 }
@@ -39,18 +56,128 @@ function selectQuality(hls: Hls, expanded: boolean) {
  * Uses HolyArrs' same-origin HLS trailer stream when available, else falls back
  * to a borderless YouTube embed with live postMessage mute/unmute control.
  */
-export function BannerTrailer({ titleId, fallbackKey, active, manual = false, expanded = false, muted, onReady, onUnavailable }: BannerTrailerProps) {
+export function BannerTrailer({
+  titleId,
+  fallbackKey,
+  active,
+  manual = false,
+  expanded = false,
+  muted,
+  volume,
+  controlRef,
+  onProgress,
+  onReady,
+  onUnavailable,
+}: BannerTrailerProps) {
   const [source, setSource] = useState<TrailerResponse | null>(null);
   const [visible, setVisible] = useState(false);
   const hlsRef = useRef<Hls | null>(null);
   const expandedRef = useRef(expanded);
+  const mutedRef = useRef(muted);
+  const volumeRef = useRef(volume);
+  const onProgressRef = useRef(onProgress);
+  const playbackRef = useRef<TrailerPlaybackState>({ currentTime: 0, duration: 0, buffered: 0, paused: false });
+  mutedRef.current = muted;
+  volumeRef.current = volume;
+  onProgressRef.current = onProgress;
   useEffect(() => {
     expandedRef.current = expanded;
     if (hlsRef.current) selectQuality(hlsRef.current, expanded);
+    if (expanded) {
+      const video = videoRef.current;
+      if (video) {
+        const duration = Number.isFinite(video.duration) ? video.duration : 0;
+        const buffered = video.buffered.length > 0 ? video.buffered.end(video.buffered.length - 1) : 0;
+        const snapshot = { currentTime: video.currentTime || 0, duration, buffered, paused: video.paused };
+        playbackRef.current = snapshot;
+        onProgressRef.current?.(snapshot);
+      } else {
+        onProgressRef.current?.(playbackRef.current);
+      }
+    } else if (playbackRef.current.paused) {
+      // Resume background banner playback when exiting fullscreen while paused.
+      if (videoRef.current?.paused) {
+        void videoRef.current.play().catch(() => undefined);
+      }
+      if (iframeRef.current?.contentWindow) {
+        iframeRef.current.contentWindow.postMessage(
+          JSON.stringify({ event: "command", func: "playVideo", args: [] }),
+          "https://www.youtube-nocookie.com",
+        );
+      }
+      playbackRef.current = { ...playbackRef.current, paused: false };
+    }
   }, [expanded]);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    if (!controlRef) return;
+    function postYt(func: string, args: unknown[] = []) {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "command", func, args }),
+        "https://www.youtube-nocookie.com",
+      );
+    }
+    const handle: BannerTrailerHandle = {
+      togglePlay() {
+        const video = videoRef.current;
+        if (video) {
+          if (video.paused) void video.play().catch(() => undefined);
+          else video.pause();
+          return;
+        }
+        if (iframeRef.current?.contentWindow) {
+          const nextPaused = !playbackRef.current.paused;
+          postYt(nextPaused ? "pauseVideo" : "playVideo");
+          playbackRef.current = { ...playbackRef.current, paused: nextPaused };
+          if (expandedRef.current) onProgressRef.current?.(playbackRef.current);
+        }
+      },
+      setPaused(paused: boolean) {
+        const video = videoRef.current;
+        if (video) {
+          if (paused) video.pause();
+          else void video.play().catch(() => undefined);
+          return;
+        }
+        if (iframeRef.current?.contentWindow) {
+          postYt(paused ? "pauseVideo" : "playVideo");
+          playbackRef.current = { ...playbackRef.current, paused };
+          if (expandedRef.current) onProgressRef.current?.(playbackRef.current);
+        }
+      },
+      seekTo(seconds: number) {
+        const video = videoRef.current;
+        if (video) {
+          const max = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : seconds;
+          const clamped = Math.min(max, Math.max(0, seconds));
+          video.currentTime = clamped;
+          const buffered = video.buffered.length > 0 ? video.buffered.end(video.buffered.length - 1) : 0;
+          const snapshot = { currentTime: clamped, duration: max, buffered, paused: video.paused };
+          playbackRef.current = snapshot;
+          if (expandedRef.current) onProgressRef.current?.(snapshot);
+          return;
+        }
+        if (iframeRef.current?.contentWindow) {
+          const max = playbackRef.current.duration || seconds;
+          const clamped = Math.min(max, Math.max(0, seconds));
+          postYt("seekTo", [clamped, true]);
+          playbackRef.current = { ...playbackRef.current, currentTime: clamped };
+          if (expandedRef.current) onProgressRef.current?.(playbackRef.current);
+        }
+      },
+      seekBy(delta: number) {
+        const current = videoRef.current ? videoRef.current.currentTime : playbackRef.current.currentTime;
+        handle.seekTo(current + delta);
+      },
+    };
+    controlRef.current = handle;
+    return () => {
+      if (controlRef.current === handle) controlRef.current = null;
+    };
+  }, [controlRef, source?.hls_url, source?.youtube_key]);
   useIPhoneBackground(() => {
     videoRef.current?.pause();
     iframeRef.current?.contentWindow?.postMessage(
@@ -117,6 +244,29 @@ export function BannerTrailer({ titleId, fallbackKey, active, manual = false, ex
       else if (message?.info?.playerState === 1 || (message?.event === "onStateChange" && message.info === 1)) {
         setVisible(true);
         onReadyRef.current?.();
+        playbackRef.current = { ...playbackRef.current, paused: false };
+        if (expandedRef.current) onProgressRef.current?.(playbackRef.current);
+      } else if (message?.info?.playerState === 2 || (message?.event === "onStateChange" && message.info === 2)) {
+        playbackRef.current = { ...playbackRef.current, paused: true };
+        if (expandedRef.current) onProgressRef.current?.(playbackRef.current);
+      }
+      if (message?.event === "infoDelivery" && message.info && typeof message.info === "object") {
+        const info = message.info as {
+          currentTime?: number;
+          duration?: number;
+          videoLoadedFraction?: number;
+          playerState?: number;
+        };
+        const duration = typeof info.duration === "number" && info.duration > 0 ? info.duration : playbackRef.current.duration;
+        const currentTime = typeof info.currentTime === "number" ? info.currentTime : playbackRef.current.currentTime;
+        const buffered =
+          typeof info.videoLoadedFraction === "number" && duration > 0
+            ? info.videoLoadedFraction * duration
+            : playbackRef.current.buffered;
+        const paused =
+          typeof info.playerState === "number" ? info.playerState === 2 : playbackRef.current.paused;
+        playbackRef.current = { currentTime, duration, buffered, paused };
+        if (expandedRef.current) onProgressRef.current?.(playbackRef.current);
       }
     }
     window.addEventListener("message", receive);
@@ -138,7 +288,12 @@ export function BannerTrailer({ titleId, fallbackKey, active, manual = false, ex
       if (key) setSource({ hls_url: null, youtube_key: key });
       else onUnavailableRef.current?.();
     }
-    video.muted = muted;
+    video.muted = mutedRef.current || volumeRef.current === 0;
+    try {
+      video.volume = Math.min(1, Math.max(0, volumeRef.current));
+    } catch {
+      // iOS Safari keeps volume hardware-controlled.
+    }
     void import("hls.js").then(({ default: Hls, Events }) => {
       if (cancelled) return;
       if (Hls.isSupported()) {
@@ -169,20 +324,51 @@ export function BannerTrailer({ titleId, fallbackKey, active, manual = false, ex
       } else fail();
     }).catch(fail);
 
+    function emitVideoState() {
+      if (!video) return;
+      const duration = Number.isFinite(video.duration) ? video.duration : 0;
+      const buffered = video.buffered.length > 0 ? video.buffered.end(video.buffered.length - 1) : 0;
+      const snapshot = { currentTime: video.currentTime || 0, duration, buffered, paused: video.paused };
+      playbackRef.current = snapshot;
+      if (expandedRef.current) onProgressRef.current?.(snapshot);
+    }
+    video.addEventListener("timeupdate", emitVideoState);
+    video.addEventListener("durationchange", emitVideoState);
+    video.addEventListener("progress", emitVideoState);
+    video.addEventListener("play", emitVideoState);
+    video.addEventListener("pause", emitVideoState);
+
     return () => {
       cancelled = true;
+      video.removeEventListener("timeupdate", emitVideoState);
+      video.removeEventListener("durationchange", emitVideoState);
+      video.removeEventListener("progress", emitVideoState);
+      video.removeEventListener("play", emitVideoState);
+      video.removeEventListener("pause", emitVideoState);
       destroy?.();
     };
   }, [active, manual, source?.hls_url, source?.youtube_key]);
 
-  // Live mute toggle without restarting the video or reloading the iframe.
+  // Live mute and volume updates without restarting the video or reloading the iframe.
   useEffect(() => {
-    if (videoRef.current) videoRef.current.muted = muted;
+    const clamped = Math.min(1, Math.max(0, volume));
+    const effectiveMuted = muted || clamped === 0;
+    const video = videoRef.current;
+    if (video) {
+      video.muted = effectiveMuted;
+      try {
+        video.volume = clamped;
+      } catch {
+        // iOS Safari keeps volume hardware-controlled.
+      }
+    }
     const win = iframeRef.current?.contentWindow;
     if (win) {
-      win.postMessage(JSON.stringify({ event: "command", func: muted ? "mute" : "unMute", args: [] }), "*");
+      const pct = Math.round(clamped * 100);
+      win.postMessage(JSON.stringify({ event: "command", func: "setVolume", args: [pct] }), "*");
+      win.postMessage(JSON.stringify({ event: "command", func: effectiveMuted ? "mute" : "unMute", args: [] }), "*");
     }
-  }, [muted]);
+  }, [muted, volume]);
 
   if (!active || !source || manual) return null;
 
@@ -193,7 +379,7 @@ export function BannerTrailer({ titleId, fallbackKey, active, manual = false, ex
           ref={videoRef}
           className={styles.video}
           autoPlay
-          muted={muted}
+          muted={muted || volume === 0}
           playsInline
           disablePictureInPicture={isIPhone}
           loop
@@ -226,12 +412,15 @@ export function BannerTrailer({ titleId, fallbackKey, active, manual = false, ex
             for (const name of ["onStateChange", "onError"]) {
               send({ event: "command", func: "addEventListener", args: [name] });
             }
-            if (!muted) {
+            const pct = Math.round(Math.min(1, Math.max(0, volumeRef.current)) * 100);
+            send({ event: "command", func: "setVolume", args: [pct] });
+            if (!mutedRef.current && pct > 0) {
               window.setTimeout(() => {
-                iframeRef.current?.contentWindow?.postMessage(
-                  JSON.stringify({ event: "command", func: "unMute", args: [] }),
-                  "*",
-                );
+                const currentPct = Math.round(Math.min(1, Math.max(0, volumeRef.current)) * 100);
+                send({ event: "command", func: "setVolume", args: [currentPct] });
+                if (!mutedRef.current && currentPct > 0) {
+                  send({ event: "command", func: "unMute", args: [] });
+                }
               }, 350);
             }
           }}

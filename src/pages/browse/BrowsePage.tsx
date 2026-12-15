@@ -8,7 +8,7 @@ import { HeroFrame } from "@/components/media/HeroFrame";
 import { MobileSpotlight } from "@/components/media/MobileSpotlight";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle } from "lucide-react";
 import { useNavigate } from "react-router";
 import { itemCard, showCard, showProgressStats, type MediaCardData } from "@/components/media/cardModels";
@@ -31,6 +31,12 @@ import {
   type Quality,
 } from "@/lib/library";
 import styles from "./BrowsePage.module.scss";
+
+const phone = window.matchMedia("(max-width: 767.98px)");
+function subscribePhone(update: () => void) {
+  phone.addEventListener("change", update);
+  return () => phone.removeEventListener("change", update);
+}
 
 type Kind = "movies" | "vietnam" | "shows";
 type StatusFilter = "all" | "in-progress" | "unwatched" | "watched";
@@ -122,6 +128,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
   const navigate = useNavigate();
   const {language} = useLanguage();
   const text = copy[kind];
+  const mobile = useSyncExternalStore(subscribePhone, () => phone.matches);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [sort, setSort] = useState<SortMode>("progress");
   const [spotlightSeed, setSpotlightSeed] = useState(() => Math.random());
@@ -240,7 +247,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
     return list;
   }, [counts]);
 
-  const activeStatus: StatusFilter = statusChoices.some((c) => c.value === statusFilter) ? statusFilter : "all";
+  const activeStatus: StatusFilter = !mobile && statusChoices.some((c) => c.value === statusFilter) ? statusFilter : "all";
 
   const visibleEntries = useMemo(() => {
     const filtered = entries.filter((entry) => activeStatus === "all" || entry.status === activeStatus);
@@ -392,7 +399,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
               </div>
             </>
           ) : (
-            <HeroPlaceholder label={`Loading $<Local text={text.title}/>`} />
+            <HeroPlaceholder label={language === "vi" ? "Đang tải phim" : `Loading ${text.title.toLowerCase()}`} />
           )}
           <GlobalSearch />
         </HeroFrame>
@@ -402,7 +409,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           <>
             <Skeleton className={styles.headingSkeleton} />
             <Skeleton className={styles.toolbarSkeleton} />
-            <ul className={styles.grid} aria-label={`Loading $<Local text={text.title}/>`}>
+            <ul className={styles.grid} aria-label={language === "vi" ? "Đang tải phim" : `Loading ${text.title.toLowerCase()}`}>
               <PosterPlaceholders />
             </ul>
           </>
@@ -447,17 +454,19 @@ export function BrowsePage({ kind }: { kind: Kind }) {
 
             {entries.length > 0 && (
               <div className={styles.toolbar}>
-                <div className={styles.filters}>
-                  {statusChoices.length > 1 && (
-                    <ChoiceGroup
-                      label="Watch status"
-                      variant="segmented"
-                      choices={statusChoices}
-                      value={activeStatus}
-                      onChange={setStatusFilter}
-                    />
-                  )}
-                </div>
+                {!mobile && (
+                  <div className={styles.filters}>
+                    {statusChoices.length > 1 && (
+                      <ChoiceGroup
+                        label="Watch status"
+                        variant="segmented"
+                        choices={statusChoices}
+                        value={activeStatus}
+                        onChange={setStatusFilter}
+                      />
+                    )}
+                  </div>
+                )}
 
                 <SelectMenu
                   label="Sort order"
