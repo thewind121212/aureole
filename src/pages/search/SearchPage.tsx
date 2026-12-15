@@ -1,6 +1,6 @@
 import { useCurrentUser } from "@/app/CurrentUser";
 import { FilmResults } from "./FilmResults";
-import { Local } from "@/app/Language";
+import { Local, useLanguage } from "@/app/Language";
 import { ExploreGridSkeleton } from "../explore/ExploreSkeletons";
 import { useLocation, useSearchParams } from "react-router";
 import { Notice } from "@/components/feedback/Notice";
@@ -21,6 +21,7 @@ export function SearchPage() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const { user } = useCurrentUser();
+  const vi = useLanguage().language === "vi";
   const taste = params.get("mode") === "taste";
   const prompt = location.state?.owner === user?.id ? location.state?.prompt : "";
   const q = taste ? (typeof prompt === "string" ? prompt.trim() : "") : params.get("q")?.trim() ?? "";
@@ -32,7 +33,9 @@ export function SearchPage() {
         <FilmResults key={location.key} prompt={q} />
       ) : (
         <>
-          <h1 className={styles.title}>{q ? "Results for “" + q + "”" : "Search"}</h1>
+          <h1 className={q ? styles.title : "visually-hidden"}>
+            {q ? (vi ? `Kết quả cho “${q}”` : `Results for “${q}”`) : <Local text="Search" />}
+          </h1>
           {q && (
             <>
               <ChoiceGroup choices={KIND_CHOICES} value={kind} label="Format" onChange={(kind) => setParams({ q, kind })} />

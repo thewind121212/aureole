@@ -1,8 +1,8 @@
 import { Local, label, useLanguage } from "@/app/Language";
 import { RailSkeleton } from "@/components/media/RailSkeleton";
 import { useEffect, useState } from "react";
-import { ArrowLeft, Calendar, ExternalLink, Film, MapPin, RotateCw } from "lucide-react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Calendar, ExternalLink, Film, MapPin, RotateCw } from "lucide-react";
+import { useParams, useSearchParams } from "react-router";
 import { api, type ExploreKind, type ExploreSort, type ExploreTitle, type PersonSummary } from "@/api";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
@@ -45,7 +45,6 @@ export function PersonPage() {
 }
 
 function Profile({ id, credit, from }: { id?: string; credit: string; from: string }) {
-  const navigate = useNavigate();
   const { library, status } = useLibrary();
   const [bioExpanded, setBioExpanded] = useState(false);
   const seed = from ? getCachedRadio(from)?.seed : undefined;
@@ -63,7 +62,7 @@ function Profile({ id, credit, from }: { id?: string; credit: string; from: stri
   if ((!id && status === "loading") || profile.status === "loading")
     return (
       <>
-        <HeroSkeleton label="Loading profile" withBackLink />
+        <HeroSkeleton label="Loading profile" withEyebrow />
         <div className={cx("container", styles.body)}>
           <RailSkeleton />
         </div>
@@ -157,9 +156,6 @@ function Profile({ id, credit, from }: { id?: string; credit: string; from: stri
   return (
     <article>
       <HeroFrame seed={name} poster={portrait ?? null} backdrop={backdrop} aria-label={name}>
-        <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={() => navigate(-1)}>
-          Back
-        </Button>
         <p className={hero.eyebrow}>{label(person?.department || "Cast & Crew", language)}</p>
         <h1 className={hero.title}>{name}</h1>
         <span className={hero.underline} aria-hidden />

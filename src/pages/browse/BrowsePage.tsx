@@ -5,6 +5,7 @@ import { Metadata } from "@/app/Metadata";
 import { PosterPlaceholders } from "@/components/media/PosterSkeleton";
 import { HeroPlaceholder } from "@/components/media/HeroSkeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
+import { MobileSpotlight } from "@/components/media/MobileSpotlight";
 import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
 import { useEffect, useMemo, useState } from "react";
@@ -16,6 +17,7 @@ import { GlobalSearch } from "@/pages/search/GlobalSearch";
 import { Notice } from "@/components/feedback/Notice";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { ChoiceGroup, type Choice } from "@/components/ui/ChoiceGroup";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { SelectMenu, type SelectOption } from "@/components/ui/SelectMenu";
@@ -56,6 +58,7 @@ interface BrowseEntry {
   to: string;
   playTo?: string;
   playLabel: string;
+  episode?: string | null;
 }
 
 const copy: Record<Kind, { title: string; empty: string; noun: string; downloading: string }> = {
@@ -203,6 +206,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
         updatedAt: stats.latestUpdatedAt,
         to: card.to,
         playTo: card.playTo,
+        episode: stats.upNext?.item.episodeCode,
         playLabel: stats.upNext?.resume
           ? `Resume ${stats.upNext.item.episodeCode}`
           : stats.inProgress && stats.upNext
@@ -301,6 +305,24 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           poster={spotlight ? (spotlight.poster ?? null) : undefined}
           backdrop={spotlight?.backdrop}
           trailer={trailer}
+          mobile={spotlight ? (
+            <MobileSpotlight
+              heading="h2"
+              title={spotlight.title}
+              kind={text.title}
+              year={spotlight.year}
+              score={spotlight.score}
+              episode={spotlight.episode}
+              playTo={spotlight.playTo}
+              resume={spotlight.status === "in-progress"}
+              detailsTo={spotlight.to}
+              controls={spotlightPool.length > 1 && (
+                <IconButton icon={Shuffle} label={language === "vi" ? "Chọn ngẫu nhiên" : "Surprise me"} onClick={shuffleSpotlight} />
+              )}
+            />
+          ) : (
+            <HeroPlaceholder compact label={language === "vi" ? "Đang tải phim" : "Loading titles"} />
+          )}
           aria-label="Featured pick"
         >
           {spotlight ? (

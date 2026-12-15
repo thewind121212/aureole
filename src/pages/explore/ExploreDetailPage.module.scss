@@ -4,41 +4,6 @@
   padding-block: space(6) space(16);
 }
 
-.errorActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: space(2);
-}
-
-// --------------------------------------------------------------- Nav & Trail
-
-.navBar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: space(3);
-}
-
-.backLink {
-  display: inline-flex;
-  align-items: center;
-  gap: space(2);
-  color: color("text-muted");
-  font-size: font-size("sm");
-  font-weight: 500;
-  text-decoration: none;
-
-  &:hover {
-    color: color("text");
-  }
-
-  svg {
-    width: 16px;
-    height: 16px;
-  }
-}
-
 .trail {
   display: flex;
   flex-wrap: wrap;
@@ -92,38 +57,74 @@
   gap: space(2);
 }
 
+.heading {
+  min-width: 0;
+}
+
 .seedOrigin {
-  @include muted("md");
-  margin-top: -#{space(2)};
+  margin-top: space(1);
+  @include muted("sm");
+}
+
+.facts {
+  font-size: font-size("sm");
+  color: color("text");
+  font-variant-numeric: tabular-nums;
 }
 
 .clickableTags {
   display: flex;
   flex-wrap: wrap;
-  gap: space(2);
-}
+  gap: space(1) space(2);
 
-.tagPill {
-  padding: 4px 11px;
-  border-radius: radius("pill");
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: rgba(255, 255, 255, 0.9);
-  font-size: font-size("xs");
-  font-weight: 500;
-  text-decoration: none;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    border-radius: radius("md");
+    text-shadow: none;
 
-  &:hover {
-    background: color("accent-soft");
-    border-color: color("accent");
-    color: #fff;
+    @media (pointer: coarse) {
+      min-height: 40px;
+    }
+
+    &:is(:hover, :focus-visible, :active) .filterBadge {
+      background: color-mix(in srgb, currentColor 32%, #{color("bg")});
+      border-color: currentColor;
+    }
   }
-}
 
-.countryPill {
-  background: rgba(59, 130, 246, 0.16);
-  border-color: rgba(59, 130, 246, 0.32);
+  .filterBadge {
+    height: auto;
+    padding: 5px space(2);
+    border-radius: radius("md");
+    background: color-mix(in srgb, currentColor 16%, #{color("bg")});
+    font-size: font-size("xs");
+    line-height: 1.5;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: normal;
+    @include transition(background-color, border-color);
+
+    > * {
+      color: color-mix(in srgb, currentColor 45%, white);
+    }
+
+    svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    @include respond("md") {
+      padding-inline: space(3);
+      font-size: font-size("sm");
+    }
+  }
+
+  @media (max-width: 359px) {
+    gap: space(1);
+    .filterBadge { padding-inline: 5px; }
+  }
 }
 
 .seasonsSection {

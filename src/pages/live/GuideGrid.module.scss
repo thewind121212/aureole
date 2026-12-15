@@ -12,7 +12,7 @@ $hour: clamp(220px, 24vw, 300px);
 }
 
 .scroller {
-  max-height: calc(100dvh - var(--nav-height) - #{space(16)});
+  max-height: calc(100dvh - var(--nav-height) - var(--tab-bar-height) - #{space(16)});
   overflow: auto;
   overscroll-behavior: contain;
   @include hide-scrollbar;

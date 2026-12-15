@@ -12,9 +12,7 @@
   @include container;
   display: grid;
   grid-template-columns: 1fr auto;
-  grid-template-areas:
-    "brand actions"
-    "links links";
+  grid-template-areas: "brand actions";
   align-items: center;
   column-gap: space(4);
   min-height: var(--nav-height);
@@ -39,19 +37,19 @@
 
 .links {
   grid-area: links;
-  display: flex;
-  gap: space(6);
+  display: none;
   overflow-x: auto;
   @include hide-scrollbar;
 
   @include respond("md") {
+    display: flex;
     gap: space(8);
   }
 }
 
 .link {
   position: relative;
-  padding-block: space(3);
+  padding-block: space(5);
   font-size: font-size("sm");
   color: color("text-muted");
   white-space: nowrap;
@@ -59,10 +57,6 @@
 
   &:hover {
     color: color("text");
-  }
-
-  @include respond("md") {
-    padding-block: space(5);
   }
 }
 
@@ -74,17 +68,13 @@
     content: "";
     position: absolute;
     inset-inline: 0;
-    bottom: space(1);
+    bottom: space(3);
     height: 3px;
     border-radius: radius("pill");
     background: gradient("accent");
     box-shadow: 0 0 14px color("accent");
     transform-origin: center;
     @include enter(line-reveal, "base");
-
-    @include respond("md") {
-      bottom: space(3);
-    }
   }
 }
 
@@ -104,4 +94,95 @@
   .inner {
     column-gap: space(2);
   }
+}
+
+.live,
+.tabs {
+  display: none;
+}
+
+@include respond-below("md") {
+  .nav {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .live {
+    display: inline-flex;
+    align-items: center;
+    gap: space(1);
+    min-height: 44px;
+    padding-inline: space(2);
+    color: color("text-muted");
+    font-size: font-size("xs");
+    font-weight: 600;
+    white-space: nowrap;
+
+    svg { color: color("glow"); }
+    &[aria-current] { color: color("text"); }
+  }
+
+  .tabs {
+    position: fixed;
+    z-index: z("nav");
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: color-mix(in srgb, #{color("bg-deep")} 91%, transparent);
+    backdrop-filter: blur(18px) saturate(140%);
+    border-top: 1px solid color("border");
+    box-shadow: 0 -8px 24px -12px #0009;
+  }
+
+  // Keep the space reserved while typing so the page doesn't jump on blur.
+  :root:has(:focus:read-write) .tabs {
+    visibility: hidden;
+  }
+
+  .tab {
+    @include reset-button;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: space(1);
+    min-height: 66px;
+    padding-block: space(2) space(3);
+    color: color("text-muted");
+    font-size: clamp(10px, 3vw, #{font-size("xs")});
+    line-height: 1.25;
+    font-weight: 500;
+    text-align: center;
+    touch-action: manipulation;
+    @include transition(color);
+
+    &[aria-current] {
+      color: color("text");
+      font-weight: 650;
+
+      > svg {
+        color: color("accent");
+        filter: drop-shadow(0 0 7px color("accent"));
+      }
+    }
+
+    &:focus-visible { outline-offset: -3px; }
+  }
+
+  .searchIcon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    margin-top: -18px;
+    border: 1px solid #ffffff30;
+    border-radius: 50%;
+    color: white;
+    background: color("accent");
+    box-shadow: 0 4px 18px -5px color("accent");
+    @include transition(transform);
+  }
+
+  .tab:active .searchIcon { transform: scale(0.93); }
+  .tab[aria-current] .searchIcon { box-shadow: 0 0 0 2px color("glow"), shadow("glow"); }
 }

@@ -2,6 +2,7 @@ import { autoplayTrailers } from "./trailerPrefs";
 import { isIPhone, useIPhoneBackground } from "@/components/player/iphone";
 import { useEffect, useState } from "react";
 import { Clapperboard, Maximize2, Minimize2, Volume2, VolumeX, X } from "lucide-react";
+import { label, useLanguage } from "@/app/Language";
 import buttonStyles from "@/components/ui/Button.module.scss";
 import { Button } from "@/components/ui/Button";
 import styles from "@/components/media/Hero.module.scss";
@@ -9,6 +10,7 @@ import { BannerTrailer } from "./BannerTrailer";
 
 // A numeric library ID and an Explore slug resolve through the same player.
 export function useHeroTrailer(id: number | string | undefined, fallbackKey?: string | null) {
+  const { language } = useLanguage();
   const [preview, setPreview] = useState<{
     id: typeof id;
     mode: "waiting" | "playing" | "stopped" | "unavailable";
@@ -75,7 +77,7 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
         onUnavailable={() => setPreview({ id, mode: "unavailable", muted: true })}
       />
     ),
-    controls: showTrailer && ready && (
+    controls: ready && (showTrailer ? (
       <div
         className={styles.trailerControls}
         data-expanded={expanded}
@@ -114,14 +116,24 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
         <button
           type="button"
           className={styles.trailerBtn}
-          aria-label="Stop trailer"
-          title="Stop trailer"
+          aria-label={label("Stop trailer", language)}
+          title={label("Stop trailer", language)}
           onClick={stop}
         >
           <X aria-hidden />
         </button>
       </div>
-    ),
+    ) : (
+      <button
+        type="button"
+        className={styles.trailerBtn + " " + styles.trailerReplay}
+        aria-label={label("Trailer", language)}
+        title={label("Trailer", language)}
+        onClick={toggle}
+      >
+        <Clapperboard aria-hidden />
+      </button>
+    )),
     button: ready && (
       <Button className={styles.trailerAction} size="lg" variant="secondary" icon={showTrailer ? X : Clapperboard} onClick={toggle}>
         {showTrailer ? "Stop trailer" : "Trailer"}

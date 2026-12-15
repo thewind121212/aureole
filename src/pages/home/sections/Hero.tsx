@@ -11,6 +11,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { HeroPlaceholder } from "@/components/media/HeroSkeleton";
 import { HeroFrame } from "@/components/media/HeroFrame";
+import { MobileSpotlight } from "@/components/media/MobileSpotlight";
 import { cx } from "@/lib/cx";
 import { formatBytes, formatClock, formatDuration } from "@/lib/format";
 import { headline, showKey, widePictureOf } from "@/lib/library";
@@ -30,6 +31,9 @@ export function Hero({ featured, loading, controls }: HeroProps) {
   // The title's own background reads best behind the copy; an episode still is the fallback.
   const backdrop = featured ? (featured.item.title?.backdrop_url ?? widePictureOf(featured.item)) : null;
   const title = featured?.item.title ?? null;
+  const item = featured?.item;
+  const key = item && showKey(item);
+  const detailsTo = item?.kind === "movie" ? paths.movie(item.id) : key ? paths.show(key) : null;
   const canTrailer = Boolean(title && (title.trailer_key || title.tmdb_id));
   const trailer = useHeroTrailer(canTrailer ? title?.id : undefined, title?.trailer_key);
 
@@ -39,10 +43,28 @@ export function Hero({ featured, loading, controls }: HeroProps) {
       poster={featured ? (title?.poster_url ?? null) : undefined}
       backdrop={backdrop}
       trailer={trailer}
+      mobile={item ? (
+        <MobileSpotlight
+          titleId={titleId}
+          title={seed}
+          score={title?.score}
+          year={item.year}
+          kind={item.kind === "episode" ? "TV Show" : "Movie"}
+          episode={item.episodeCode}
+          playTo={paths.watch(item.id)}
+          resume={!!featured?.entry}
+          detailsTo={detailsTo}
+          controls={controls}
+        />
+      ) : loading ? (
+        <HeroPlaceholder compact titleId={titleId} label="Loading your library" />
+      ) : (
+        <WelcomeCopy titleId={titleId} />
+      )}
       aria-labelledby={titleId}
     >
       {featured ? (
-        <FeaturedCopy featured={featured} titleId={titleId} trailerButton={trailer.button} controls={controls} />
+        <FeaturedCopy featured={featured} titleId={titleId} detailsTo={detailsTo} trailerButton={trailer.button} controls={controls} />
       ) : loading ? (
         <HeroPlaceholder titleId={titleId} label="Loading your library" />
       ) : (
@@ -55,11 +77,13 @@ export function Hero({ featured, loading, controls }: HeroProps) {
 
 function FeaturedCopy({
   featured,
+  detailsTo,
   titleId,
   controls,
   trailerButton,
 }: {
   featured: Featured;
+  detailsTo: string | null;
   titleId: string;
   controls?: ReactNode;
   trailerButton: ReactNode;
@@ -71,8 +95,6 @@ function FeaturedCopy({
   const [logoFailed, setLogoFailed] = useState<string | null>(null);
   const score = item.title?.score;
   const overview = item.title?.overview;
-  const key = showKey(item);
-  const detailsTo = item.kind === "movie" ? paths.movie(item.id) : key ? paths.show(key) : null;
 
   return (
     <>

@@ -77,7 +77,7 @@ export function ExploreGridSkeleton({ label }: { label: string }) {
 export function ExploreDetailSkeleton() {
   return (
     <>
-      <HeroSkeleton label="Loading title details" withBackLink />
+      <HeroSkeleton label="Loading title details" explore />
       <div className={cx("container", detail.page)}>
         <CastRailSkeleton />
         <section className={styles.detailRadio} aria-hidden>

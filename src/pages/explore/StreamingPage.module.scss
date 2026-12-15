@@ -29,7 +29,7 @@
 .top {
   @include reset-button;
   position: fixed;
-  bottom: calc(#{space(5)} + env(safe-area-inset-bottom));
+  bottom: calc(#{space(5)} + max(var(--tab-bar-height), env(safe-area-inset-bottom)));
   right: space(5);
   z-index: 5;
   display: grid;

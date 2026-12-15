@@ -103,9 +103,12 @@ export function SelectMenu<T extends string>({
     const position = () => {
       const rect = root.getBoundingClientRect();
       const margin = 12;
-      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--nav-bottom")) || 0;
+      const layout = getComputedStyle(document.documentElement);
+      const nav = parseFloat(layout.getPropertyValue("--nav-bottom")) || 0;
+      const tabs = parseFloat(layout.getPropertyValue("--tab-bar-height")) || 0;
       const top = viewport?.offsetTop ?? 0;
-      const below = top + (viewport?.height ?? window.innerHeight) - rect.bottom - margin - 8;
+      const bottom = Math.min(top + (viewport?.height ?? window.innerHeight), window.innerHeight - tabs);
+      const below = bottom - rect.bottom - margin - 8;
       const above = rect.top - Math.max(nav, top) - margin - 8;
       const up = below < (showSearch ? 320 : Math.min(list.scrollHeight + 18, 320)) && above > below;
       panel.style.maxHeight = Math.max(0, Math.min(320, up ? above : below)) + "px";

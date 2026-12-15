@@ -13,6 +13,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Badge } from "@/components/ui/Badge";
 import { HeroFrame } from "@/components/media/HeroFrame";
+import { MobileSpotlight } from "@/components/media/MobileSpotlight";
 import { cx } from "@/lib/cx";
 import { GlobalSearch } from "@/pages/search/GlobalSearch";
 import { useSearchLibrary } from "@/pages/search/SearchLibrary";
@@ -61,7 +62,7 @@ export function ExploreSpotlight({
   }, [compact, count, paused, trailer.playing, index, item, libraryLoading]);
   if (compact)
     return (
-      <div className="container">
+      <div className={cx("container", styles.collectionSearch)}>
         <GlobalSearch />
       </div>
     );
@@ -85,12 +86,26 @@ export function ExploreSpotlight({
     return <Hero featured={featured} loading={libraryLoading || loading} controls={controls} />;
   const match = entry?.card;
   const local = match && !match.downloading ? match : null;
+  const detailsTo = local?.to ?? paths.exploreRadio(item.slug);
+  const name = displayTitle(item, language);
   return (
     <HeroFrame
       seed={item?.name ?? "Explore"}
       poster={item ? (item.poster ?? null) : undefined}
       backdrop={item?.backdrop}
       trailer={trailer}
+      mobile={
+        <MobileSpotlight
+          title={name}
+          kind={exploreKindLabel(item)}
+          year={item.year}
+          score={item.rating}
+          playTo={local?.playTo}
+          resume={local?.actionLabel.startsWith("Resume")}
+          detailsTo={detailsTo}
+          controls={controls}
+        />
+      }
       aria-label="Explore spotlight"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -102,9 +117,7 @@ export function ExploreSpotlight({
       <p className={styles.eyebrow}>
         <Local text="Explore · Spotlight" />
       </p>
-      <h1 className={styles.title}>
-        {item ? displayTitle(item, language) : loading ? "Loading spotlight…" : "Explore"}
-      </h1>
+      <h1 className={styles.title}>{name}</h1>
       <span className={styles.underline} aria-hidden />
       {item && (
         <>
@@ -141,7 +154,7 @@ export function ExploreSpotlight({
               size="lg"
               variant={local ? "secondary" : "primary"}
               icon={Info}
-              to={local?.to ?? paths.exploreRadio(item.slug)}
+              to={detailsTo}
             >
               Details
             </ButtonLink>

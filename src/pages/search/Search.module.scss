@@ -31,37 +31,6 @@
     white-space: nowrap;
   }
 }
-.cancel {
-  display: none;
-}
-.field:popover-open {
-  display: grid;
-  align-content: start;
-  margin: 0;
-  border: 0;
-  padding: space(4);
-  padding-top: max(env(safe-area-inset-top), #{space(4)});
-  inset: 0;
-  width: 100%;
-  height: 100dvh;
-  color: color("text");
-  background: color("bg");
-  text-shadow: none;
-  animation: none;
-  .results {
-    position: static;
-    max-height: 60dvh;
-  }
-  .cancel {
-    display: block;
-    justify-self: end;
-    color: color("accent");
-    background: none;
-    border: none;
-    grid-row: 1;
-  }
-}
-
 .taste {
   @include reset-button;
   display: inline-flex;
@@ -87,10 +56,141 @@
   font-size: font-size("sm");
   small { display: block; margin-top: space(2); white-space: normal; }
 }
-.mobileIcon { display: none; }
-@media (max-width: 540px) {
-  .submitText { display: none; }
-  .mobileIcon { display: block; }
+
+.field[data-mobile] {
+  margin-top: space(3);
+  min-width: 0;
+  text-shadow: none;
+
+  form {
+    padding: space(1);
+    gap: 0;
+    background: #fff;
+    color-scheme: light;
+    cursor: text;
+    border-radius: radius("xl");
+
+    &:focus-within {
+      box-shadow: 0 0 0 3px color("accent"), shadow("glow");
+    }
+
+    input, textarea {
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      border: none;
+      outline: none;
+      appearance: none;
+      border-radius: 0;
+      background: none;
+      color: color("text-inverse");
+      font-size: 16px;
+      line-height: 22px;
+      padding: 11px space(1) 11px 0;
+      &::placeholder { color: color("text-subtle"); }
+    }
+
+    input::-webkit-search-cancel-button { display: none; }
+
+    textarea {
+      max-height: 110px;
+      @media (max-height: 360px) { max-height: 88px; }
+      resize: none;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .control {
+    width: 44px;
+    height: 44px;
+    color: color("text-subtle");
+
+    svg { width: 19px; height: 19px; }
+  }
+
+  .ai {
+    @include reset-button;
+    @include focus-ring;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    gap: space(1);
+    height: 44px;
+    min-width: 60px;
+    background: color("accent-soft");
+    color: #513094;
+    border-radius: radius("lg");
+    font-weight: 700;
+    font-size: font-size("sm");
+
+    &[aria-pressed="true"] { color: white; background: #6336c5; }
+  }
+
+  .results {
+    max-height: var(--suggestion-space, 42svh);
+    overscroll-behavior: contain;
+    border-radius: radius("xl");
+    border-color: color("border-strong");
+    background: color("surface");
+    box-shadow: 0 12px 40px #000a;
+    padding: space(1);
+
+    button { min-height: 44px; }
+    a, .all, .example {
+      display: flex;
+      align-items: center;
+      gap: space(3);
+      padding: space(2) space(3);
+      width: 100%;
+      border-radius: radius("lg");
+      min-height: 48px;
+      text-align: left;
+      svg { flex: none; width: 18px; height: 18px; color: color("text-muted"); }
+    }
+    a:active, button:active { background: color("surface-hover"); }
+    img { flex: none; width: 32px; height: 48px; border-radius: radius("sm"); }
+    small {
+      display: block;
+      margin: 0;
+      font-size: font-size("xs");
+      color: color("text-muted");
+    }
+  }
+
+  .copy, .all span {
+    flex: 1;
+    min-width: 0;
+    font-size: font-size("md");
+  }
+
+  .copy span, .copy small, .all span {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .all, .example {
+    @include reset-button;
+    @include focus-ring;
+  }
+  .results .all {
+    background: color("accent-soft");
+    font-weight: 600;
+    svg { color: color("accent-hover"); }
+  }
+  .section, .message {
+    padding: space(2) space(3);
+    font-size: font-size("sm");
+    color: color("text-muted");
+  }
+  .section { font-weight: 600; }
+  .hint {
+    padding: space(2);
+    small { padding: space(2) space(2) space(1); white-space: normal; }
+    .example svg { color: color("accent-hover"); }
+  }
 }
 
 .heading { @include heading("2xl", 700); }

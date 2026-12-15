@@ -171,7 +171,6 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
         trailer={trailer}
         aria-label={show.name}
       >
-        <p className={hero.eyebrow}><Local text="TV Show"/></p>
         <h1 className={hero.title}>
           {title?.logo_url && !logoFailed ? (
             <img className={hero.logo} src={title.logo_url} alt={show.name} onError={() => setLogoFailed(true)} />

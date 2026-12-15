@@ -7,7 +7,7 @@ import { useCurrentUser } from "@/app/CurrentUser";
 import { preferredSeason, rememberSeason, streamHistory } from "@/lib/series";
 import { ImdbLink, Rating } from "@/components/media/TitleMetadata";
 import { Metadata } from "@/app/Metadata";
-import { displayTitle, useLanguage, Local } from "@/app/Language";
+import { displayTitle, label, useLanguage, Local, type Language } from "@/app/Language";
 import { HeroSummary } from "@/components/media/HeroSummary";
 import { CastRail } from "@/components/media/CastRail";
 import { downloadJob } from "@/components/media/DownloadButton";
@@ -16,7 +16,7 @@ import { useHeroTrailer } from "@/components/media/useHeroTrailer";
 import hero from "@/components/media/Hero.module.scss";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
-  ArrowLeft,
+  Globe2,
   ListVideo,
   Play,
   Radio,
@@ -30,6 +30,7 @@ import {
   type ExploreRadioResponse,
   type ExploreSeasonEpisodesResponse,
   type ExploreSeasonSummary,
+  type ExploreTag,
 } from "@/api";
 import { useActivity } from "@/app/Activity";
 import { paths } from "@/app/paths";
@@ -43,7 +44,7 @@ import { cx } from "@/lib/cx";
 import { formatDuration } from "@/lib/format";
 import { downloadLabel, episodeCode, seasonTransfer } from "@/lib/library";
 import { getCachedRadio, getCachedSeasonEpisodes, setCachedRadio, setCachedSeasonEpisodes } from "./exploreCache";
-import { exploreToMediaCard, exploreKindLabel, radioToMediaCard } from "./exploreCard";
+import { exploreToMediaCard, radioToMediaCard } from "./exploreCard";
 import { ExploreDetailSkeleton, ExploreEpisodesSkeleton } from "./ExploreSkeletons";
 import styles from "./ExploreDetailPage.module.scss";
 
@@ -54,6 +55,17 @@ function formatEpisodeAirDate(raw?: string): string | null {
   const parsed = new Date(`${raw}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return null;
   return airDateFormat.format(parsed);
+}
+
+// Different catalog sources can supply both the translated and original genre.
+function localizedTags(tags: ExploreTag[], language: Language) {
+  const unique = new Map<string, ExploreTag>();
+  for (const tag of tags) {
+    const name = label(tag.name.trim(), language);
+    const key = name.normalize("NFC").toLowerCase();
+    if (name && !unique.has(key)) unique.set(key, { ...tag, name });
+  }
+  return [...unique.values()];
 }
 
 interface TrailEntry {
@@ -205,14 +217,9 @@ export function ExploreDetailPage() {
           kind="error"
           title="Could not open this Movie Radio."
           action={
-            <div className={styles.errorActions}>
-              <Button variant="secondary" icon={RotateCw} onClick={() => setRetryTick((n) => n + 1)}>
-                Try again
-              </Button>
-              <ButtonLink to={paths.home} variant="ghost" icon={ArrowLeft}>
-                Back to Home
-              </ButtonLink>
-            </div>
+            <Button variant="secondary" icon={RotateCw} onClick={() => setRetryTick((n) => n + 1)}>
+              Try again
+            </Button>
           }
         >
           {error ?? "Title not found."}
@@ -221,11 +228,23 @@ export function ExploreDetailPage() {
     );
   }
 
-  const { seed, moods, local_path, holyarrs_url, radio } = data;
+  const { seed, local_path, holyarrs_url, radio } = data;
   const match = lookup(seed)?.card;
   if (match && !match.downloading) return <Navigate replace to={match.to} />;
   if (local_path && /^\/(movies|shows)\//.test(local_path)) return <Navigate replace to={local_path} />;
   const vi = language === "vi";
+  const name = displayTitle(seed, language);
+  const original = seed.origin_name?.trim();
+  const showOriginal = vi && original && original.localeCompare(name.trim(), language, { sensitivity: "accent" }) !== 0;
+  const genres = localizedTags(seed.genres, language);
+  const countries = localizedTags(seed.countries, language);
+  const duration = seed.duration.trim();
+  const audio = seed.lang.trim();
+  const facts = [
+    seed.year > 0 && seed.year,
+    vi ? duration.replace(/\bmins?\.?$/i, "phút") : duration.replace(/phút/gi, "min").replace(/tập/gi, "episode"),
+    !vi && /^vietsub$/i.test(audio) ? "Vietnamese subtitles" : label(audio, language),
+  ].filter(Boolean).join(" · ");
   const people = [...(data.cast ?? [])];
   const names = new Set(people.map(person => person.name.trim().toLowerCase()));
   for (const [credits, role] of [[seed.actors, "actor"], [seed.directors, "Director"]] as const) {
@@ -256,72 +275,50 @@ export function ExploreDetailPage() {
         poster={seed.poster ?? null}
         backdrop={seed.backdrop}
         trailer={trailer}
-        aria-label={displayTitle(seed,language)}
+        aria-label={name}
       >
-        <div className={styles.navBar}>
-          <Link to={paths.home} className={styles.backLink}>
-            <ArrowLeft aria-hidden /> Back to Home
-          </Link>
-
-          {trail.length > 1 && (
-            <nav className={styles.trail} aria-label="Radio trail">
-              <Radio className={styles.trailIcon} aria-hidden />
-              {trail.map((step, idx) => (
-                <span key={step.slug} className={styles.trailItem}>
-                  {idx > 0 && <span className={styles.trailSep}>→</span>}
-                  {idx === trail.length - 1 ? (
-                    <strong className={styles.trailCurrent}>{step.name}</strong>
-                  ) : (
-                    <Link to={paths.exploreRadio(step.slug)} className={styles.trailLink}>
-                      {step.name}
-                    </Link>
-                  )}
-                </span>
-              ))}
-            </nav>
-          )}
+        {trail.length > 1 && (
+          <nav className={styles.trail} aria-label="Radio trail">
+            <Radio className={styles.trailIcon} aria-hidden />
+            {trail.map((step, idx) => (
+              <span key={step.slug} className={styles.trailItem}>
+                {idx > 0 && <span className={styles.trailSep}>→</span>}
+                {idx === trail.length - 1 ? (
+                  <strong className={styles.trailCurrent}>{step.name}</strong>
+                ) : (
+                  <Link to={paths.exploreRadio(step.slug)} className={styles.trailLink}>
+                    {step.name}
+                  </Link>
+                )}
+              </span>
+            ))}
+          </nav>
+        )}
+        <div className={styles.heading}>
+          <h1 className={hero.title}>{name}</h1>
+          {showOriginal && <p className={styles.seedOrigin}>{original}</p>}
         </div>
-
-        <p className={hero.eyebrow}>
-          <Local text="Explore"/> · <Local text={exploreKindLabel(seed)}/>
-        </p>
-        <h1 className={hero.title}>{displayTitle(seed,language)}</h1>
         <span className={hero.underline} aria-hidden />
         <div className={styles.badges}>
           <Rating score={seed.rating} votes={seed.vote_count} />
-          <ImdbLink id={seed.imdb_id} name={seed.origin_name || seed.name} />
-          {seed.lang && <Badge tone="neutral"><Local text={seed.lang}/></Badge>}
-          {seed.year > 0 && <Badge tone="neutral">{seed.year}</Badge>}
-          {seed.duration && <Badge tone="neutral">{seed.duration}</Badge>}
-          {moods.map((m) => (
-            <Badge key={m} tone="accent">
-              {m}
-            </Badge>
-          ))}
+          <ImdbLink id={seed.imdb_id} name={original || seed.name} />
+          {facts && <span className={styles.facts}>{facts}</span>}
         </div>
 
-        {language === "vi" && seed.origin_name && seed.origin_name !== seed.name && <p className={styles.seedOrigin}>{seed.origin_name}</p>}
-
-        <div className={styles.clickableTags}>
-          {seed.genres.map((g) => (
-            <Link
-              key={g.slug}
-              to={`${paths.allMovie}?genres=${encodeURIComponent(g.slug)}`}
-              className={styles.tagPill}
-            >
-              <Local text={g.name}/>
-            </Link>
-          ))}
-          {seed.countries.map((c) => (
-            <Link
-              key={c.slug}
-              to={`${paths.allMovie}?countries=${encodeURIComponent(c.slug)}`}
-              className={cx(styles.tagPill, styles.countryPill)}
-            >
-              <Local text={c.name}/>
-            </Link>
-          ))}
-        </div>
+        {(genres.length > 0 || countries.length > 0) && (
+          <div className={styles.clickableTags}>
+            {genres.map((g) => (
+              <Link key={g.slug} to={`${paths.allMovie}?genres=${encodeURIComponent(g.slug)}`}>
+                <Badge className={styles.filterBadge} tone="accent">{g.name}</Badge>
+              </Link>
+            ))}
+            {countries.map((c) => (
+              <Link key={c.slug} to={`${paths.allMovie}?countries=${encodeURIComponent(c.slug)}`}>
+                <Badge className={styles.filterBadge} tone="country" icon={Globe2}>{c.name}</Badge>
+              </Link>
+            ))}
+          </div>
+        )}
 
         {seed.overview && <HeroSummary key={seed.overview} text={seed.overview} />}
 

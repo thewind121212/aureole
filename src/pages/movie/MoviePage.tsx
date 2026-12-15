@@ -223,7 +223,6 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
         trailer={trailer}
         aria-label={item.name}
       >
-        <p className={hero.eyebrow}><Local text="Movie"/></p>
         <h1 className={hero.title}>
           {title?.logo_url && !logoFailed ? (
             <img className={hero.logo} src={title.logo_url} alt={item.name} onError={() => setLogoFailed(true)} />

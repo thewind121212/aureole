@@ -3,7 +3,7 @@
   position: fixed;
   z-index: z("overlay");
   right: max(16px, env(safe-area-inset-right));
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  bottom: calc(16px + max(var(--tab-bar-height), env(safe-area-inset-bottom)));
   width: min(380px, calc(100% - 32px));
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

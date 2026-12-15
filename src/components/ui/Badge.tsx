@@ -3,7 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { cx } from "@/lib/cx";
 import styles from "./Badge.module.scss";
 
-export type BadgeTone = "neutral" | "accent" | "glow" | "success" | "warning" | "danger";
+export type BadgeTone = "neutral" | "accent" | "country" | "glow" | "success" | "warning" | "danger";
 
 interface BadgeProps {
   tone?: BadgeTone;

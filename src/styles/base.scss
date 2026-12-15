@@ -6,6 +6,7 @@
 
   color-scheme: dark;
   --nav-height: #{$nav-height};
+  --tab-bar-height: 0px;
   --poster-columns: 2;
 
   @media (min-width: 600px) {
@@ -59,7 +60,8 @@ body::-webkit-scrollbar {
 
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: calc(var(--nav-height) + #{space(4)});
+  scroll-padding-top: calc(var(--nav-bottom, var(--nav-height)) + #{space(4)});
+  scroll-padding-bottom: var(--tab-bar-height);
 }
 
 body {
@@ -132,6 +134,7 @@ ol {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+  padding-bottom: var(--tab-bar-height);
 }
 
 // Utilities that markup needs often enough to deserve a class.
