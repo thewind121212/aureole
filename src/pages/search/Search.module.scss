@@ -31,30 +31,124 @@
     white-space: nowrap;
   }
 }
-.taste {
-  @include reset-button;
+// Title search or AI picks: both always named, the one in use filled.
+.modes {
+  justify-self: start;
   display: inline-flex;
-  align-items: center;
-  flex: none;
-  gap: space(1);
-  padding: space(2);
-  margin-left: -8px;
-  border-radius: radius("md");
-  color: #513094;
-  background: #9565f821;
-  font-size: font-size("xs");
-  font-weight: 700;
+  gap: 2px;
+  padding: 3px;
+  border-radius: radius("pill");
+  background: color-mix(in srgb, #{color("bg-deep")} 70%, transparent);
+  border: 1px solid color("border-strong");
+  backdrop-filter: blur(8px);
 
-  &[aria-pressed="true"] {
-    color: white;
-    background: #6336c5;
+  button {
+    @include reset-button;
+    @include focus-ring;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 space(3);
+    border-radius: radius("pill");
+    color: color("text-muted");
+    font-size: font-size("sm");
+    font-weight: 600;
+    white-space: nowrap;
+    @include transition(color, background-color, box-shadow);
+
+    @include touch {
+      min-height: 40px;
+    }
+
+    &:hover {
+      color: color("text");
+    }
+
+    &[aria-pressed="true"] {
+      color: color("text-inverse");
+      background: color("text");
+    }
+
+    &:last-child[aria-pressed="true"] {
+      color: #fff;
+      background: #6336c5;
+      box-shadow: 0 0 16px color-mix(in srgb, #{color("accent")} 55%, transparent);
+    }
   }
 }
+
+.modeIcon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: color("text-subtle");
+}
+
 .hint {
   padding: space(4);
   color: color("text");
   font-size: font-size("sm");
-  small { display: block; margin-top: space(2); white-space: normal; }
+  small { display: block; margin-top: space(3); white-space: normal; }
+  .section {
+    margin: space(3) 0 space(2);
+    color: color("text-muted");
+    font-size: font-size("xs");
+    font-weight: 600;
+  }
+}
+
+.explain {
+  line-height: 1.55;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.example {
+  @include reset-button;
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px space(3);
+  border-radius: radius("pill");
+  border: 1px solid color("border-strong");
+  background: color("surface-raised");
+  color: color("text");
+  font-size: font-size("xs");
+  text-align: left;
+  @include transition(border-color, background-color);
+
+  svg { flex: none; color: color("accent-hover"); }
+
+  &:hover {
+    border-color: color("accent");
+    background: color("surface-hover");
+  }
+}
+
+// From a title search, the same words to AI.
+.askAi {
+  @include reset-button;
+  @include focus-ring(-2px);
+  display: flex;
+  align-items: center;
+  gap: space(3);
+  width: 100%;
+  padding: space(3) space(4);
+  border-top: 1px solid color("border");
+  color: color("accent-hover");
+  font-weight: 600;
+  text-align: left;
+
+  span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  svg { flex: none; color: color("accent-hover"); }
+
+  &:hover { background: color("accent-soft"); }
 }
 
 .field[data-mobile] {
@@ -108,25 +202,6 @@
     svg { width: 19px; height: 19px; }
   }
 
-  .ai {
-    @include reset-button;
-    @include focus-ring;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    gap: space(1);
-    height: 44px;
-    min-width: 60px;
-    background: color("accent-soft");
-    color: #513094;
-    border-radius: radius("lg");
-    font-weight: 700;
-    font-size: font-size("sm");
-
-    &[aria-pressed="true"] { color: white; background: #6336c5; }
-  }
-
   .results {
     max-height: var(--suggestion-space, 42svh);
     overscroll-behavior: contain;
@@ -137,7 +212,7 @@
     padding: space(1);
 
     button { min-height: 44px; }
-    a, .all, .example {
+    a, .all, .example, .askAi {
       display: flex;
       align-items: center;
       gap: space(3);
@@ -175,7 +250,7 @@
     @include reset-button;
     @include focus-ring;
   }
-  .results .all {
+  .results .all, .results .askAi {
     background: color("accent-soft");
     font-weight: 600;
     svg { color: color("accent-hover"); }
@@ -189,8 +264,18 @@
   .hint {
     padding: space(2);
     small { padding: space(2) space(2) space(1); white-space: normal; }
-    .example svg { color: color("accent-hover"); }
+    .explain { padding: space(2) space(2) 0; }
+    .section { margin: space(2) 0 0; }
+    .examples { display: grid; gap: 2px; }
+    .example {
+      border: 0;
+      background: none;
+      font-size: font-size("md");
+      svg { width: 18px; height: 18px; color: color("accent-hover"); }
+      span { flex: 1; min-width: 0; }
+    }
   }
+  .results .askAi { margin-top: space(1); border-top: 0; }
 }
 
 .heading { @include heading("2xl", 700); }
@@ -265,4 +350,22 @@
   p { color: color("text-muted"); line-height: 1.5; }
   time { color: color("glow"); font-variant-numeric: tabular-nums; }
   > div:last-child { display: flex; flex-wrap: wrap; gap: space(2); }
+}
+
+// After the phone rules, which they override. Violet means AI: the AI field keeps a
+// violet edge, so the mode shows while typing too; a title search focuses in cyan.
+.field[data-mode="ai"] form {
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.9), 0 0 0 2px color-mix(in srgb, #{color("accent")} 70%, transparent);
+
+  &:focus-within {
+    box-shadow: 0 0 0 3px color("accent"), shadow("glow");
+  }
+
+  .modeIcon {
+    color: #6336c5;
+  }
+}
+
+.field[data-mode="title"] form:focus-within {
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.9), 0 0 0 3px color("glow");
 }

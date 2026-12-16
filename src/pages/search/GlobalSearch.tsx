@@ -40,10 +40,12 @@ export function GlobalSearch({ initial = "", taste = false }: { initial?: string
   const location = useLocation();
   const q = value.trim();
   const vi = language === "vi";
-  const tasteLabel = vi ? "Gợi ý phim bằng AI" : "AI recommendations";
+  const tasteLabel = vi ? "Mô tả phim bạn muốn xem" : "Describe what you want to watch";
   const tasteAction = vi ? "Gợi ý" : "Recommend";
   const searchLabel = vi ? "Tìm phim hoặc diễn viên" : "Search movies, shows or actors";
-  const example = vi ? "Phim trinh thám hài giống Bad Monkey, ít bạo lực" : "A mystery like Bad Monkey, with dry humor and less violence";
+  const examples = vi
+    ? ["Phim chiến tranh kinh điển, cảm động", "Trinh thám hài giống Bad Monkey, ít bạo lực", "Anime nhẹ nhàng, chữa lành"]
+    : ["Classic war films that move you", "A mystery like Bad Monkey, with dry humor", "Gentle, feel-good anime"];
   const privacy = vi ? "Chỉ gửi mô tả cho AI khi bạn bấm Gợi ý." : "Your prompt is sent to AI only when you submit.";
   const { owned, downloads, more, loading, error } = useResults(open && !byTaste ? q : "", "all", true);
   const rows = byTaste ? [] : q
@@ -62,6 +64,7 @@ export function GlobalSearch({ initial = "", taste = false }: { initial?: string
         }))
     : recent(key).map((title) => ({ title, to: paths.search(title), source: "Recent", detail: "", src: null }));
   const visible = open && !byTaste && (!!q || rows.length > 0);
+  const ModeIcon = byTaste ? Sparkles : Search;
   const mobile = useSearchViewport(root, open, visible);
   const active = mobile && byTaste ? description : input;
   const placeholder = mobile ? (vi ? "Phim, diễn viên…" : "Title or actor…")
@@ -84,14 +87,26 @@ export function GlobalSearch({ initial = "", taste = false }: { initial?: string
     else setTitle(text);
     focus();
   }
-  function switchMode() {
+  function switchMode(toTaste: boolean) {
+    if (toTaste === byTaste) {
+      active.current?.focus({ preventScroll: true });
+      return;
+    }
     // Focus the new control during the tap so the mobile keyboard remains available.
     flushSync(() => {
-      if (!byTaste && !prompt) setPrompt(title.slice(0, 600));
-      setByTaste(!byTaste);
+      if (toTaste && !prompt) setPrompt(title.slice(0, 600));
+      setByTaste(toTaste);
       focus();
     });
-    (mobile && !byTaste ? description : input).current?.focus({ preventScroll: true });
+    (mobile && toTaste ? description : input).current?.focus({ preventScroll: true });
+  }
+  /** From a title search: hand the same words to AI, for a description that matches no title. */
+  function askAi(text: string) {
+    const ask = text.slice(0, 600);
+    setPrompt(ask);
+    setByTaste(true);
+    dismiss();
+    navigate(paths.tasteSearch, { state: { prompt: ask, owner: user?.id } });
   }
   function remember(text: string) {
     if (text)
@@ -135,6 +150,7 @@ export function GlobalSearch({ initial = "", taste = false }: { initial?: string
       className={styles.searchWrap + " " + ui.field}
       data-mobile={mobile || undefined}
       data-open={open || undefined}
+      data-mode={byTaste ? "ai" : "title"}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) close();
       }}
@@ -142,6 +158,16 @@ export function GlobalSearch({ initial = "", taste = false }: { initial?: string
         if (mobile && (e.target as Element).closest("button, a")) e.preventDefault();
       }}
     >
+      <div role="group" aria-label={vi ? "Cách tìm" : "Search mode"} className={ui.modes}>
+        <button type="button" aria-pressed={!byTaste} onMouseDown={(e) => e.preventDefault()} onClick={() => switchMode(false)}>
+          <Search aria-hidden size={15} />
+          {vi ? "Tìm phim" : "Find a title"}
+        </button>
+        <button type="button" aria-pressed={byTaste} onMouseDown={(e) => e.preventDefault()} onClick={() => switchMode(true)}>
+          <Sparkles aria-hidden size={15} />
+          {vi ? "AI gợi ý phim" : "AI picks for you"}
+        </button>
+      </div>
       <form
         id={id + "-form"}
         role="search"
@@ -167,22 +193,18 @@ export function GlobalSearch({ initial = "", taste = false }: { initial?: string
       >
         {mobile ? (
           <IconButton
-            variant="ghost" className={ui.control} icon={open ? ArrowLeft : byTaste ? Sparkles : Search}
+            variant="ghost" className={ui.control} icon={open ? ArrowLeft : ModeIcon}
             label={open ? (vi ? "Đóng tìm kiếm" : "Close search") : byTaste ? tasteLabel : searchLabel}
             onClick={() => open ? dismiss() : active.current?.focus()}
           />
         ) : (
-          <button type="button" className={ui.taste} aria-pressed={byTaste} aria-label={tasteLabel}
-            title={tasteLabel} onMouseDown={e => e.preventDefault()} onClick={switchMode}>
-            <Sparkles aria-hidden size={16} />
-            {vi ? "Theo gu" : "By taste"}
-          </button>
+          <ModeIcon aria-hidden className={ui.modeIcon} />
         )}
         {mobile && byTaste ? (
           <textarea ref={description} rows={1} maxLength={600} enterKeyHint="send"
             aria-label={vi ? "Mô tả gu phim" : "Describe your taste"}
             aria-describedby={open ? id + "-privacy" : undefined}
-            placeholder={vi ? "Mô tả gu phim…" : "Title or mood…"} value={value}
+            placeholder={vi ? "Mô tả phim bạn muốn xem…" : "Describe what you want to watch…"} value={value}
             onFocus={focus} onChange={e => edit(e.target.value)} onKeyDown={keyDown} />
         ) : (
           <input
@@ -197,7 +219,9 @@ export function GlobalSearch({ initial = "", taste = false }: { initial?: string
             aria-autocomplete={byTaste ? "none" : "list"}
             aria-activedescendant={visible && rows[selected] ? id + selected : undefined}
             autoComplete="off"
-            placeholder={byTaste ? (vi ? "Nhập tên phim hoặc mô tả gu…" : "A title or a mood…") : placeholder}
+            placeholder={byTaste
+              ? (vi ? "Mô tả phim bạn muốn xem, AI chọn giúp…" : "Describe what you want to watch, AI picks…")
+              : placeholder}
             value={value}
             onFocus={focus}
             onClick={() => setOpen(true)}
@@ -210,27 +234,34 @@ export function GlobalSearch({ initial = "", taste = false }: { initial?: string
             {value && <IconButton variant="ghost" icon={X} className={ui.control}
               label={vi ? "Xóa nội dung" : "Clear text"}
               onClick={() => { edit(""); active.current?.focus({ preventScroll: true }); }} />}
-            <button type="button" className={ui.ai} aria-pressed={byTaste} aria-label={tasteLabel} onClick={switchMode}>
-              <Sparkles aria-hidden size={16} /> AI
-            </button>
           </>
         ) : (
-          <Button type="submit" size="sm">
+          <Button type="submit" size="sm" icon={byTaste ? Sparkles : undefined}>
             {byTaste ? tasteAction : vi ? "Tìm kiếm" : "Search"}
           </Button>
         )}
       </form>
       {open && byTaste && (
-        <div className={ui.results + " " + ui.hint}>
-          {mobile && q ? (
+        <div className={ui.results + " " + ui.hint} onMouseDown={(e) => e.preventDefault()}>
+          {mobile && q && (
             <Button type="submit" form={id + "-form"} block icon={Sparkles}>
               {vi ? "Gợi ý phim" : "Recommend movies"}
             </Button>
-          ) : mobile ? (
-            <button type="button" className={ui.example} onClick={() => { edit(example); description.current?.focus(); }}>
-              <Sparkles size={18} aria-hidden /> <span>{vi ? "Thử nhập" : "Try"} “{example}”</span>
-            </button>
-          ) : <>{vi ? "Ví dụ" : "Try"} “{example}”</>}
+          )}
+          <p className={ui.explain}>
+            {vi
+              ? "Mô tả thể loại, tâm trạng hoặc một phim bạn thích. AI chọn 5 phim hợp nhất, thường mất vài phút. Bạn cứ duyệt tiếp, chuông sẽ báo khi xong."
+              : "Describe a genre, a mood or a film you liked. AI picks the 5 best matches, usually in a few minutes. Keep browsing: the bell tells you when they're ready."}
+          </p>
+          <p className={ui.section}>{vi ? "Thử một ví dụ" : "Try an example"}</p>
+          <div className={ui.examples}>
+            {examples.map((text) => (
+              <button key={text} type="button" className={ui.example}
+                onClick={() => { edit(text); active.current?.focus({ preventScroll: true }); }}>
+                <Sparkles size={14} aria-hidden /> <span>{text}</span>
+              </button>
+            ))}
+          </div>
           <small id={id + "-privacy"}>{privacy}</small>
         </div>
       )}
@@ -271,6 +302,13 @@ export function GlobalSearch({ initial = "", taste = false }: { initial?: string
             <Link to={paths.search(q)} onClick={() => remember(q)}>
               <span>{vi ? "Xem tất cả kết quả cho" : "See all results for"} “{q}”</span>
             </Link>
+          )}
+          {q && (
+            <button type="button" className={ui.askAi} onClick={() => askAi(q)}>
+              <Sparkles size={18} aria-hidden />
+              <span>{vi ? "Nhờ AI gợi ý phim theo" : "Ask AI for picks like"} “{q}”</span>
+              <ArrowRight size={18} aria-hidden />
+            </button>
           )}
         </div>
       )}
