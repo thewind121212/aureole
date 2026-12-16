@@ -21,4 +21,6 @@
     width: 11px;
     height: 11px;
   }
+
+  @include touch-target;
 }

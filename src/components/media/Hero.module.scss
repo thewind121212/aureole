@@ -1568,7 +1568,7 @@
   }
 }
 
-@media (pointer: coarse) and (min-width: 768px) {
+@include touch {
   .trailerBtn {
     width: 44px;
     height: 44px;

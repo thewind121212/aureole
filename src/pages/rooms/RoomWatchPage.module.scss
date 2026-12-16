@@ -51,6 +51,8 @@
     border-color: color("accent");
     background: color("surface-hover");
   }
+
+  @include touch-target;
 }
 
 .roomHeading {
@@ -141,6 +143,10 @@
   &:hover {
     border-color: color("accent");
     background: color("surface-hover");
+  }
+
+  @include touch {
+    min-height: 44px;
   }
 }
 
@@ -469,6 +475,10 @@
   &:active {
     transform: scale(0.94);
   }
+
+  @include touch {
+    height: 44px;
+  }
 }
 
 .chatForm {
@@ -493,6 +503,7 @@
 
   // Below 16px, iOS zooms the whole page into the field on focus.
   @media (pointer: coarse) {
+    min-height: 44px;
     font-size: 16px;
   }
 
@@ -610,6 +621,8 @@
     color: color("text");
     background: color("surface-hover");
   }
+
+  @include touch-target;
 }
 
 .miniDangerBtn {
@@ -773,4 +786,115 @@
 .noticeWrap {
   @include container;
   padding-block: space(12);
+}
+
+.tabCount {
+  display: none;
+  font-size: font-size("2xs");
+  font-variant-numeric: tabular-nums;
+  color: color("text-subtle");
+}
+
+// ------------------------------------------------------------------ phone
+
+// On a phone the room fills the screen under the site header (the app's bottom
+// tab bar is hidden here): one compact row of room controls, the player, then
+// the chat filling the rest with its message box always in view.
+@include respond-below("md") {
+  .page {
+    height: calc(100dvh - var(--nav-bottom, var(--nav-height)));
+    min-height: 0;
+  }
+
+  .topBar {
+    flex-wrap: nowrap;
+    gap: space(2);
+    padding: space(2) space(3);
+  }
+
+  .topLeft {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    gap: space(2);
+  }
+
+  .topRight {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: space(2);
+  }
+
+  .roomHeading {
+    flex: 0 1 auto;
+  }
+
+  // The People tab carries the count instead.
+  .viewerPill {
+    display: none;
+  }
+
+  // Just the coloured dot; the label stays for screen readers.
+  .syncPill {
+    flex: none;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    gap: 0;
+  }
+
+  .syncText,
+  .toggleText,
+  .topAction > span {
+    @include visually-hidden;
+  }
+
+  .topAction,
+  .sidebarToggle {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .sidebarToggle .pendingDot {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+  }
+
+  .workspace {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  // Panel hidden: the player sits centred on black in the free space.
+  .workspaceFull {
+    grid-template-rows: minmax(0, 1fr);
+
+    .stageColumn {
+      justify-content: center;
+    }
+  }
+
+  .sidebar {
+    height: auto;
+    min-height: 0;
+  }
+
+  .tabBtn {
+    min-height: 44px;
+    font-size: font-size("sm");
+  }
+
+  .tabCount {
+    display: inline;
+  }
+
+  .reactionBar {
+    padding-block: space(1);
+  }
+
+  .chatForm {
+    padding-bottom: calc(#{space(3)} + env(safe-area-inset-bottom));
+  }
 }

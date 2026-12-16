@@ -104,6 +104,8 @@
     width: 16px;
     height: 16px;
   }
+
+  @include touch-target;
 }
 
 .channelHead {
@@ -313,9 +315,18 @@
     font-size: font-size("sm");
     outline: none;
 
+    // iOS Safari zooms into any field under 16px when it gets focus.
+    @include touch {
+      font-size: 16px;
+    }
+
     &::placeholder {
       color: color("text-subtle");
     }
+  }
+
+  @include touch {
+    height: 44px;
   }
 }
 

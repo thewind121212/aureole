@@ -56,6 +56,20 @@
   font-size: font-size("md");
 }
 
+// Touch screens: every button reaches the 44px tap height.
+@include touch {
+  .sm {
+    height: 44px;
+    padding-inline: space(4);
+    font-size: font-size("sm");
+  }
+
+  .md {
+    height: 44px;
+    font-size: font-size("md");
+  }
+}
+
 .block {
   width: 100%;
 }

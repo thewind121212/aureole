@@ -32,6 +32,12 @@
 
   a {
     border-radius: radius("md");
+
+    @include touch {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+    }
   }
 }
 
@@ -155,6 +161,8 @@
     &:focus-visible {
       @include focus-ring(3px);
     }
+
+    @include touch-target;
   }
 
   .tabs {
@@ -168,6 +176,11 @@
     backdrop-filter: blur(22px) saturate(155%);
     border-top: 1px solid color("border");
     box-shadow: 0 -8px 28px -12px rgba(0, 0, 0, 0.65);
+  }
+
+  // Kept mounted, so its size observer reports 0 and pages drop the space they kept for it.
+  .tabs.tabsHidden {
+    display: none;
   }
 
   // Keep the space reserved while typing so the page doesn't jump on blur.
@@ -186,7 +199,7 @@
     min-height: 58px;
     padding: 6px 2px 7px;
     color: color("text-muted");
-    font-size: clamp(10px, 2.75vw, 11px);
+    font-size: clamp(11px, 2.8vw, 12px);
     line-height: 1.15;
     font-weight: 500;
     text-align: center;

@@ -117,9 +117,24 @@
   }
 }
 
-@media (pointer: coarse) and (min-width: 768px) {
-  .segmented .choice {
-    height: 36px;
-    font-size: font-size("sm");
+// Touch screens: each segment is a full 44px tap target. The transparent border keeps
+// the visible pill slim; the group drops its padding so the control stays compact.
+@include touch {
+  .segmented {
+    padding: 0;
+    gap: 0;
+
+    .choice {
+      height: 44px;
+      padding-inline: 10px;
+      border: 3px solid transparent;
+      background-clip: padding-box;
+      font-size: font-size("sm");
+    }
+  }
+
+  .tabs .choice {
+    min-width: 44px;
+    justify-content: center;
   }
 }

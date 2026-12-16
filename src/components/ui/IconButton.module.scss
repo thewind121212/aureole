@@ -18,6 +18,8 @@
     opacity: 0.35;
     pointer-events: none;
   }
+
+  @include touch-target;
 }
 
 .sm {

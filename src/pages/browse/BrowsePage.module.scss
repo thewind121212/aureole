@@ -127,7 +127,7 @@
   @include poster-grid-entrance;
 }
 
-@media (pointer: coarse) and (min-width: 768px) {
+@include touch {
   .toolbarSkeleton {
     height: 48px;
   }

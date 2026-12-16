@@ -39,8 +39,8 @@ export function CastRail({ people, from }: CastRailProps) {
         titleId={titleId}
         actions={
           <>
-            <IconButton size="sm" icon={ArrowLeft} label="Scroll cast back" disabled={atStart} onClick={() => page(-1)} />
-            <IconButton size="sm" icon={ArrowRight} label="Scroll cast forward" disabled={atEnd} onClick={() => page(1)} />
+            <IconButton size="sm" icon={ArrowLeft} label="Scroll cast back" className={styles.pager} disabled={atStart} onClick={() => page(-1)} />
+            <IconButton size="sm" icon={ArrowRight} label="Scroll cast forward" className={styles.pager} disabled={atEnd} onClick={() => page(1)} />
           </>
         }
       />

@@ -24,6 +24,8 @@
     box-shadow: 0 0 0 2px color("bg-deep"), 0 0 0 3px color("accent");
   }
 
+  @include touch-target;
+
   &:focus-visible {
     @include focus-ring(4px);
   }

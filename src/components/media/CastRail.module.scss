@@ -130,3 +130,10 @@
     animation: none;
   }
 }
+
+// Touch screens swipe the row, so the small arrow buttons only take room.
+@include touch {
+  .pager {
+    display: none;
+  }
+}

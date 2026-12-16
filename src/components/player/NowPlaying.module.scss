@@ -39,6 +39,10 @@
     border-color: color("accent");
     background: color("accent-soft");
   }
+
+  @include touch {
+    min-height: 44px;
+  }
 }
 
 .corner {

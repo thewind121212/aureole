@@ -69,6 +69,8 @@
     background: rgba(255, 255, 255, 0.15);
     border-color: color("accent");
   }
+
+  @include touch-target;
 }
 
 .controls {

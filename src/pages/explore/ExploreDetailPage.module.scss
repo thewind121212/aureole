@@ -84,8 +84,8 @@
     border-radius: radius("md");
     text-shadow: none;
 
-    @media (pointer: coarse) {
-      min-height: 40px;
+    @include touch {
+      min-height: 44px;
     }
 
     &:is(:hover, :focus-visible, :active) .filterBadge {

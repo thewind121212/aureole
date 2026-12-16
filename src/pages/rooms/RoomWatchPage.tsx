@@ -456,7 +456,7 @@ export function RoomWatchPage() {
               )}
               aria-hidden
             />
-            {syncLabel}
+            <span className={styles.syncText}>{syncLabel}</span>
           </span>
           <span className={styles.viewerPill} aria-label={`${watch.members.length} watching`}>
             <Users aria-hidden />
@@ -469,6 +469,7 @@ export function RoomWatchPage() {
             <Button
               size="sm"
               variant="secondary"
+              className={styles.topAction}
               icon={copiedInvite ? Check : Link2}
               aria-label="Copy invite link"
               onClick={() => void handleCopyInvite()}
@@ -484,7 +485,7 @@ export function RoomWatchPage() {
             onClick={() => setSidebarOpen((open) => !open)}
           >
             {sidebarOpen ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
-            <span>{sidebarOpen ? "Hide panel" : "Show panel"}</span>
+            <span className={styles.toggleText}>{sidebarOpen ? "Hide panel" : "Show panel"}</span>
             {!sidebarOpen && watch.isHost && watch.pendingRequests.length > 0 && (
               <span className={styles.pendingDot}>{watch.pendingRequests.length}</span>
             )}
@@ -605,6 +606,7 @@ export function RoomWatchPage() {
               >
                 <Users aria-hidden />
                 <span>People</span>
+                <span className={styles.tabCount}>{watch.members.length}</span>
                 {watch.isHost && watch.pendingRequests.length > 0 && (
                   <span className={styles.pendingDot} data-testid="pending-requests-badge">
                     {watch.pendingRequests.length}

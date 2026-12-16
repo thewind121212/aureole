@@ -84,6 +84,8 @@
     background: color("accent");
     color: #fff;
   }
+
+  @include touch-target;
 }
 
 .layout {
@@ -275,6 +277,11 @@
   font-size: font-size("sm");
   font-family: font("body");
   @include focus-ring(0px);
+
+  // iOS Safari zooms into any field under 16px when it gets focus.
+  @include touch {
+    font-size: 16px;
+  }
 
   &:focus {
     border-color: color("accent");

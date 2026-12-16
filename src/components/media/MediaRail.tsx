@@ -62,8 +62,8 @@ export function MediaRail({
                 <strong>{shown}</strong> / {total}
               </span>
             )}
-            <IconButton size="sm" icon={ArrowLeft} label="Scroll back" disabled={atStart} onClick={() => page(-1)} />
-            <IconButton size="sm" icon={ArrowRight} label="Scroll forward" disabled={atEnd} onClick={() => page(1)} />
+            <IconButton size="sm" icon={ArrowLeft} label="Scroll back" className={styles.pager} disabled={atStart} onClick={() => page(-1)} />
+            <IconButton size="sm" icon={ArrowRight} label="Scroll forward" className={styles.pager} disabled={atEnd} onClick={() => page(1)} />
           </>
         }
       />

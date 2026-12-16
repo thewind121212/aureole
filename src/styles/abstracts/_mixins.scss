@@ -16,6 +16,35 @@
   }
 }
 
+/// Touch screens (phones, tablets): where tap targets must reach 44px (Apple HIG).
+@mixin touch {
+  @media (pointer: coarse) {
+    @content;
+  }
+}
+
+/// Grows an element's tap area to $size on touch screens without changing its look.
+/// The invisible ::after (or ::before) is centred on the element, so the element needs a
+/// containing block: it becomes position: relative with zero specificity, so a position the
+/// caller set (absolute, fixed, sticky) still wins. An ancestor with overflow clips the area.
+@mixin touch-target($size: 44px, $pseudo: "after") {
+  @include touch {
+    @at-root :where(#{&}) {
+      position: relative;
+    }
+
+    &::#{$pseudo} {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, #{$size});
+      height: max(100%, #{$size});
+      transform: translate(-50%, -50%);
+    }
+  }
+}
+
 @mixin container {
   width: 100%;
   max-width: min(#{$container-width}, 97vw);

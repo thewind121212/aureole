@@ -337,7 +337,13 @@ export function ExplorePage({
   const needsCatalogGrid = catalog || Boolean(activeCollection);
 
   const [showAllGenres, setShowAllGenres] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  // Phones start with the filters folded so the titles show on the first screen,
+  // unless one of the folded filters is already in use.
+  const [filtersOpen, setFiltersOpen] = useState(
+    () =>
+      !window.matchMedia("(max-width: 767.98px)").matches ||
+      Boolean(genres.length > 0 || country || era !== "any" || minRating !== "0" || lang || theatrical),
+  );
   const [surpriseLoading, setSurpriseLoading] = useState(false);
 
   const baseFilterKey = activeCollection

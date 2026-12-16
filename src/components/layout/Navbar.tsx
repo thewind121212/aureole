@@ -99,6 +99,8 @@ export function Navbar() {
   const onRooms = pathname.startsWith(paths.rooms);
   const onLive = pathname.startsWith(paths.live);
   const onLibrary = pathname.startsWith(paths.movies) || pathname.startsWith(paths.shows);
+  // A watch room uses the whole phone screen for the player and chat.
+  const inRoom = /^\/rooms\/[^/]+/.test(pathname);
 
   const headerRef = useRef<HTMLElement>(null);
   const tabsRef = useRef<HTMLElement>(null);
@@ -153,7 +155,7 @@ export function Navbar() {
           </div>
         </div>
       </header>
-      <nav ref={tabsRef} aria-label="Mobile navigation" className={styles.tabs}>
+      <nav ref={tabsRef} aria-label="Mobile navigation" className={cx(styles.tabs, inRoom && styles.tabsHidden)}>
         <MobileTab to={paths.home} label="Home" icon={House} active={onHome} />
         <MobileTab to={paths.allMovie} label="Explore" icon={Compass} active={onExplore} />
         <MobileTab to={paths.rooms} label="Rooms" icon={Users} active={onRooms} badge={mobileBadge} />

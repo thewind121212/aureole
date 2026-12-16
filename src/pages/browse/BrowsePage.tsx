@@ -536,7 +536,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
 
                 <SelectMenu
                   label="Sort order"
-                  icon={ArrowUpDown}
+                  icon={mobile ? undefined : ArrowUpDown}
                   options={SORT_OPTIONS}
                   value={sort}
                   onChange={setSort}

@@ -65,6 +65,10 @@
       color: #fff;
     }
   }
+
+  @include touch {
+    height: 44px;
+  }
 }
 
 .tuneBtnActive {
@@ -141,6 +145,8 @@
       transform: translateX(2px);
     }
   }
+
+  @include touch-target;
 }
 
 .section {
@@ -810,6 +816,8 @@
   &:hover {
     text-decoration: underline;
   }
+
+  @include touch-target;
 }
 
 .genreChips {
@@ -896,7 +904,7 @@
   padding-top: space(2);
 }
 
-@media (pointer: coarse) and (min-width: 768px) {
+@include touch {
   .presetChip, .togglePill, .genreChip, .topRight button {
     min-height: 44px;
   }
