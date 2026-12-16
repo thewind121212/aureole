@@ -455,7 +455,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
             <header className={styles.header}>
               <div className={styles.headingGroup}>
                 <h1 className={styles.title}><Local text={text.title}/></h1>
-                {summaryParts.length > 0 && (
+                {!mobile && summaryParts.length > 0 && (
                   <p className={styles.summary}>
                     {summaryParts.map((part) => (
                       <span key={part}>{part}</span>
