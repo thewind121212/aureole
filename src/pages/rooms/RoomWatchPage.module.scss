@@ -231,6 +231,98 @@
   padding: space(6);
 }
 
+.standbyStage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 280px;
+  overflow: hidden;
+}
+
+.standbyBg {
+  position: absolute;
+  inset: 0;
+}
+
+.standbyOverlay {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: space(5);
+  background: radial-gradient(circle at 50% 50%, rgba(7, 8, 11, 0.25), rgba(7, 8, 11, 0.72));
+
+  @include respond-below("sm") {
+    padding: space(3);
+  }
+}
+
+.standbyCard {
+  display: grid;
+  justify-items: center;
+  gap: space(3);
+  width: min(460px, 100%);
+  padding: space(6);
+  border-radius: radius("xl");
+  border: 1px solid rgba(149, 101, 248, 0.34);
+  background: rgba(12, 14, 22, 0.76);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  text-align: center;
+  @include enter(scale-in, "base", 0ms, $ease-spring);
+
+  @include respond-below("sm") {
+    gap: space(2);
+    padding: space(4);
+  }
+}
+
+.standbyEyebrow {
+  @include eyebrow("glow");
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px space(3);
+  border-radius: radius("pill");
+  border: 1px solid rgba(85, 230, 255, 0.35);
+  background: rgba(85, 230, 255, 0.1);
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.standbyTitle {
+  @include heading("xl", 700);
+  @include line-clamp(2);
+  margin: 0;
+
+  @include respond-below("sm") {
+    font-size: font-size("lg");
+  }
+}
+
+.standbyText {
+  @include muted("sm");
+  margin: 0;
+  max-width: 42ch;
+  line-height: 1.5;
+
+  @include respond-below("sm") {
+    font-size: font-size("xs");
+  }
+}
+
+.standbyPickerWrap {
+  width: 100%;
+  max-width: 340px;
+  margin-top: space(1);
+}
+
 .reactionLayer {
   position: absolute;
   inset: 0;
@@ -634,6 +726,7 @@
 
 .settingCard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(3);
   padding: space(3);
   border-radius: radius("lg");
@@ -655,17 +748,6 @@
     accent-color: color("accent");
     cursor: pointer;
   }
-}
-
-.selectInput {
-  width: 100%;
-  padding: space(2) space(3);
-  border-radius: radius("md");
-  border: 1px solid color("border-strong");
-  background: color("bg");
-  color: color("text");
-  font-size: font-size("xs");
-  font-family: font("body");
 }
 
 .inlineRow {

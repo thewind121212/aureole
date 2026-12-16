@@ -103,6 +103,7 @@ export function MoviePage() {
     <MovieDetails
       key={item.id}
       item={item}
+      items={library.items}
       progress={library.progressById.get(item.id)}
       others={others}
       progressById={library.progressById}
@@ -114,6 +115,7 @@ export function MoviePage() {
 
 interface MovieDetailsProps {
   item: LibraryItem;
+  items: readonly LibraryItem[];
   progress: ProgressResponse | undefined;
   others: readonly LibraryItem[];
   progressById: ReadonlyMap<string, ProgressResponse>;
@@ -121,7 +123,7 @@ interface MovieDetailsProps {
   onDeleted: () => void;
 }
 
-function MovieDetails({ item, progress, others, progressById, onForget, onDeleted }: MovieDetailsProps) {
+function MovieDetails({ item, items, progress, others, progressById, onForget, onDeleted }: MovieDetailsProps) {
   const navigate = useNavigate();
   const { isSuperAdmin } = useCurrentUser();
   const title = item.title;
@@ -475,12 +477,14 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
         </div>
       )}
 
-      <CreateRoomModal
-        open={watchTogetherOpen}
-        onClose={() => setWatchTogetherOpen(false)}
-        initialMediaId={item.id}
-        initialRoomName={`${item.name} Watch Party`}
-      />
+      {watchTogetherOpen && (
+        <CreateRoomModal
+          items={items}
+          progressById={progressById}
+          initialMediaId={item.id}
+          onClose={() => setWatchTogetherOpen(false)}
+        />
+      )}
     </article>
   );
 }

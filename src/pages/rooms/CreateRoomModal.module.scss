@@ -1,19 +1,26 @@
 .backdrop {
   position: fixed;
   inset: 0;
+  max-width: 100dvw;
+  max-height: 100dvh;
   z-index: z("sheet");
   display: grid;
   place-items: center;
+  grid-template-columns: minmax(0, 1fr);
   padding: space(4);
   background: rgba(5, 7, 12, 0.76);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  @include enter(fade-in, "fast");
+  @include enter(fade-in, "base");
+
+  &[data-closing] {
+    pointer-events: none;
+  }
 }
 
 .dialog {
   width: min(580px, 100%);
-  max-height: min(88vh, 780px);
+  max-height: min(92dvh, 800px);
   display: flex;
   flex-direction: column;
   border-radius: radius("xl");
@@ -23,7 +30,7 @@
     color("surface-raised");
   box-shadow: shadow("raised");
   overflow: hidden;
-  @include enter(scale-in, "base");
+  @include enter(scale-in, "base", 0ms, $ease-spring);
 }
 
 .header {
@@ -101,6 +108,7 @@
 .body {
   flex: 1 1 auto;
   overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: space(5);
   padding: space(5) space(6);
@@ -108,6 +116,7 @@
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: space(2);
 }
 
@@ -119,8 +128,7 @@
   color: color("text");
 }
 
-.input,
-.select {
+.input {
   width: 100%;
   padding: space(3);
   border-radius: radius("md");
@@ -298,6 +306,13 @@
   padding: space(4) space(6);
   border-top: 1px solid color("border");
   background: rgba(0, 0, 0, 0.22);
+}
+
+@include respond-below("sm") {
+  .backdrop { padding: space(2); }
+  .header, .body, .footer { padding: space(4); }
+  .body { gap: space(4); }
+  .subtitle { display: none; }
 }
 
 // A phone on its side is ~375px tall: a tighter frame and header leave the

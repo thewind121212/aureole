@@ -26,7 +26,7 @@ import { useLibrary } from "@/hooks/useLibrary";
 import { artStyle } from "@/lib/art";
 import { cx } from "@/lib/cx";
 import { formatBytes, plural } from "@/lib/format";
-import { nextUp, downloadTimeLeft, type ShowGroup } from "@/lib/library";
+import { nextUp, downloadTimeLeft, type LibraryItem, type ShowGroup } from "@/lib/library";
 import { clearExploreSessionCache } from "@/pages/explore/exploreCache";
 import { findTranslateJob } from "@/pages/queue/chapterScan";
 import { CreateRoomModal } from "@/pages/rooms/CreateRoomModal";
@@ -88,16 +88,17 @@ export function ShowPage() {
       </div>
     );
   }
-  return <ShowDetails key={show.key} show={show} progressById={library.progressById} onDeleted={reload} />;
+  return <ShowDetails key={show.key} show={show} items={library.items} progressById={library.progressById} onDeleted={reload} />;
 }
 
 interface ShowDetailsProps {
   show: ShowGroup;
+  items: readonly LibraryItem[];
   progressById: ReadonlyMap<MediaId, ProgressResponse>;
   onDeleted: () => void;
 }
 
-function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
+function ShowDetails({ show, items, progressById, onDeleted }: ShowDetailsProps) {
   const navigate = useNavigate();
   const { isSuperAdmin } = useCurrentUser();
   const title = show.title;
@@ -321,12 +322,12 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
         </div>
       )}
 
-      {watchTogetherEpisode && (
+      {watchTogetherOpen && watchTogetherEpisode && (
         <CreateRoomModal
-          open={watchTogetherOpen}
+          items={items}
+          progressById={progressById}
           onClose={() => setWatchTogetherOpen(false)}
           initialMediaId={watchTogetherEpisode.id}
-          initialRoomName={`${show.name}${watchTogetherEpisode.episodeCode ? ` ${watchTogetherEpisode.episodeCode}` : ""} Watch Party`}
         />
       )}
     </article>

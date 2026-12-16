@@ -1,87 +1,59 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { Globe, Lock, Users, X } from "lucide-react";
 import { useNavigate } from "react-router";
-import { api, type FriendSummary, type MediaId, type RoomVisibility, type UserId } from "@/api";
+import {
+  api,
+  type FriendSummary,
+  type MediaId,
+  type ProgressResponse,
+  type RoomVisibility,
+  type UserId,
+} from "@/api";
+import { Local, useLanguage } from "@/app/Language";
 import { paths } from "@/app/paths";
 import { Button } from "@/components/ui/Button";
-import { useLibrary } from "@/hooks/useLibrary";
 import { cx } from "@/lib/cx";
-import { headline, type LibraryItem } from "@/lib/library";
+import type { LibraryItem } from "@/lib/library";
+import { RoomMediaPicker } from "./RoomMediaPicker";
+import { suggestedRoomName } from "./roomMedia";
 import styles from "./CreateRoomModal.module.scss";
 
 export interface CreateRoomModalProps {
-  open: boolean;
   onClose: () => void;
-  /** Pre-selected movie or episode ID when launched from a title page. */
   initialMediaId?: MediaId;
-  /** Optional pre-filled room title. */
-  initialRoomName?: string;
-  /** Optional library items already loaded by the parent page. */
-  items?: readonly LibraryItem[];
-}
-
-export function formatLibraryOption(item: LibraryItem): string {
-  if (item.kind === "episode") {
-    const showName = headline(item);
-    return item.episodeCode ? `${showName} · ${item.episodeCode} — ${item.name}` : `${showName} — ${item.name}`;
-  }
-  return item.year ? `${item.name} (${item.year})` : item.name;
+  items: readonly LibraryItem[] | undefined;
+  progressById?: ReadonlyMap<MediaId, ProgressResponse>;
+  libraryError?: Error;
 }
 
 export function CreateRoomModal({
-  open,
   onClose,
   initialMediaId,
-  initialRoomName,
-  items: passedItems,
+  items,
+  progressById,
+  libraryError,
 }: CreateRoomModalProps) {
   const navigate = useNavigate();
-  const { library } = useLibrary();
+  const vi = useLanguage().language === "vi";
   const titleId = useId();
   const nameInputId = useId();
-  const mediaSelectId = useId();
-
-  const items = useMemo(
-    () => (passedItems ?? library?.items ?? []).filter((item) => !item.explore),
-    [passedItems, library?.items],
-  );
-
-  const [name, setName] = useState("");
-  const [mediaId, setMediaId] = useState<MediaId>("");
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closingRef = useRef(false);
+  const unmountedRef = useRef(false);
+  const available = useMemo(() => items?.filter((item) => !item.explore) ?? [], [items]);
+  const [mediaId, setMediaId] = useState<MediaId>(initialMediaId ?? "");
+  const selected = available.find((item) => item.id === mediaId);
+  const [customName, setCustomName] = useState<string | null>(null);
+  const name = customName ?? suggestedRoomName(selected, vi);
   const [visibility, setVisibility] = useState<RoomVisibility>("public");
-  const [requireApproval, setRequireApproval] = useState(false);
   const [allowGuestControl, setAllowGuestControl] = useState(false);
   const [friends, setFriends] = useState<FriendSummary[]>([]);
   const [invitedIds, setInvitedIds] = useState<UserId[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const wasOpenRef = useRef(false);
-
   useEffect(() => {
-    const wasOpen = wasOpenRef.current;
-    wasOpenRef.current = open;
-    if (!open || wasOpen) return;
-    const defaultItem =
-      (initialMediaId ? items.find((i) => i.id === initialMediaId) : undefined) ?? items[0];
-    setMediaId(defaultItem?.id ?? initialMediaId ?? "");
-    setName(initialRoomName ?? (defaultItem ? `${headline(defaultItem)} Watch Party` : "Movie Night"));
-    setVisibility("public");
-    setRequireApproval(false);
-    setAllowGuestControl(false);
-    setInvitedIds([]);
-    setError(null);
-  }, [open, initialMediaId, initialRoomName, items]);
-
-  useEffect(() => {
-    if (!open || mediaId || items.length === 0) return;
-    const defaultItem =
-      (initialMediaId ? items.find((i) => i.id === initialMediaId) : undefined) ?? items[0];
-    if (defaultItem) setMediaId(defaultItem.id);
-  }, [open, mediaId, initialMediaId, items]);
-
-  useEffect(() => {
-    if (!open) return;
     const controller = new AbortController();
     api
       .listFriends(controller.signal)
@@ -92,12 +64,73 @@ export function CreateRoomModal({
         if (!controller.signal.aborted) setFriends([]);
       });
     return () => controller.abort();
-  }, [open]);
+  }, []);
 
   useEffect(() => {
-    if (!open) return;
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+    };
+  }, []);
+
+  const requestClose = useCallback(() => {
+    if (submitting || closingRef.current) return;
+    closingRef.current = true;
+    const backdropEl = backdropRef.current;
+    const dialogEl = dialogRef.current;
+    if (backdropEl) backdropEl.dataset.closing = "true";
+
+    const finish = () => {
+      if (!unmountedRef.current) onClose();
+    };
+
+    if (
+      !dialogEl ||
+      typeof dialogEl.animate !== "function" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      finish();
+      return;
+    }
+
+    const dialogStyle = getComputedStyle(dialogEl);
+    const startTransform =
+      dialogStyle.transform === "none" ? "translateY(0px) scale(1)" : dialogStyle.transform;
+
+    if (backdropEl && typeof backdropEl.animate === "function") {
+      const backdropStyle = getComputedStyle(backdropEl);
+      backdropEl.animate([{ opacity: backdropStyle.opacity }, { opacity: "0" }], {
+        duration: 200,
+        easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+        fill: "forwards",
+      });
+    }
+
+    const exit = dialogEl.animate(
+      [
+        { opacity: dialogStyle.opacity, transform: startTransform },
+        { opacity: "0", transform: "translateY(14px) scale(0.955)" },
+      ],
+      {
+        duration: 200,
+        easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+        fill: "forwards",
+      },
+    );
+    exit.onfinish = finish;
+    exit.oncancel = finish;
+  }, [onClose, submitting]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !submitting) onClose();
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !submitting &&
+        !document.querySelector("dialog[open]")
+      ) {
+        requestClose();
+      }
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -106,9 +139,7 @@ export function CreateRoomModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, submitting, onClose]);
-
-  if (!open) return null;
+  }, [submitting, requestClose]);
 
   const toggleInvite = (userId: UserId) => {
     setInvitedIds((prev) =>
@@ -120,11 +151,7 @@ export function CreateRoomModal({
     e.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setError("Please enter a room name.");
-      return;
-    }
-    if (!mediaId) {
-      setError("Please choose a movie or episode from the library.");
+      setError(vi ? "Vui lòng nhập tên phòng." : "Please enter a room name.");
       return;
     }
     setSubmitting(true);
@@ -132,9 +159,10 @@ export function CreateRoomModal({
     try {
       const created = await api.createRoom({
         name: trimmedName,
-        media_id: mediaId,
+        media_id: selected?.id ?? "",
         visibility,
-        require_approval: requireApproval,
+        // Host approval ("Duyệt người vào phòng") is always enabled and hidden in UI.
+        require_approval: true,
         allow_guest_control: allowGuestControl,
         invite_user_ids: invitedIds.length > 0 ? invitedIds : undefined,
       });
@@ -148,85 +176,87 @@ export function CreateRoomModal({
 
   return (
     <div
+      ref={backdropRef}
       className={styles.backdrop}
       role="presentation"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !submitting) onClose();
+        if (e.target === e.currentTarget && !submitting) requestClose();
       }}
     >
-      <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div
+        ref={dialogRef}
+        className={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <header className={styles.header}>
           <div className={styles.headerText}>
             <div className={styles.eyebrow}>
               <Users aria-hidden />
-              Watch Together
+              <Local text="Watch together" />
             </div>
             <h2 id={titleId} className={styles.title}>
-              Create a Watch Room
+              {vi ? "Tạo phòng xem chung" : "Create a Watch Room"}
             </h2>
             <p className={styles.subtitle}>
-              Stream in sync with friends, chat live, and react in real time.
+              {vi ? "Cùng xem phim, trò chuyện và thả cảm xúc với bạn bè." : "Stream in sync with friends, chat live, and react in real time."}
             </p>
           </div>
           <button
             type="button"
             className={styles.closeBtn}
-            onClick={onClose}
+            onClick={requestClose}
             disabled={submitting}
-            aria-label="Close create room dialog"
+            aria-label={vi ? "Đóng cửa sổ tạo phòng" : "Close create room dialog"}
           >
             <X aria-hidden />
           </button>
         </header>
 
-        <form className={styles.form} onSubmit={(e) => void handleSubmit(e)}>
+        <form className={styles.form} noValidate onSubmit={(e) => void handleSubmit(e)}>
           <div className={styles.body}>
             <div className={styles.field}>
+              <span className={styles.label}>
+                {vi ? "Phim hoặc tập phim (có thể để chế độ chờ)" : "Movie or episode (optional — standby if empty)"}
+              </span>
+              {libraryError ? (
+                <p role="alert" className={styles.error}>
+                  {vi ? "Không tải được thư viện. Hãy tải lại trang." : "Could not load the library. Reload the page."}
+                </p>
+              ) : !items ? (
+                <p role="status" className={styles.mutedNote}>{vi ? "Đang tải thư viện…" : "Loading library…"}</p>
+              ) : (
+                <RoomMediaPicker
+                  items={available}
+                  selected={selected}
+                  progressById={progressById}
+                  onChange={setMediaId}
+                  disabled={submitting}
+                />
+              )}
+            </div>
+
+            <div className={styles.field}>
               <label htmlFor={nameInputId} className={styles.label}>
-                Room name
+                {vi ? "Tên phòng" : "Room name"}
               </label>
               <input
                 id={nameInputId}
                 type="text"
                 className={styles.input}
                 value={name}
-                maxLength={80}
-                placeholder="Friday Movie Night"
-                aria-label="Room name"
-                onChange={(e) => setName(e.target.value)}
-                disabled={submitting}
                 required
+                maxLength={80}
+                placeholder={vi ? "Tối thứ Sáu xem phim" : "Friday Movie Night"}
+                onChange={(e) => setCustomName(e.target.value)}
+                disabled={submitting}
               />
             </div>
 
             <div className={styles.field}>
-              <label htmlFor={mediaSelectId} className={styles.label}>
-                Movie or episode
-              </label>
-              <select
-                id={mediaSelectId}
-                className={styles.select}
-                value={mediaId}
-                aria-label="Choose movie or episode"
-                onChange={(e) => setMediaId(e.target.value)}
-                disabled={submitting || items.length === 0}
-                required
-              >
-                {items.length === 0 ? (
-                  <option value="">No library titles available</option>
-                ) : (
-                  items.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {formatLibraryOption(item)}
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            <div className={styles.field}>
-              <span className={styles.label}>Visibility</span>
-              <div className={styles.visibilityRow} role="radiogroup" aria-label="Room visibility">
+              <span className={styles.label}>{vi ? "Quyền truy cập" : "Visibility"}</span>
+              <div className={styles.visibilityRow} role="radiogroup" aria-label={vi ? "Quyền truy cập phòng" : "Room visibility"}>
                 <button
                   type="button"
                   role="radio"
@@ -237,9 +267,9 @@ export function CreateRoomModal({
                 >
                   <span className={styles.visHead}>
                     <Globe aria-hidden />
-                    Public
+                    {vi ? "Công khai" : "Public"}
                   </span>
-                  <span className={styles.visDesc}>Visible on the Rooms page so anyone on the server can join.</span>
+                  <span className={styles.visDesc}>{vi ? "Ai cũng có thể thấy phòng và tham gia." : "Visible on the Rooms page so anyone on the server can join."}</span>
                 </button>
                 <button
                   type="button"
@@ -251,9 +281,9 @@ export function CreateRoomModal({
                 >
                   <span className={styles.visHead}>
                     <Lock aria-hidden />
-                    Invite only
+                    {vi ? "Chỉ người được mời" : "Invite only"}
                   </span>
-                  <span className={styles.visDesc}>Hidden from public listing. Only invited friends or link holders can enter.</span>
+                  <span className={styles.visDesc}>{vi ? "Chỉ bạn bè được mời hoặc người có liên kết mới vào được." : "Hidden from public listing. Only invited friends or link holders can enter."}</span>
                 </button>
               </div>
             </div>
@@ -261,33 +291,15 @@ export function CreateRoomModal({
             <div className={styles.toggles}>
               <label className={styles.toggleRow}>
                 <span className={styles.toggleText}>
-                  <span className={styles.toggleTitle}>Require host approval</span>
+                  <span className={styles.toggleTitle}>{vi ? "Cho phép mọi người điều khiển" : "Allow anyone to control playback"}</span>
                   <span className={styles.toggleHint}>
-                    Guests wait in the knock lobby until you click Accept.
-                  </span>
-                </span>
-                <input
-                  type="checkbox"
-                  className={styles.checkbox}
-                  checked={requireApproval}
-                  aria-label="Require host approval"
-                  onChange={(e) => setRequireApproval(e.target.checked)}
-                  disabled={submitting}
-                />
-              </label>
-
-              <label className={styles.toggleRow}>
-                <span className={styles.toggleText}>
-                  <span className={styles.toggleTitle}>Allow anyone to control playback</span>
-                  <span className={styles.toggleHint}>
-                    Let admitted guests play, pause, seek, and switch titles.
+                    {vi ? "Khách có thể phát, tạm dừng, tua và đổi phim." : "Let admitted guests play, pause, seek, and switch titles."}
                   </span>
                 </span>
                 <input
                   type="checkbox"
                   className={styles.checkbox}
                   checked={allowGuestControl}
-                  aria-label="Allow anyone to control playback"
                   onChange={(e) => setAllowGuestControl(e.target.checked)}
                   disabled={submitting}
                 />
@@ -295,10 +307,10 @@ export function CreateRoomModal({
             </div>
 
             <div className={styles.field}>
-              <span className={styles.label}>Invite friends</span>
+              <span className={styles.label}>{vi ? "Mời bạn bè" : "Invite friends"}</span>
               {friends.length === 0 ? (
                 <p className={styles.mutedNote}>
-                  Add friends by User ID on the Rooms page to invite them with one click.
+                  {vi ? "Thêm bạn bằng ID trên trang Phòng xem chung để mời họ vào phòng." : "Add friends by User ID on the Rooms page to invite them with one click."}
                 </p>
               ) : (
                 <div className={styles.friendsList}>
@@ -312,7 +324,7 @@ export function CreateRoomModal({
                         <input
                           type="checkbox"
                           checked={checked}
-                          aria-label={`Invite ${friend.username}`}
+                          aria-label={vi ? `Mời ${friend.username}` : `Invite ${friend.username}`}
                           onChange={() => toggleInvite(friend.user_id)}
                           disabled={submitting}
                         />
@@ -333,11 +345,11 @@ export function CreateRoomModal({
           </div>
 
           <footer className={styles.footer}>
-            <Button variant="ghost" onClick={onClose} disabled={submitting}>
+            <Button variant="ghost" onClick={requestClose} disabled={submitting}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" icon={Users} disabled={submitting || !mediaId}>
-              {submitting ? "Creating…" : "Create Room"}
+            <Button type="submit" variant="primary" icon={Users} disabled={submitting}>
+              {submitting ? (vi ? "Đang tạo…" : "Creating…") : "Create Room"}
             </Button>
           </footer>
         </form>

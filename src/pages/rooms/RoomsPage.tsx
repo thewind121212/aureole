@@ -12,6 +12,7 @@ import {
   Plus,
   RotateCw,
   ShieldCheck,
+  Sparkles,
   UserCheck,
   UserMinus,
   UserPlus,
@@ -21,7 +22,7 @@ import {
 import { useNavigate } from "react-router";
 import { api, type FriendsOverview, type RoomListItem, type UserId } from "@/api";
 import { useCurrentUser } from "@/app/CurrentUser";
-import { Local } from "@/app/Language";
+import { Local, useLanguage } from "@/app/Language";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { Badge } from "@/components/ui/Badge";
@@ -30,12 +31,14 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useLibrary } from "@/hooks/useLibrary";
 import { headline } from "@/lib/library";
 import { CreateRoomModal } from "./CreateRoomModal";
+import { RoomStandbyArt } from "./RoomStandbyArt";
 import styles from "./RoomsPage.module.scss";
 
 export function RoomsPage() {
   const navigate = useNavigate();
+  const vi = useLanguage().language === "vi";
   const { user, isSuperAdmin } = useCurrentUser();
-  const { library } = useLibrary();
+  const { library, error: libraryError } = useLibrary();
   const [roomBusyId, setRoomBusyId] = useState<string | null>(null);
   const [roomActionError, setRoomActionError] = useState<string | null>(null);
 
@@ -203,23 +206,25 @@ export function RoomsPage() {
             <Local text="Watch Rooms" />
           </h1>
           <p className={styles.subtitle}>
-            Sync playback across browsers, chat live, and invite friends from your server library.
+            {vi
+              ? "Mời bạn bè cùng xem phim trong thư viện và trò chuyện trực tiếp."
+              : "Sync playback across browsers, chat live, and invite friends from your server library."}
           </p>
         </div>
 
         <div className={styles.headerActions}>
           {myUserId !== null && (
             <div className={styles.idBadge} data-testid="my-friend-id">
-              <span>Your Friend ID</span>
+              <span>{vi ? "ID của bạn" : "Your Friend ID"}</span>
               <strong>#{myUserId}</strong>
               <button
                 type="button"
                 className={styles.copyBtn}
-                aria-label="Copy your Friend ID"
+                aria-label={vi ? "Sao chép ID của bạn" : "Copy your Friend ID"}
                 onClick={() => void handleCopyMyId()}
               >
                 {copiedId ? <Check aria-hidden /> : <Copy aria-hidden />}
-                <span>{copiedId ? "Copied" : "Copy"}</span>
+                <span>{copiedId ? (vi ? "Đã chép" : "Copied") : (vi ? "Sao chép" : "Copy")}</span>
               </button>
             </div>
           )}
@@ -228,7 +233,7 @@ export function RoomsPage() {
             variant="secondary"
             size="md"
             icon={RotateCw}
-            aria-label="Refresh rooms"
+            aria-label={vi ? "Làm mới danh sách phòng" : "Refresh rooms"}
             onClick={() => void loadAll(undefined, false)}
           >
             Refresh
@@ -250,7 +255,7 @@ export function RoomsPage() {
           <div className={styles.sectionHeader}>
             <h2 id="active-rooms-heading" className={styles.sectionTitle}>
               <Users aria-hidden />
-              Active Rooms
+              {vi ? "Phòng đang mở" : "Active Rooms"}
               <span className={styles.countPill}>{rooms.length}</span>
             </h2>
           </div>
@@ -262,14 +267,15 @@ export function RoomsPage() {
 
           {roomsLoading ? (
             <div className={styles.skeletonGrid} role="status">
-              <span className="visually-hidden">Loading rooms</span>
+              <span className="visually-hidden">{vi ? "Đang tải danh sách phòng" : "Loading rooms"}</span>
               <Skeleton className={styles.skeletonCard} />
               <Skeleton className={styles.skeletonCard} />
             </div>
           ) : roomsError ? (
             <Notice
+              className={styles.notice}
               kind="error"
-              title="Could not load watch rooms."
+              title={vi ? "Không tải được danh sách phòng." : "Could not load watch rooms."}
               action={
                 <Button variant="secondary" icon={RotateCw} onClick={() => void loadAll(undefined, false)}>
                   Try again
@@ -280,25 +286,31 @@ export function RoomsPage() {
             </Notice>
           ) : rooms.length === 0 ? (
             <Notice
-              title="No active watch rooms right now."
+              className={styles.notice}
+              title={vi ? "Chưa có phòng nào đang mở." : "No active watch rooms right now."}
               action={
                 <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
                   Create Room
                 </Button>
               }
             >
-              Start a room for any movie or episode in your library and invite friends to watch together in sync.
+              {vi
+                ? "Chọn phim hoặc tập phim trong thư viện để tạo phòng và mời bạn bè xem cùng."
+                : "Start a room for any movie or episode in your library and invite friends to watch together in sync."}
             </Notice>
           ) : (
             <div className={styles.roomsGrid}>
               {rooms.map((room) => {
-                const media = mediaById.get(room.media_id);
+                const isStandby = !room.media_id;
+                const media = isStandby ? undefined : mediaById.get(room.media_id);
                 const art = media?.title?.backdrop_url ?? media?.still ?? media?.title?.poster_url ?? null;
-                const mediaLabel = media
-                  ? media.kind === "episode" && media.episodeCode
-                    ? `${headline(media)} · ${media.episodeCode}`
-                    : headline(media)
-                  : "Library title";
+                const mediaLabel = isStandby
+                  ? (vi ? "Chế độ chờ · Chưa chọn phim" : "Standby · No title chosen")
+                  : media
+                    ? media.kind === "episode" && media.episodeCode
+                      ? `${headline(media)} · ${media.episodeCode}`
+                      : headline(media)
+                    : (vi ? "Phim trong thư viện" : "Library title");
 
                 const ctaLabel =
                   room.access_state === "admitted"
@@ -325,6 +337,8 @@ export function RoomsPage() {
                     <div className={styles.roomArt}>
                       {art ? (
                         <img className={styles.roomImg} src={art} alt={mediaLabel} loading="lazy" />
+                      ) : isStandby ? (
+                        <RoomStandbyArt className={styles.roomImg} />
                       ) : (
                         <div className={styles.roomArtFallback}>
                           <Film aria-hidden />
@@ -360,16 +374,22 @@ export function RoomsPage() {
                         <div className={styles.roomMeta}>
                           <span>Host: {room.host_name}</span>
                           <span>•</span>
-                          <span>{room.paused ? "Paused" : "Playing"}</span>
+                          <span>
+                            {isStandby
+                              ? (vi ? "Chế độ chờ" : "Standby")
+                              : room.paused
+                                ? "Paused"
+                                : "Playing"}
+                          </span>
                         </div>
                       </div>
 
                       <div className={styles.roomFooter}>
                         <Badge
-                          tone={room.paused ? "neutral" : "success"}
-                          icon={room.paused ? Pause : Play}
+                          tone={isStandby ? "glow" : room.paused ? "neutral" : "success"}
+                          icon={isStandby ? Sparkles : room.paused ? Pause : Play}
                         >
-                          {room.paused ? "Paused" : "Live"}
+                          {isStandby ? (vi ? "Chờ phim" : "Standby") : room.paused ? "Paused" : "Live"}
                         </Badge>
                         {(room.host_user_id === user?.id || isSuperAdmin) && (
                           <Button
@@ -569,11 +589,14 @@ export function RoomsPage() {
         </aside>
       </div>
 
-      <CreateRoomModal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        items={library?.items}
-      />
+      {createOpen && (
+        <CreateRoomModal
+          items={library?.items}
+          progressById={library?.progressById}
+          libraryError={libraryError}
+          onClose={() => setCreateOpen(false)}
+        />
+      )}
     </div>
   );
 }

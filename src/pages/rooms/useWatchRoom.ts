@@ -414,7 +414,11 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
               else if (parsed.reason === "seek") {
                 pushNotice(`${parsed.actor_name} jumped to ${formatClock(parsed.playback.position_secs)}`);
               } else if (parsed.reason === "media") {
-                pushNotice(`${parsed.actor_name} switched the title`);
+                pushNotice(
+                  parsed.playback.media_id
+                    ? `${parsed.actor_name} switched the title`
+                    : `${parsed.actor_name} put the room on standby`,
+                );
               }
             }
             break;
