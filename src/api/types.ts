@@ -794,6 +794,8 @@ export interface FriendRequestView {
 
 export interface FriendsOverview {
   my_user_id: UserId;
+  /** The code this person shares so others can add them, shown as `K7XQ-29FD`. */
+  my_friend_code: string;
   friends: FriendSummary[];
   incoming: FriendRequestView[];
   outgoing: FriendRequestView[];
@@ -803,6 +805,8 @@ export type FriendRequestResultStatus = "pending" | "accepted" | "already_friend
 
 export interface FriendRequestResult {
   status: FriendRequestResultStatus;
+  /** Who the request went to. */
+  username?: string;
 }
 
 export type RoomVisibility = "public" | "invite";

@@ -214,7 +214,8 @@ export function useNotifications(user: UserResponse, rooms: RoomAlerts) {
           : item.kind === "friend"
             ? vi ? "Lời mời kết bạn" : "Friend request"
             : vi ? "Đang chờ vào phòng" : "Waiting to join",
-      to: item.roomId ? paths.room(item.roomId) : paths.rooms,
+      to: item.roomId ? paths.room(item.roomId) : `${paths.rooms}?friends=1`,
+      friendRequest: item.friendRequest,
       action:
         item.kind === "invite" ? (vi ? "Vào phòng" : "Join") : item.kind === "knock" ? (vi ? "Mở phòng" : "Open room") : vi ? "Xem" : "View",
       clearable: false,

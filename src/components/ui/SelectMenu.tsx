@@ -40,6 +40,7 @@ export function SelectMenu<T extends string>({
   searchable = options.length >= 7,
 }: SelectMenuProps<T>) {
   const { language } = useLanguage();
+  const searchLabel = `${localLabel("Search", language)} ${localLabel(label, language).toLowerCase()}`;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -187,8 +188,8 @@ export function SelectMenu<T extends string>({
             type="text"
             autoComplete="off"
             spellCheck={false}
-            aria-label={`Search ${label.toLowerCase()}`}
-            placeholder={`Search ${label.toLowerCase()}…`}
+            aria-label={searchLabel}
+            placeholder={`${searchLabel}…`}
             aria-expanded="true"
             aria-controls={listId}
             aria-autocomplete="list"
@@ -199,7 +200,7 @@ export function SelectMenu<T extends string>({
           {query && (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={language === "vi" ? "Xóa tìm kiếm" : "Clear search"}
               tabIndex={-1}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
@@ -250,7 +251,7 @@ export function SelectMenu<T extends string>({
       </div>
       {!filtered.length && (
         <p role="status" className={styles.empty}>
-          No matches found
+          {language === "vi" ? "Không có kết quả" : "No matches found"}
         </p>
       )}
     </div>

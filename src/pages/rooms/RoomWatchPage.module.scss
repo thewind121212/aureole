@@ -450,7 +450,8 @@ $room-bar-height: 52px;
 
 .tabBar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
   border-bottom: 1px solid color("border");
   background: color("surface-raised");
 }
@@ -461,8 +462,8 @@ $room-bar-height: 52px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: space(2);
-  padding: space(3) space(2);
+  gap: space(1);
+  padding: space(3) space(1);
   font-size: font-size("xs");
   font-weight: 600;
   color: color("text-muted");
@@ -736,6 +737,11 @@ $room-bar-height: 52px;
   }
 }
 
+.memberActions > button:not(.miniIconBtn) {
+  padding-inline: space(2);
+  gap: space(1);
+}
+
 .memberActions {
   display: flex;
   align-items: center;
@@ -809,15 +815,44 @@ $room-bar-height: 52px;
   gap: space(2);
 }
 
-.confirmBox {
-  display: grid;
-  gap: space(2);
-  padding: space(3);
-  border-radius: radius("lg");
-  border: 1px solid color("danger");
-  background: rgba(255, 107, 122, 0.08);
-  font-size: font-size("xs");
+.actionDialog {
+  width: min(400px, calc(100dvw - #{space(8)}));
+  margin: auto;
+  padding: 0;
   color: color("text");
+  background: color("surface-raised");
+  border: 1px solid color("border-strong");
+  border-radius: radius("xl");
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+
+  &::backdrop {
+    background: rgba(4, 5, 10, 0.74);
+    backdrop-filter: blur(6px);
+  }
+
+  > div {
+    padding: space(5);
+    overflow-wrap: anywhere;
+  }
+
+  h2 {
+    margin: 0;
+    @include heading("lg", 700);
+  }
+
+  p {
+    margin: space(2) 0 space(5);
+    font-size: font-size("sm");
+    line-height: 1.5;
+    color: color("text-muted");
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: space(2);
+  }
 }
 
 .mutedText {

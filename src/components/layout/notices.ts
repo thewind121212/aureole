@@ -1,3 +1,5 @@
+import type { FriendRequestView } from "@/api/types";
+
 /**
  * The bell's model, kept free of React and of path aliases so `node --test` can
  * load it. A notice is something that happened (an invite, picks ready, a
@@ -26,6 +28,7 @@ export interface Notice {
   clearable: boolean;
   /** The watch room it is about: no toast while inside that room. */
   roomId?: string;
+  friendRequest?: FriendRequestView;
 }
 
 /** What this browser remembers per account: notices seen in the bell, and those cleared from it. */

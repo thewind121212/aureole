@@ -13,6 +13,8 @@ import {
   isSystemPause,
   markFullscreenHintShown,
   notificationItems,
+  friendError,
+  roomError,
   shouldShowFullscreenHint,
 } from "./roomHelpers.ts";
 
@@ -111,6 +113,14 @@ describe("notifications (#14)", () => {
     knocks: [{ room_id: "r2", room_name: "Anime", user_id: 8, username: "khoa", requested_at: 3 }],
   };
 
+  it("translates room activity while preserving room and user names", () => {
+    assert.deepEqual(notificationItems(sample, true).map(item => item.text), [
+      "linh mời bạn vào phòng Movie Night",
+      "mai đã gửi lời mời kết bạn",
+      "khoa xin vào phòng Anime",
+    ]);
+  });
+
   it("turns each pending thing into a line with a stable key", () => {
     const items = notificationItems(sample);
     assert.deepEqual(
@@ -123,5 +133,33 @@ describe("notifications (#14)", () => {
     );
     assert.equal(new Set(items.map((i) => i.key)).size, 3);
     assert.equal(items[0]!.roomId, "r1");
+    assert.deepEqual(items[1]!.friendRequest, sample.friend_requests[0]);
+    assert.equal(items[2]!.friendRequest, undefined);
+  });
+
+  it("treats a later request from the same person as new in the bell", () => {
+    const again = { ...sample, friend_requests: [{ ...sample.friend_requests[0]!, created_at: 42 }] };
+    assert.notEqual(notificationItems(again)[1]!.key, notificationItems(sample)[1]!.key);
+  });
+});
+
+describe("friend code feedback", () => {
+  it("explains code errors in the selected language", () => {
+    const invalid = new Error("a friend code is 8 letters and digits, like K7XQ-29FD");
+    assert.match(friendError(invalid, true), /Mã bạn bè.*K7XQ-29FD/);
+    assert.match(friendError(invalid, false), /^A friend code/);
+    assert.match(friendError(new Error("that is your own friend code"), true), /của bạn/);
+    assert.match(friendError(new Error("no one has the friend code K7XQ-29FD"), true), /Không tìm thấy.*K7XQ-29FD/);
+    assert.equal(friendError(new Error("connection lost"), true), "Connection lost");
+  });
+});
+
+describe("room errors", () => {
+  it("uses the same translation for a server response and a live room event", () => {
+    const event = { code: "forbidden", message: "Host only" };
+    const response = Object.assign(new Error(event.message), { code: event.code });
+    assert.match(roomError(event, true), /không có quyền/);
+    assert.equal(roomError(response, true), roomError(event, true));
+    assert.equal(roomError(response, false), "Host only");
   });
 });

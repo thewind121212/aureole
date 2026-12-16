@@ -1,3 +1,4 @@
+import { useLabel, useLanguage } from "@/app/Language";
 import { Metadata } from "@/app/Metadata";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -68,6 +69,8 @@ export function EpisodesDrawer({
   onClose,
   inSheet = false,
 }: EpisodesDrawerProps) {
+  const local = useLabel();
+  const vi = useLanguage().language === "vi";
   const currentEpisode = show.episodes.find((ep) => ep.id === currentId);
   const initialSeason = currentEpisode?.season ?? show.seasons[0] ?? 1;
   const [season, setSeason] = useState<number>(initialSeason);
@@ -124,16 +127,16 @@ export function EpisodesDrawer({
         const inSeason = pending.filter((ep) => ep.season === s);
         const coming = inSeason.filter((ep) => ep.status.kind === "download").length;
         const soon = inSeason.length - coming;
-        const parts = [`${ready} ready`];
-        if (coming > 0) parts.push(`${coming} downloading`);
-        if (soon > 0) parts.push(`${soon} soon`);
+        const parts = [vi ? `${ready} tập có sẵn` : `${ready} ready`];
+        if (coming > 0) parts.push(vi ? `${coming} tập đang tải` : `${coming} downloading`);
+        if (soon > 0) parts.push(vi ? `${soon} tập sắp chiếu` : `${soon} soon`);
         return {
           value: String(s),
           label: s === 0 ? "Specials" : `Season ${s}`,
-          hint: parts.length > 1 ? parts.join(" · ") : `${ready} eps`,
+          hint: parts.length > 1 ? parts.join(" · ") : vi ? `${ready} tập` : `${ready} eps`,
         };
       }),
-    [allSeasons, show.episodes, pending],
+    [allSeasons, show.episodes, pending, vi],
   );
 
   const rows = useMemo<DrawerRow[]>(() => {
@@ -159,19 +162,19 @@ export function EpisodesDrawer({
         className={styles.stepBtn}
         disabled={!prev}
         onClick={onPrev}
-        title={prev ? `Previous: ${prev.episodeCode}` : "No previous episode"}
+        title={prev ? `${local("Previous")} · ${prev.episodeCode}` : local("No previous episode")}
       >
         <SkipBack aria-hidden />
-        <span>{prev?.episodeCode ?? "Prev"}</span>
+        <span>{prev?.episodeCode ?? local("Prev")}</span>
       </button>
       <button
         type="button"
         className={styles.stepBtn}
         disabled={!next}
         onClick={onNext}
-        title={next ? `Next: ${next.episodeCode}` : "No next episode"}
+        title={next ? `${local("Next")} · ${next.episodeCode}` : local("No next episode")}
       >
-        <span>{next?.episodeCode ?? "Next"}</span>
+        <span>{next?.episodeCode ?? local("Next")}</span>
         <SkipForward aria-hidden />
       </button>
     </div>
@@ -179,7 +182,7 @@ export function EpisodesDrawer({
 
   const seasonPicker = allSeasons.length > 1 && (
     <SelectMenu
-      label="Season"
+      label={local("Season")}
       options={seasonOptions}
       value={String(season)}
       onChange={(val) => setSeason(Number(val))}
@@ -190,7 +193,7 @@ export function EpisodesDrawer({
   return (
     <section
       className={cx(styles.drawer, inSheet ? styles.inSheet : styles.row)}
-      aria-label={`Episodes of ${show.name}`}
+      aria-label={`${local("Episodes of")} ${show.name}`}
       onClick={(e) => e.stopPropagation()}
     >
       {inSheet ? (
@@ -201,13 +204,13 @@ export function EpisodesDrawer({
       ) : (
         <header className={styles.head}>
           <div className={styles.headCopy}>
-            <span className={styles.eyebrow}>Episodes</span>
+            <span className={styles.eyebrow}>{local("Episodes")}</span>
             <h2 className={styles.showName}>{show.name}</h2>
           </div>
           {seasonPicker}
           <div className={styles.headEnd}>
             {stepButtons}
-            <button type="button" className={styles.closeBtn} aria-label="Close episodes" onClick={onClose}>
+            <button type="button" className={styles.closeBtn} aria-label={local("Close episodes")} onClick={onClose}>
               <X aria-hidden />
             </button>
           </div>
@@ -223,13 +226,13 @@ export function EpisodesDrawer({
           if (row.kind === "pending") {
             const ep = row.item;
             const code = episodeCode(ep.season, ep.episode);
-            const dateLabel = ep.airDate ? formatReleaseDate(ep.airDate) : null;
+            const dateLabel = ep.airDate ? formatReleaseDate(ep.airDate, vi) : null;
             const download = ep.status.kind === "download" ? ep.status.download : null;
-            const tag = download ? downloadLabel(download) : ep.status.kind === "upcoming" ? ep.status.countdown : "";
-            const timeLeft = download ? downloadTimeLeft(download) : null;
+            const tag = download ? downloadLabel(download, vi) : ep.status.kind === "upcoming" ? (vi ? "Sắp chiếu" : ep.status.countdown) : local("Unavailable");
+            const timeLeft = download ? downloadTimeLeft(download, vi) : null;
             const fallbackBrief = download
               ? (timeLeft ?? tag)
-              : `Releases ${tag.toLowerCase()}${dateLabel ? ` · ${dateLabel}` : ""}`;
+              : vi ? (dateLabel ? `Khởi chiếu ngày ${dateLabel}` : tag) : `Releases ${tag.toLowerCase()}${dateLabel ? ` · ${dateLabel}` : ""}`;
             return (
               <li key={`pending:${ep.season}:${ep.episode}`}>
                 <div
@@ -303,10 +306,10 @@ export function EpisodesDrawer({
                   {isCurrent ? (
                     <span className={styles.playingTag}>
                       <Play aria-hidden />
-                      Playing
+                      {local("Playing")}
                     </span>
                   ) : watched ? (
-                    <span className={styles.watchedTag} aria-label="Watched">
+                    <span className={styles.watchedTag} aria-label={local("Watched")}>
                       <Check aria-hidden />
                     </span>
                   ) : (
@@ -338,12 +341,12 @@ export function EpisodesDrawer({
         })}
       </ul>
       {!inSheet && !rail.atStart && (
-        <button type="button" className={cx(styles.railBtn, styles.railPrev)} aria-label="Earlier episodes" onClick={() => rail.page(-1)}>
+        <button type="button" className={cx(styles.railBtn, styles.railPrev)} aria-label={local("Earlier episodes")} onClick={() => rail.page(-1)}>
           <ChevronLeft aria-hidden />
         </button>
       )}
       {!inSheet && !rail.atEnd && (
-        <button type="button" className={cx(styles.railBtn, styles.railNext)} aria-label="Later episodes" onClick={() => rail.page(1)}>
+        <button type="button" className={cx(styles.railBtn, styles.railNext)} aria-label={local("Later episodes")} onClick={() => rail.page(1)}>
           <ChevronRight aria-hidden />
         </button>
       )}

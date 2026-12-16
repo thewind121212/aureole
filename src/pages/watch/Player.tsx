@@ -1,3 +1,4 @@
+import { useLabel } from "@/app/Language";
 import { hasPhonePlayer, openPhonePlayer, playerRatio } from "@/components/player/landscape";
 import { isIPhone, useIPhonePlayer } from "@/components/player/iphone";
 import {streamPlayback,automatic,type StreamLevel} from "./streamPlayback";
@@ -218,6 +219,7 @@ export function Player({
   mini = false,
   roomSync,
 }: PlayerProps) {
+  const local = useLabel();
   const roomSyncRef = useRef(roomSync);
   roomSyncRef.current = roomSync;
   // A room member who only watches: no resume badge, no ±10s and no episode list,
@@ -1772,7 +1774,7 @@ export function Player({
           <button
             type="button"
             className={styles.unmutePill}
-            aria-label="Click to unmute"
+            aria-label={local("Click to unmute")}
             onClick={(e) => {
               e.stopPropagation();
               setAutoplayMutedNotice(false);
@@ -1792,7 +1794,7 @@ export function Player({
             }}
           >
             <Volume2 aria-hidden />
-            <span>Click to unmute</span>
+            <span>{local("Click to unmute")}</span>
           </button>
         )}
 
@@ -1851,7 +1853,7 @@ export function Player({
         {!mini &&
           pendingEpisode &&
           (sheet ? (
-            <PlayerSheet placement={sheet} title="Switch episode" aside={show?.name} onClose={() => setPendingEpisode(null)}>
+            <PlayerSheet placement={sheet} title={local("Switch episode")} aside={show?.name} onClose={() => setPendingEpisode(null)}>
               {switchPrompt(true)}
             </PlayerSheet>
           ) : (
@@ -1859,7 +1861,7 @@ export function Player({
           ))}
 
         {!mini && activeMenu === "episodes" && show && sheet && (
-          <PlayerSheet placement={sheet} title="Episodes" aside={show.name} fill onClose={() => setActiveMenu("none")}>
+          <PlayerSheet placement={sheet} title={local("Episodes")} aside={show.name} fill onClose={() => setActiveMenu("none")}>
             {episodesDrawer(true)}
           </PlayerSheet>
         )}

@@ -63,6 +63,8 @@ import type {
 export interface AureoleApi {
   /** GET /api/me */
   me(signal?: AbortSignal): Promise<UserResponse>;
+  /** GET /api/users/{id}/avatar */
+  avatarUrl(userId: UserId): string;
   /**
    * POST /api/auth/login. An account with two-step sign-in answers
    * two_factor_required until `code` holds its authenticator's code.
@@ -191,8 +193,8 @@ export interface AureoleApi {
   deleteMovies(ids: MediaId[]): Promise<{ deleted_files: number }>;
   /** GET /api/friends */
   listFriends(signal?: AbortSignal): Promise<FriendsOverview>;
-  /** POST /api/friends/requests */
-  sendFriendRequest(userId: UserId): Promise<FriendRequestResult>;
+  /** POST /api/friends/requests, by the friend code the other person shared */
+  sendFriendRequest(code: string): Promise<FriendRequestResult>;
   /** POST /api/friends/requests/{user_id}/accept */
   acceptFriendRequest(userId: UserId): Promise<void>;
   /** DELETE /api/friends/{user_id} */
@@ -220,7 +222,7 @@ export interface AureoleApi {
   /** GET /api/rooms/{id}/media: the room's current title, for an admitted member. */
   roomMedia(roomId: string, signal?: AbortSignal): Promise<RoomMediaResponse>;
   /** POST /api/rooms/{id}/invites */
-  inviteToRoom(roomId: string, userIds: UserId[]): Promise<void>;
+  inviteToRoom(roomId: string, invite: { userIds?: UserId[]; codes?: string[] }): Promise<void>;
   /** POST /api/rooms/{id}/requests/{user_id}/accept */
   acceptRoomRequest(roomId: string, userId: UserId): Promise<void>;
   /** POST /api/rooms/{id}/requests/{user_id}/decline */

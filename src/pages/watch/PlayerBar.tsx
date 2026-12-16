@@ -1,3 +1,4 @@
+import { useLabel } from "@/app/Language";
 import { playerRatio } from "@/components/player/landscape";
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
 import { Captions, Check, ListVideo, RectangleHorizontal, Volume2 } from "lucide-react";
@@ -116,6 +117,7 @@ export function PlayerBar({
   canControl = true,
   onControlDenied,
 }: PlayerBarProps) {
+  const local = useLabel();
   const trackRef = useRef<HTMLDivElement>(null);
   const volRef = useRef<HTMLDivElement>(null);
   const scrubTimeRef = useRef(0);
@@ -302,18 +304,19 @@ export function PlayerBar({
                       onActiveMenuChange("none");
                     }}
                   >
-                    <span>{rate === 1 ? "Normal" : `${rate}x`}</span>
+                    <span>{rate === 1 ? local("Normal") : `${rate}x`}</span>
                     {playbackRate === rate && <Check aria-hidden />}
                   </button>
                 ));
 
+  const captions = local("CC");
   const ccLabel = activeSub
     ? subtitles.offsetMs !== 0 || subtitles.dirty
-      ? `CC ${formatSubtitleOffset(subtitles.offsetMs)}`
+      ? `${captions} ${formatSubtitleOffset(subtitles.offsetMs)}`
       : activeSub.language
-        ? `CC · ${activeSub.language.slice(0, 2).toUpperCase()}`
-        : "CC"
-    : "CC";
+        ? `${captions} · ${activeSub.language.slice(0, 2).toUpperCase()}`
+        : captions
+    : captions;
 
   return (
     <div className={cx(styles.bar, Boolean(panel) && styles.barWithPanel)} onClick={(e) => e.stopPropagation()}>
@@ -323,11 +326,11 @@ export function PlayerBar({
         className={cx(styles.scrub, scrubbing && styles.scrubbing)}
         role="slider"
         tabIndex={0}
-        aria-label="Seek timeline"
+        aria-label={local("Seek timeline")}
         aria-valuemin={0}
         aria-valuemax={Math.round(duration)}
         aria-valuenow={Math.round(shownTime)}
-        aria-valuetext={`${formatClock(shownTime)} of ${formatClock(duration)}`}
+        aria-valuetext={`${formatClock(shownTime)} / ${formatClock(duration)}`}
         aria-disabled={!canControl || undefined}
         onPointerDown={startScrub}
         onPointerMove={moveScrub}
@@ -347,7 +350,7 @@ export function PlayerBar({
                 : `clamp(28px, ${hoverRatio * 100}%, calc(100% - 28px))`,
             }}
           >
-            {hoverChapter && <span className={styles.tooltipTitle}>{hoverChapter.title}</span>}
+            {hoverChapter && <span className={styles.tooltipTitle}>{local(hoverChapter.title)}</span>}
             <span className={styles.tooltipTime}>{formatClock(hoverTime)}</span>
           </div>
         )}
@@ -386,8 +389,8 @@ export function PlayerBar({
           <button
             type="button"
             className={styles.iconBtn}
-            aria-label={paused ? "Play" : "Pause"}
-            title={paused ? "Play (Space)" : "Pause (Space)"}
+            aria-label={paused ? local("Play") : local("Pause")}
+            title={paused ? local("Play (Space)") : local("Pause (Space)")}
             onClick={onTogglePlay}
           >
             {paused ? (
@@ -407,8 +410,8 @@ export function PlayerBar({
               <button
                 type="button"
                 className={cx(styles.iconBtn, styles.hideXs)}
-                aria-label="Rewind 10 seconds"
-                title="Rewind 10s (J)"
+                aria-label={local("Rewind 10 seconds")}
+                title={local("Rewind 10s (J)")}
                 onClick={() => onSkip(-10)}
               >
                 <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -423,8 +426,8 @@ export function PlayerBar({
               <button
                 type="button"
                 className={cx(styles.iconBtn, styles.hideXs)}
-                aria-label="Forward 10 seconds"
-                title="Forward 10s (L)"
+                aria-label={local("Forward 10 seconds")}
+                title={local("Forward 10s (L)")}
                 onClick={() => onSkip(10)}
               >
                 <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -442,8 +445,8 @@ export function PlayerBar({
             <button
               type="button"
               className={styles.iconBtn}
-              aria-label={muted || volume === 0 ? "Unmute" : "Mute"}
-              title={`Volume ${volPct}% (M to mute)`}
+              aria-label={muted || volume === 0 ? local("Unmute") : local("Mute")}
+              title={`${local("Volume")} ${volPct}% (${local("M to mute")})`}
               onClick={onToggleMute}
             >
               {muted || volume === 0 ? (
@@ -466,13 +469,13 @@ export function PlayerBar({
               className={styles.volHorizontal}
               role="slider"
               tabIndex={0}
-              aria-label="Volume"
+              aria-label={local("Volume")}
               aria-orientation="horizontal"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={volPct}
               aria-valuetext={`${volPct}%`}
-              title={`Volume ${volPct}%`}
+              title={`${local("Volume")} ${volPct}%`}
               onPointerDown={startVolDrag}
               onPointerMove={moveVolDrag}
               onPointerUp={endVolDrag}
@@ -497,13 +500,13 @@ export function PlayerBar({
               type="button"
               className={cx(styles.pillBtn, activeMenu === "episodes" && styles.btnActive)}
               data-menu-zone
-              aria-label="Episodes"
+              aria-label={local("Episodes")}
               aria-expanded={activeMenu === "episodes"}
-              title="Episodes (E)"
+              title={local("Episodes (E)")}
               onClick={() => toggleMenu("episodes")}
             >
               <ListVideo aria-hidden />
-              <span className={styles.hideSm}>Episodes</span>
+              <span className={styles.hideSm}>{local("Episodes")}</span>
             </button>
           )}
 
@@ -512,23 +515,23 @@ export function PlayerBar({
               <button
                 type="button"
                 className={cx(styles.pillBtn, activeMenu === "audio" && styles.btnActive)}
-                aria-label="Audio tracks"
+                aria-label={local("Audio tracks")}
                 aria-expanded={activeMenu === "audio"}
                 onClick={() => toggleMenu("audio")}
               >
                 <Volume2 aria-hidden />
-                <span className={styles.hideSm}>Audio</span>
+                <span className={styles.hideSm}>{local("Audio")}</span>
               </button>
               {activeMenu === "audio" &&
                 (sheet ? (
-                  <PlayerSheet placement={sheet} title="Audio" onClose={closeMenu}>
-                    <div className={styles.sheetList} role="menu" aria-label="Audio tracks">
+                  <PlayerSheet placement={sheet} title={local("Audio")} onClose={closeMenu}>
+                    <div className={styles.sheetList} role="menu" aria-label={local("Audio tracks")}>
                       {audioItems}
                     </div>
                   </PlayerSheet>
                 ) : (
-                  <div className={styles.popover} role="menu" aria-label="Audio tracks" data-menu-panel>
-                    <div className={styles.popTitle}>Audio</div>
+                  <div className={styles.popover} role="menu" aria-label={local("Audio tracks")} data-menu-panel>
+                    <div className={styles.popTitle}>{local("Audio")}</div>
                     {audioItems}
                   </div>
                 ))}
@@ -542,9 +545,9 @@ export function PlayerBar({
                 styles.pillBtn,
                 (activeMenu === "subtitles" || subtitles.activeTrackId !== null) && styles.btnActive,
               )}
-              aria-label="Subtitles"
+              aria-label={local("Subtitles")}
               aria-expanded={activeMenu === "subtitles"}
-              title="Subtitles & appearance (C)"
+              title={local("Subtitles & appearance (C)")}
               onClick={() => toggleMenu("subtitles")}
             >
               <Captions aria-hidden />
@@ -552,7 +555,7 @@ export function PlayerBar({
             </button>
             {activeMenu === "subtitles" &&
               (sheet ? (
-                <PlayerSheet placement={sheet} title="Subtitles" onClose={closeMenu}>
+                <PlayerSheet placement={sheet} title={local("Subtitles")} onClose={closeMenu}>
                   <SubtitleSettingsPopover
                     inSheet
                     subtitles={subtitles}
@@ -607,23 +610,23 @@ export function PlayerBar({
             <button
               type="button"
               className={cx(styles.pillBtn, (activeMenu === "speed" || playbackRate !== 1) && styles.btnActive)}
-              aria-label="Playback speed"
+              aria-label={local("Playback speed")}
               aria-expanded={activeMenu === "speed"}
-              title="Speed ([ / ])"
+              title={local("Speed ([ / ])")}
               onClick={() => toggleMenu("speed")}
             >
               {playbackRate}x
             </button>
             {activeMenu === "speed" &&
               (sheet ? (
-                <PlayerSheet placement={sheet} title="Speed" onClose={closeMenu}>
-                  <div className={styles.sheetList} role="menu" aria-label="Playback speed">
+                <PlayerSheet placement={sheet} title={local("Speed")} onClose={closeMenu}>
+                  <div className={styles.sheetList} role="menu" aria-label={local("Playback speed")}>
                     {speedItems}
                   </div>
                 </PlayerSheet>
               ) : (
-                <div className={styles.popover} role="menu" aria-label="Playback speed" data-menu-panel>
-                  <div className={styles.popTitle}>Speed</div>
+                <div className={styles.popover} role="menu" aria-label={local("Playback speed")} data-menu-panel>
+                  <div className={styles.popTitle}>{local("Speed")}</div>
                   {speedItems}
                 </div>
               ))}
@@ -632,8 +635,8 @@ export function PlayerBar({
           <button
             type="button"
             className={cx(styles.iconBtn, styles.hideCompact, fillMode && styles.btnActive)}
-            aria-label={fillMode ? "Fit screen" : "Fill screen"}
-            title={fillMode ? "Fit screen" : "Fill screen (Zoom)"}
+            aria-label={fillMode ? local("Fit screen") : local("Fill screen")}
+            title={fillMode ? local("Fit screen") : local("Fill screen (Zoom)")}
             onClick={onToggleFill}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -646,8 +649,8 @@ export function PlayerBar({
             <button
               type="button"
               className={cx(styles.iconBtn, styles.hideXs)}
-              aria-label="Mini player"
-              title="Mini player (P)"
+              aria-label={local("Mini player")}
+              title={local("Mini player (P)")}
               onClick={onTogglePip}
             >
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -661,9 +664,9 @@ export function PlayerBar({
             <button
               type="button"
               className={cx(styles.iconBtn, styles.hideXs, theater && styles.btnActive)}
-              aria-label={theater ? "Default view" : "Theater mode"}
+              aria-label={theater ? local("Default view") : local("Theater mode")}
               aria-pressed={theater}
-              title={theater ? "Default view (T)" : "Theater mode (T)"}
+              title={theater ? local("Default view (T)") : local("Theater mode (T)")}
               onClick={onToggleTheater}
             >
               <RectangleHorizontal aria-hidden />
@@ -673,8 +676,8 @@ export function PlayerBar({
           <button
             type="button"
             className={styles.iconBtn}
-            aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
-            title={fullscreen ? "Exit fullscreen (F)" : "Fullscreen (F)"}
+            aria-label={fullscreen ? local("Exit fullscreen") : local("Fullscreen")}
+            title={fullscreen ? local("Exit fullscreen (F)") : local("Fullscreen (F)")}
             onClick={onToggleFullscreen}
           >
             {fullscreen ? (

@@ -1,42 +1,53 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Check,
   Clock,
-  Copy,
+  Crown,
   Film,
   Globe,
   Lock,
   LogOut,
   Pause,
-  Play,
   Plus,
   RotateCw,
   ShieldCheck,
-  Sparkles,
+  User,
   UserCheck,
-  UserMinus,
-  UserPlus,
   Users,
   X,
 } from "lucide-react";
-import { useNavigate } from "react-router";
-import { api, type FriendsOverview, type RoomListItem, type UserId } from "@/api";
+import { useNavigate, useSearchParams } from "react-router";
+import { api, type RoomAccessState, type RoomListItem } from "@/api";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { Local, useLanguage } from "@/app/Language";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useLibrary } from "@/hooks/useLibrary";
 import { headline } from "@/lib/library";
 import { CreateRoomModal } from "./CreateRoomModal";
+import { FriendsPanel } from "./FriendsPanel";
+import { useFriends } from "./useFriends";
 import { RoomStandbyArt } from "./RoomStandbyArt";
+import { roomError } from "./roomHelpers";
 import styles from "./RoomsPage.module.scss";
+
+const roomActions: Record<RoomAccessState, { vi: string; en: string }> = {
+  admitted: { vi: "Vào phòng", en: "Enter" },
+  pending: { vi: "Chờ duyệt", en: "Waiting" },
+  can_join: { vi: "Tham gia", en: "Join" },
+  declined: { vi: "Bị từ chối", en: "Declined" },
+  kicked: { vi: "Đã bị mời ra", en: "Removed" },
+  closed: { vi: "Đã đóng", en: "Closed" },
+  needs_invite: { vi: "Cần lời mời", en: "Invite only" },
+};
 
 export function RoomsPage() {
   const navigate = useNavigate();
-  const vi = useLanguage().language === "vi";
+  const { language } = useLanguage();
+  const vi = language === "vi";
   const { user, isSuperAdmin } = useCurrentUser();
   const { library, error: libraryError } = useLibrary();
   const [roomBusyId, setRoomBusyId] = useState<string | null>(null);
@@ -46,14 +57,16 @@ export function RoomsPage() {
   const [roomsLoading, setRoomsLoading] = useState(true);
   const [roomsError, setRoomsError] = useState<string | null>(null);
 
-  const [friends, setFriends] = useState<FriendsOverview | null>(null);
-  const [friendsError, setFriendsError] = useState<string | null>(null);
-
-  const [friendIdInput, setFriendIdInput] = useState("");
-  const [friendActionMsg, setFriendActionMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [friendBusy, setFriendBusy] = useState(false);
-
-  const [copiedId, setCopiedId] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const friendsOpen = params.has("friends");
+  const friends = useFriends();
+  const pending = friends.overview?.incoming.length ?? 0;
+  function showFriends(open: boolean) {
+    const next = new URLSearchParams(params);
+    if (open) next.set("friends", "1");
+    else next.delete("friends");
+    setParams(next, { replace: true, preventScrollReset: true });
+  }
   const [createOpen, setCreateOpen] = useState(false);
 
   const mediaById = useMemo(() => {
@@ -64,116 +77,36 @@ export function RoomsPage() {
     return map;
   }, [library?.items]);
 
-  const loadAll = useCallback(async (signal?: AbortSignal, silent = false) => {
+  const loadRooms = useCallback(async (signal?: AbortSignal, silent = false) => {
     if (!silent) {
       setRoomsLoading(true);
       setRoomsError(null);
-      setFriendsError(null);
     }
-    const [roomsRes, friendsRes] = await Promise.allSettled([
-      api.listRooms(signal),
-      api.listFriends(signal),
-    ]);
-    if (signal?.aborted) return;
-
-    if (roomsRes.status === "fulfilled") {
-      setRooms(roomsRes.value);
+    try {
+      const result = await api.listRooms(signal);
+      if (signal?.aborted) return;
+      setRooms(result);
       setRoomsError(null);
-    } else if (!silent) {
-      setRoomsError(roomsRes.reason instanceof Error ? roomsRes.reason.message : String(roomsRes.reason));
+    } catch (cause) {
+      if (!signal?.aborted && !silent) setRoomsError(roomError(cause, vi));
+    } finally {
+      if (!signal?.aborted) setRoomsLoading(false);
     }
-
-    if (friendsRes.status === "fulfilled") {
-      setFriends(friendsRes.value);
-      setFriendsError(null);
-    } else if (!silent) {
-      setFriendsError(friendsRes.reason instanceof Error ? friendsRes.reason.message : String(friendsRes.reason));
-    }
-
-    setRoomsLoading(false);
   }, []);
 
+  const refreshFriends = friends.refresh;
   useEffect(() => {
     const controller = new AbortController();
-    void loadAll(controller.signal, false);
+    void loadRooms(controller.signal);
     const interval = window.setInterval(() => {
-      void loadAll(undefined, true);
+      void loadRooms(controller.signal, true);
+      void refreshFriends();
     }, 15_000);
     return () => {
       controller.abort();
       window.clearInterval(interval);
     };
-  }, [loadAll]);
-
-  const myUserId = friends?.my_user_id ?? user?.id ?? null;
-
-  const handleCopyMyId = async () => {
-    if (myUserId === null) return;
-    try {
-      await navigator.clipboard.writeText(String(myUserId));
-      setCopiedId(true);
-      window.setTimeout(() => setCopiedId(false), 1_800);
-    } catch {
-      // Fallback: ignore clipboard permission errors.
-    }
-  };
-
-  const handleAddFriend = async (e: FormEvent) => {
-    e.preventDefault();
-    const parsed = Number.parseInt(friendIdInput.trim().replace(/^#/, ""), 10);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      setFriendActionMsg({ ok: false, text: "Enter a valid numeric User ID." });
-      return;
-    }
-    setFriendBusy(true);
-    setFriendActionMsg(null);
-    try {
-      const res = await api.sendFriendRequest(parsed);
-      setFriendIdInput("");
-      if (res.status === "accepted") {
-        setFriendActionMsg({ ok: true, text: "Friend request accepted — you are now friends!" });
-      } else if (res.status === "already_friends") {
-        setFriendActionMsg({ ok: true, text: "You are already friends with this user." });
-      } else {
-        setFriendActionMsg({ ok: true, text: `Friend request sent to #${parsed}.` });
-      }
-      await loadAll(undefined, true);
-    } catch (cause) {
-      setFriendActionMsg({
-        ok: false,
-        text: cause instanceof Error ? cause.message : String(cause),
-      });
-    } finally {
-      setFriendBusy(false);
-    }
-  };
-
-  const handleAcceptFriend = async (userId: UserId) => {
-    setFriendBusy(true);
-    setFriendActionMsg(null);
-    try {
-      await api.acceptFriendRequest(userId);
-      setFriendActionMsg({ ok: true, text: "Friend request accepted." });
-      await loadAll(undefined, true);
-    } catch (cause) {
-      setFriendActionMsg({ ok: false, text: cause instanceof Error ? cause.message : String(cause) });
-    } finally {
-      setFriendBusy(false);
-    }
-  };
-
-  const handleDeleteFriend = async (userId: UserId) => {
-    setFriendBusy(true);
-    setFriendActionMsg(null);
-    try {
-      await api.deleteFriend(userId);
-      await loadAll(undefined, true);
-    } catch (cause) {
-      setFriendActionMsg({ ok: false, text: cause instanceof Error ? cause.message : String(cause) });
-    } finally {
-      setFriendBusy(false);
-    }
-  };
+  }, [loadRooms, refreshFriends]);
 
   const enterRoom = (room: RoomListItem) => {
     navigate(paths.room(room.id));
@@ -181,15 +114,18 @@ export function RoomsPage() {
 
   /** Close for everyone (its host or the server owner), or leave as a guest. */
   const handleRoomExit = async (room: RoomListItem, action: "close" | "leave") => {
-    if (action === "close" && !window.confirm(`Close "${room.name}" for everyone in it?`)) return;
+    if (action === "close") {
+      const prompt = vi ? `Đóng phòng “${room.name}” cho tất cả mọi người?` : `Close "${room.name}" for everyone in it?`;
+      if (!window.confirm(prompt)) return;
+    }
     setRoomBusyId(room.id);
     setRoomActionError(null);
     try {
       if (action === "close") await api.closeRoom(room.id);
       else await api.leaveRoom(room.id);
-      await loadAll(undefined, true);
+      await loadRooms(undefined, true);
     } catch (cause) {
-      setRoomActionError(cause instanceof Error ? cause.message : String(cause));
+      setRoomActionError(roomError(cause, vi));
     } finally {
       setRoomBusyId(null);
     }
@@ -213,32 +149,24 @@ export function RoomsPage() {
         </div>
 
         <div className={styles.headerActions}>
-          {myUserId !== null && (
-            <div className={styles.idBadge} data-testid="my-friend-id">
-              <span>{vi ? "ID của bạn" : "Your Friend ID"}</span>
-              <strong>#{myUserId}</strong>
-              <button
-                type="button"
-                className={styles.copyBtn}
-                aria-label={vi ? "Sao chép ID của bạn" : "Copy your Friend ID"}
-                onClick={() => void handleCopyMyId()}
-              >
-                {copiedId ? <Check aria-hidden /> : <Copy aria-hidden />}
-                <span>{copiedId ? (vi ? "Đã chép" : "Copied") : (vi ? "Sao chép" : "Copy")}</span>
-              </button>
-            </div>
-          )}
-
           <Button
             variant="secondary"
-            size="md"
-            icon={RotateCw}
-            aria-label={vi ? "Làm mới danh sách phòng" : "Refresh rooms"}
-            onClick={() => void loadAll(undefined, false)}
+            icon={UserCheck}
+            aria-haspopup="dialog"
+            aria-expanded={friendsOpen}
+            onClick={() => showFriends(true)}
           >
-            Refresh
+            <Local text="Friends" />
+            {pending > 0 && <span className={styles.pending}>{pending}</span>}
           </Button>
-
+          <IconButton
+            icon={RotateCw}
+            label={vi ? "Làm mới danh sách phòng" : "Refresh rooms"}
+            onClick={() => {
+              void loadRooms();
+              void refreshFriends();
+            }}
+          />
           <Button
             variant="primary"
             size="md"
@@ -277,7 +205,7 @@ export function RoomsPage() {
               kind="error"
               title={vi ? "Không tải được danh sách phòng." : "Could not load watch rooms."}
               action={
-                <Button variant="secondary" icon={RotateCw} onClick={() => void loadAll(undefined, false)}>
+                <Button variant="secondary" icon={RotateCw} onClick={() => void loadRooms(undefined, false)}>
                   Try again
                 </Button>
               }
@@ -305,27 +233,15 @@ export function RoomsPage() {
                 const media = isStandby ? undefined : mediaById.get(room.media_id);
                 const art = media?.title?.backdrop_url ?? media?.still ?? media?.title?.poster_url ?? null;
                 const mediaLabel = isStandby
-                  ? (vi ? "Chế độ chờ · Chưa chọn phim" : "Standby · No title chosen")
+                  ? (vi ? "Đang chọn phim" : "Choosing a title")
                   : media
                     ? media.kind === "episode" && media.episodeCode
                       ? `${headline(media)} · ${media.episodeCode}`
                       : headline(media)
                     : (vi ? "Phim trong thư viện" : "Library title");
 
-                const ctaLabel =
-                  room.access_state === "admitted"
-                    ? "Enter"
-                    : room.access_state === "pending"
-                      ? "Waiting"
-                      : room.access_state === "can_join"
-                        ? "Join"
-                        : room.access_state === "declined"
-                          ? "Declined"
-                          : room.access_state === "kicked"
-                            ? "Removed"
-                            : room.access_state === "closed"
-                              ? "Closed"
-                              : "Invite only";
+                const isHost = room.host_user_id === user?.id;
+                const ctaLabel = roomActions[room.access_state][language];
                 const ctaDisabled =
                   room.access_state === "needs_invite" ||
                   room.access_state === "declined" ||
@@ -352,11 +268,15 @@ export function RoomsPage() {
                               surface="overlay"
                               icon={room.visibility === "public" ? Globe : Lock}
                             >
-                              {room.visibility === "public" ? "Public" : "Invite"}
+                              {room.visibility === "public" ? (vi ? "Công khai" : "Public") : (vi ? "Riêng tư" : "Invite")}
                             </Badge>
-                            {room.require_approval && (
+                            {isHost ? (
+                              <Badge tone="warning" surface="overlay" icon={Crown}>
+                                {vi ? "Chủ phòng" : "Host"}
+                              </Badge>
+                            ) : room.require_approval && (
                               <Badge tone="warning" surface="overlay" icon={ShieldCheck}>
-                                Approval
+                                {vi ? "Cần duyệt" : "Approval"}
                               </Badge>
                             )}
                           </div>
@@ -372,47 +292,39 @@ export function RoomsPage() {
                       <div>
                         <h3 className={styles.roomName}>{room.name}</h3>
                         <div className={styles.roomMeta}>
-                          <span>Host: {room.host_name}</span>
-                          <span>•</span>
-                          <span>
-                            {isStandby
-                              ? (vi ? "Chế độ chờ" : "Standby")
-                              : room.paused
-                                ? "Paused"
-                                : "Playing"}
+                          <User aria-hidden size={14} />
+                          <span className={styles.host}>
+                            {!isHost && (vi ? "Chủ phòng · " : "Host · ")}{room.host_name}
                           </span>
+                          {!isStandby && room.paused && (
+                            <span className={styles.paused}><Pause aria-hidden />{vi ? "Tạm dừng" : "Paused"}</span>
+                          )}
                         </div>
                       </div>
 
                       <div className={styles.roomFooter}>
-                        <Badge
-                          tone={isStandby ? "glow" : room.paused ? "neutral" : "success"}
-                          icon={isStandby ? Sparkles : room.paused ? Pause : Play}
-                        >
-                          {isStandby ? (vi ? "Chờ phim" : "Standby") : room.paused ? "Paused" : "Live"}
-                        </Badge>
-                        {(room.host_user_id === user?.id || isSuperAdmin) && (
+                        {(isHost || isSuperAdmin) && (
                           <Button
                             size="sm"
-                            variant="ghost"
+                            variant="danger"
                             icon={X}
                             disabled={roomBusyId === room.id}
-                            aria-label={`Close ${room.name}`}
+                            aria-label={vi ? `Đóng phòng ${room.name}` : `Close ${room.name}`}
                             onClick={() => void handleRoomExit(room, "close")}
                           >
-                            Close
+                            {vi ? "Đóng" : "Close"}
                           </Button>
                         )}
-                        {room.host_user_id !== user?.id && room.access_state === "admitted" && (
+                        {!isHost && room.access_state === "admitted" && (
                           <Button
                             size="sm"
                             variant="ghost"
                             icon={LogOut}
                             disabled={roomBusyId === room.id}
-                            aria-label={`Leave ${room.name}`}
+                            aria-label={vi ? `Rời phòng ${room.name}` : `Leave ${room.name}`}
                             onClick={() => void handleRoomExit(room, "leave")}
                           >
-                            Leave
+                            {vi ? "Rời" : "Leave"}
                           </Button>
                         )}
                         <Button
@@ -435,159 +347,11 @@ export function RoomsPage() {
             </div>
           )}
         </section>
-
-        <aside className={styles.friendsPanel} aria-labelledby="friends-heading">
-          <div className={styles.sectionHeader} style={{ marginBottom: 0 }}>
-            <h2 id="friends-heading" className={styles.sectionTitle}>
-              <UserCheck aria-hidden />
-              <Local text="Friends" />
-              <span className={styles.countPill}>{friends?.friends.length ?? 0}</span>
-            </h2>
-          </div>
-
-          <form className={styles.addForm} onSubmit={(e) => void handleAddFriend(e)}>
-            <label htmlFor="add-friend-id" className={styles.groupLabel}>
-              Add friend by User ID
-            </label>
-            <div className={styles.addRow}>
-              <input
-                id="add-friend-id"
-                type="number"
-                min={1}
-                step={1}
-                className={styles.idInput}
-                value={friendIdInput}
-                onChange={(e) => setFriendIdInput(e.target.value)}
-                placeholder="e.g. 2"
-                aria-label="Friend User ID"
-                disabled={friendBusy}
-              />
-              <Button type="submit" size="sm" variant="primary" icon={UserPlus} disabled={friendBusy}>
-                Add
-              </Button>
-            </div>
-            {friendActionMsg && (
-              <p
-                className={friendActionMsg.ok ? styles.feedbackOk : styles.feedbackErr}
-                role="status"
-              >
-                {friendActionMsg.text}
-              </p>
-            )}
-            {friendsError && (
-              <p className={styles.feedbackErr} role="alert">
-                {friendsError}
-              </p>
-            )}
-          </form>
-
-          {friends && friends.incoming.length > 0 && (
-            <div className={styles.friendGroup}>
-              <div className={styles.groupLabel}>
-                <span>Incoming requests</span>
-                <Badge tone="accent">{friends.incoming.length}</Badge>
-              </div>
-              <ul className={styles.friendList}>
-                {friends.incoming.map((req) => (
-                  <li key={req.user_id} className={styles.friendRow}>
-                    <div className={styles.friendInfo}>
-                      <span className={styles.friendName}>{req.username}</span>
-                      <span className={styles.friendSub}>ID #{req.user_id}</span>
-                    </div>
-                    <div className={styles.friendActions}>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        icon={Check}
-                        disabled={friendBusy}
-                        aria-label={`Accept friend request from ${req.username}`}
-                        onClick={() => void handleAcceptFriend(req.user_id)}
-                      >
-                        Accept
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={X}
-                        disabled={friendBusy}
-                        aria-label={`Decline friend request from ${req.username}`}
-                        onClick={() => void handleDeleteFriend(req.user_id)}
-                      >
-                        Decline
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className={styles.friendGroup}>
-            <div className={styles.groupLabel}>
-              <span>Accepted friends</span>
-              <span>{friends?.friends.length ?? 0}</span>
-            </div>
-            {!friends || friends.friends.length === 0 ? (
-              <p className={styles.emptyMuted}>
-                No friends yet. Share your Friend ID (#{myUserId ?? "…"}) or enter a friend’s User ID above.
-              </p>
-            ) : (
-              <ul className={styles.friendList}>
-                {friends.friends.map((friend) => (
-                  <li key={friend.user_id} className={styles.friendRow}>
-                    <div className={styles.friendInfo}>
-                      <span className={styles.friendName}>{friend.username}</span>
-                      <span className={styles.friendSub}>ID #{friend.user_id}</span>
-                    </div>
-                    <div className={styles.friendActions}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={UserMinus}
-                        disabled={friendBusy}
-                        aria-label={`Remove friend ${friend.username}`}
-                        onClick={() => void handleDeleteFriend(friend.user_id)}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {friends && friends.outgoing.length > 0 && (
-            <div className={styles.friendGroup}>
-              <div className={styles.groupLabel}>
-                <span>Outgoing pending</span>
-                <span>{friends.outgoing.length}</span>
-              </div>
-              <ul className={styles.friendList}>
-                {friends.outgoing.map((req) => (
-                  <li key={req.user_id} className={styles.friendRow}>
-                    <div className={styles.friendInfo}>
-                      <span className={styles.friendName}>{req.username}</span>
-                      <span className={styles.friendSub}>ID #{req.user_id} · Pending</span>
-                    </div>
-                    <div className={styles.friendActions}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={friendBusy}
-                        aria-label={`Cancel friend request to ${req.username}`}
-                        onClick={() => void handleDeleteFriend(req.user_id)}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </aside>
       </div>
+
+      {friendsOpen && (
+        <FriendsPanel {...friends} rooms={rooms} onClose={() => showFriends(false)} />
+      )}
 
       {createOpen && (
         <CreateRoomModal

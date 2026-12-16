@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   api,
   ApiError,
@@ -13,9 +13,10 @@ import {
   type RoomView,
   type UserId,
 } from "@/api";
+import { useLanguage } from "@/app/Language";
 import { stutterOnRateChange } from "@/components/player/iphone";
 import { formatClock } from "@/lib/format";
-import { isOwnEcho, PendingChat, PongWatchdog } from "./roomHelpers";
+import { isOwnEcho, PendingChat, PongWatchdog, roomError } from "./roomHelpers";
 import { ClockOffsetEstimator, SyncController } from "./syncEngine";
 
 export type WatchRoomStatus =
@@ -144,6 +145,12 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
       setLastNotice(null);
     }, NOTICE_TTL_MS);
   }, []);
+
+  // A language change should not reconnect the room or reset the player.
+  const vi = useLanguage().language === "vi";
+  const notify = useEffectEvent((english: string, vietnamese: string) => {
+    pushNotice(vi ? vietnamese : english);
+  });
 
   const handBackChat = useCallback((lines: string[]) => {
     if (lines.length === 0) return;
@@ -291,7 +298,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
         next.server_started_ms !== undefined &&
         next.server_started_ms !== serverStartedMs
       ) {
-        pushNotice("The server restarted. You're back in sync.");
+        notify("The server restarted. You're back in sync.", "Máy chủ đã khởi động lại. Phim đã được đồng bộ.");
       }
       if (next.server_started_ms !== undefined) serverStartedMs = next.server_started_ms;
       // Lines sent on the old socket that never made it into the room's history were lost.
@@ -366,7 +373,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
           }
           case "room.admitted": {
             applySnapshot(parsed.snapshot);
-            pushNotice("Host admitted you to the room");
+            notify("Host admitted you to the room", "Chủ phòng đã duyệt yêu cầu của bạn.");
             break;
           }
           case "room.declined": {
@@ -415,16 +422,16 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
                 : prev,
             );
             if (parsed.actor_user_id !== currentUserIdRef.current && parsed.reason !== "heartbeat") {
-              if (parsed.reason === "play") pushNotice(`${parsed.actor_name} resumed playback`);
-              else if (parsed.reason === "pause") pushNotice(`${parsed.actor_name} paused playback`);
+              if (parsed.reason === "play") notify(`${parsed.actor_name} resumed playback`, `${parsed.actor_name} đã phát tiếp`);
+              else if (parsed.reason === "pause") notify(`${parsed.actor_name} paused playback`, `${parsed.actor_name} đã tạm dừng`);
               else if (parsed.reason === "seek") {
-                pushNotice(`${parsed.actor_name} jumped to ${formatClock(parsed.playback.position_secs)}`);
+                notify(`${parsed.actor_name} jumped to ${formatClock(parsed.playback.position_secs)}`, `${parsed.actor_name} đã tua đến ${formatClock(parsed.playback.position_secs)}`);
               } else if (parsed.reason === "media") {
-                pushNotice(
-                  parsed.playback.media_id
-                    ? `${parsed.actor_name} switched the title`
-                    : `${parsed.actor_name} put the room on standby`,
-                );
+                if (parsed.playback.media_id) {
+                  notify(`${parsed.actor_name} switched the title`, `${parsed.actor_name} đã đổi phim`);
+                } else {
+                  notify(`${parsed.actor_name} put the room on standby`, `${parsed.actor_name} đã đưa phòng về chế độ chờ`);
+                }
               }
             }
             break;
@@ -433,7 +440,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
             if (parsed.leader_connection_id !== undefined) setLeaderConnectionId(parsed.leader_connection_id);
             const hostBefore = membersRef.current.find((m) => m.is_host);
             const hostNow = parsed.members.find((m) => m.is_host);
-            if (hostBefore && !hostNow) pushNotice(`${hostBefore.username} disconnected`);
+            if (hostBefore && !hostNow) notify(`${hostBefore.username} disconnected`, `${hostBefore.username} đã mất kết nối`);
             membersRef.current = parsed.members;
             setMembers(parsed.members);
             setRoom((prev) => (prev ? { ...prev, viewer_count: parsed.members.length } : prev));
@@ -444,7 +451,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
               if (prev.some((r) => r.user_id === parsed.request.user_id)) return prev;
               return [...prev, parsed.request];
             });
-            pushNotice(`${parsed.request.username} is knocking to join`);
+            notify(`${parsed.request.username} is knocking to join`, `${parsed.request.username} xin vào phòng`);
             break;
           }
           case "request.resolved": {
@@ -460,9 +467,11 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
             const hostChanged = hostUserIdRef.current !== null && hostUserIdRef.current !== parsed.host_user_id;
             hostUserIdRef.current = parsed.host_user_id;
             if (hostChanged && newHost) {
-              pushNotice(
-                newHost.user_id === currentUserIdRef.current ? "You are now the host" : `${newHost.username} is now the host`,
-              );
+              if (newHost.user_id === currentUserIdRef.current) {
+                notify("You are now the host", "Bạn đã trở thành chủ phòng");
+              } else {
+                notify(`${newHost.username} is now the host`, `${newHost.username} là chủ phòng mới`);
+              }
             }
             membersRef.current = nextMembers;
             setMembers(nextMembers);
@@ -545,7 +554,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
             } else {
               // Non-fatal command errors ("forbidden", "not_found", "rate_limited",
               // "invalid_input", "not_implemented", "pending_approval", etc.)
-              pushNotice(parsed.message);
+              notify(parsed.message, roomError(parsed, true));
             }
             break;
           }

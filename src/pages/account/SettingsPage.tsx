@@ -7,6 +7,7 @@ import { useCurrentUser } from "@/app/CurrentUser";
 import { paths } from "@/app/paths";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { SelectMenu } from "@/components/ui/SelectMenu";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
   PLAYBACK_SPEEDS,
   QUALITY_OPTIONS,
@@ -101,7 +102,7 @@ export function SettingsPage() {
               <Local text="Profile" />{" "}
             </h2>
             <div className={styles.identity}>
-              <span aria-hidden>{user.name.charAt(0).toUpperCase()}</span>
+              <UserAvatar userId={user.id} name={user.name} />
               <div>
                 <strong>{user.name}</strong>
                 <p>

@@ -16,6 +16,7 @@ import { NowPlayingProvider } from "@/components/player/NowPlaying";
 import { Button } from "@/components/ui/Button";
 import { OpenInSafari } from "./OpenInSafari";
 import { RoomStandbyArt } from "./RoomStandbyArt";
+import { roomError } from "./roomHelpers";
 import styles from "./RoomGuest.module.scss";
 
 /** Who a link guest is in the room they opened; `null` for an account. */
@@ -57,7 +58,8 @@ function rememberName(name: string) {
  */
 export function RoomGate() {
   const { status } = useCurrentUser();
-  if (status === "loading") return <FullPageLoader label="Opening Watch Room" />;
+  const vi = useLanguage().language === "vi";
+  if (status === "loading") return <FullPageLoader label={vi ? "Đang mở phòng xem" : "Opening Watch Room"} />;
   if (status === "signed_out") return <GuestRoomShell />;
   return (
     <RequireAccount>
@@ -85,7 +87,7 @@ function GuestRoomShell() {
 
 type Entry =
   | { kind: "loading" }
-  | { kind: "failed"; status: number; message: string }
+  | { kind: "failed"; status: number; error: unknown }
   | { kind: "ready"; preview: RoomGuestPreview };
 
 function GuestRoomEntry() {
@@ -121,7 +123,7 @@ function GuestRoomEntry() {
         setEntry({
           kind: "failed",
           status: error instanceof ApiError ? error.status : 0,
-          message: error instanceof Error ? error.message : String(error),
+          error,
         });
       },
     );
@@ -148,7 +150,7 @@ function GuestRoomEntry() {
     </Link>
   );
 
-  if (entry.kind === "loading") return <FullPageLoader label="Opening Watch Room" />;
+  if (entry.kind === "loading") return <FullPageLoader label={vi ? "Đang mở phòng xem" : "Opening Watch Room"} />;
 
   if (entry.kind === "failed") {
     const gone = entry.status === 404 || entry.status === 410;
@@ -173,7 +175,7 @@ function GuestRoomEntry() {
             )
           }
         >
-          {gone ? (vi ? "Chủ phòng đã kết thúc buổi xem." : "The host ended the session.") : entry.message}
+          {gone ? (vi ? "Chủ phòng đã kết thúc buổi xem." : "The host ended the session.") : roomError(entry.error, vi)}
         </Notice>
       </div>
     );
@@ -226,15 +228,7 @@ function GuestRoomEntry() {
       if (cause instanceof ApiError && (cause.code === "room_kicked" || cause.code === "room_declined")) {
         setAttempt((n) => n + 1);
       }
-      setJoinError(
-        cause instanceof ApiError && cause.code === "rate_limited"
-          ? vi
-            ? "Quá nhiều yêu cầu. Thử lại sau giây lát."
-            : "Too many tries. Wait a moment and try again."
-          : cause instanceof Error
-            ? cause.message
-            : String(cause),
-      );
+      setJoinError(roomError(cause, vi));
       setSending(false);
     }
   };

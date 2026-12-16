@@ -285,6 +285,17 @@
   @include focus-ring(-2px);
 }
 
+.notice.request {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  column-gap: space(2);
+
+  p {
+    grid-column: 2 / -1;
+    color: color("danger");
+    font-size: font-size("xs");
+  }
+}
+
 .notice.new {
   background: color-mix(in srgb, #{color("accent")} 8%, transparent);
 

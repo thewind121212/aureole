@@ -52,6 +52,7 @@ const id = encodeURIComponent;
 
 export const httpApi: AureoleApi = {
   me: (signal) => apiFetch<UserResponse>("/api/me", { signal }),
+  avatarUrl: (userId) => `/api/users/${userId}/avatar`,
   signIn: (name, password, code) =>
     apiFetch<SignInResponse>("/api/auth/login", { method: "POST", json: { name, password, code } }),
   showcase: (signal) => apiFetch<ShowcaseTitle[]>("/api/showcase", { signal }),
@@ -188,8 +189,8 @@ export const httpApi: AureoleApi = {
   deleteMovies: (ids) =>
     apiFetch<{ deleted_files: number }>("/api/movies/delete", { method: "POST", json: { ids } }),
   listFriends: (signal) => apiFetch<FriendsOverview>("/api/friends", { signal }),
-  sendFriendRequest: (userId) =>
-    apiFetch<FriendRequestResult>("/api/friends/requests", { method: "POST", json: { user_id: userId } }),
+  sendFriendRequest: (code) =>
+    apiFetch<FriendRequestResult>("/api/friends/requests", { method: "POST", json: { code } }),
   acceptFriendRequest: (userId) =>
     apiFetch<void>(`/api/friends/requests/${userId}/accept`, { method: "POST" }),
   deleteFriend: (userId) => apiFetch<void>(`/api/friends/${userId}`, { method: "DELETE" }),
@@ -219,8 +220,8 @@ export const httpApi: AureoleApi = {
       json: inviteCode ? { name, invite_code: inviteCode } : { name },
     }),
   roomMedia: (roomId, signal) => apiFetch<RoomMediaResponse>(`/api/rooms/${id(roomId)}/media`, { signal }),
-  inviteToRoom: (roomId, userIds) =>
-    apiFetch<void>(`/api/rooms/${id(roomId)}/invites`, { method: "POST", json: { user_ids: userIds } }),
+  inviteToRoom: (roomId, { userIds = [], codes = [] }) =>
+    apiFetch<void>(`/api/rooms/${id(roomId)}/invites`, { method: "POST", json: { user_ids: userIds, codes } }),
   acceptRoomRequest: (roomId, userId) =>
     apiFetch<void>(`/api/rooms/${id(roomId)}/requests/${userId}/accept`, { method: "POST" }),
   declineRoomRequest: (roomId, userId) =>

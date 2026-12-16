@@ -1,13 +1,15 @@
-import { Local } from "@/app/Language";
+import { Local, useLanguage } from "@/app/Language";
 import { useEffect, useId, useRef, useState } from "react";
 import { Activity, LogOut, Settings } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import type { UserResponse } from "@/api";
 import { paths } from "@/app/paths";
 import { useSignOut } from "@/app/useSignOut";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import styles from "./AccountMenu.module.scss";
 
 export function AccountMenu({ user }: { user: UserResponse }) {
+  const vi = useLanguage().language === "vi";
   const { logout, signOut } = useSignOut();
   const [open, setOpen] = useState(false);
   const menuId = useId();
@@ -48,10 +50,10 @@ export function AccountMenu({ user }: { user: UserResponse }) {
         className={styles.avatar}
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={`Account menu for ${user.name}`}
+        aria-label={vi ? `Tài khoản của ${user.name}` : `Account menu for ${user.name}`}
         onClick={() => setOpen((value) => !value)}
       >
-        {user.name.charAt(0).toUpperCase()}
+        <UserAvatar userId={user.id} name={user.name} />
       </button>
       {open && (
         <div id={menuId} className={styles.menu}>
@@ -75,7 +77,7 @@ export function AccountMenu({ user }: { user: UserResponse }) {
           </button>
           {logout === "failed" && (
             <p role="alert" className={styles.error}>
-              Couldn’t sign out. Try again.
+              {vi ? "Không đăng xuất được. Hãy thử lại." : "Couldn’t sign out. Try again."}
             </p>
           )}
         </div>

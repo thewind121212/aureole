@@ -2,7 +2,7 @@ import { ArrowLeft, Compass, Film, House, LayoutGrid, Library, Radio, Search, Tv
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { useCurrentUser } from "@/app/CurrentUser";
-import { Local } from "@/app/Language";
+import { Local, useLanguage, useLabel } from "@/app/Language";
 import { paths } from "@/app/paths";
 import { Logo } from "@/components/brand/Logo";
 import { cx } from "@/lib/cx";
@@ -20,13 +20,14 @@ const homeScreenApp =
 const tabRoots = new Set<string>([paths.home, paths.allMovie, paths.movies, paths.shows, paths.live, paths.rooms]);
 
 function BackButton() {
+  const local = useLabel();
   const location = useLocation();
   const navigate = useNavigate();
   if (tabRoots.has(location.pathname) || /^\/rooms\/[^/]+/.test(location.pathname)) return null;
   // Opened straight on this page there is no history: go home instead.
   const goBack = () => (location.key === "default" ? navigate(paths.home) : navigate(-1));
   return (
-    <button type="button" className={styles.backAction} aria-label="Back" onClick={goBack}>
+    <button type="button" className={styles.backAction} aria-label={local("Back")} onClick={goBack}>
       <ArrowLeft aria-hidden size={18} />
     </button>
   );
@@ -71,6 +72,7 @@ function MobileTab({
 }
 
 function MobileSearchButton() {
+  const local = useLabel();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const searching = pathname === paths.search();
@@ -86,7 +88,7 @@ function MobileSearchButton() {
     <button
       type="button"
       className={styles.searchAction}
-      aria-label="Search"
+      aria-label={local("Search")}
       aria-current={searching ? "page" : undefined}
       onClick={openSearch}
     >
@@ -96,20 +98,22 @@ function MobileSearchButton() {
 }
 
 export function Navbar() {
+  const vi = useLanguage().language === "vi";
   const { user } = useCurrentUser();
   const { pathname } = useLocation();
   const alerts = useRoomAlerts(Boolean(user));
   const waiting = alerts.items.length;
+  const waitingLabel = vi ? `${waiting} thông báo đang chờ` : `${waiting} waiting`;
   const alertCount = waiting > 9 ? "9+" : waiting;
   const desktopBadge =
     waiting > 0 ? (
-      <span className={styles.badge} aria-label={`${waiting} waiting`} data-testid="rooms-badge">
+      <span className={styles.badge} aria-label={waitingLabel} data-testid="rooms-badge">
         {alertCount}
       </span>
     ) : null;
   const mobileBadge =
     waiting > 0 ? (
-      <span className={styles.tabBadge} aria-label={`${waiting} waiting`}>
+      <span className={styles.tabBadge} aria-label={waitingLabel}>
         {alertCount}
       </span>
     ) : null;
@@ -154,12 +158,12 @@ export function Navbar() {
         <div className={styles.inner}>
           <div className={styles.brand}>
             {homeScreenApp && <BackButton />}
-            <Link to={paths.home} aria-label="Aureole home">
+            <Link to={paths.home} aria-label={vi ? "Trang chủ Aureole" : "Aureole home"}>
               <Logo />
             </Link>
           </div>
 
-          <nav aria-label="Main" className={styles.links}>
+          <nav aria-label={vi ? "Điều hướng chính" : "Main"} className={styles.links}>
             {links.map((link) => (
               <NavLink
                 key={link.to}
@@ -180,7 +184,7 @@ export function Navbar() {
           </div>
         </div>
       </header>
-      <nav ref={tabsRef} aria-label="Mobile navigation" className={cx(styles.tabs, inRoom && styles.tabsHidden)}>
+      <nav ref={tabsRef} aria-label={vi ? "Điều hướng trên điện thoại" : "Mobile navigation"} className={cx(styles.tabs, inRoom && styles.tabsHidden)}>
         <MobileTab to={paths.home} label="Home" icon={House} active={onHome} />
         <MobileTab to={paths.allMovie} label="Explore" icon={Compass} active={onExplore} />
         <MobileTab to={paths.rooms} label="Rooms" icon={Users} active={onRooms} badge={mobileBadge} />

@@ -20,6 +20,7 @@ import { Link, useLocation } from "react-router";
 import type { UserResponse } from "@/api";
 import { useLanguage } from "@/app/Language";
 import { paths } from "@/app/paths";
+import { FriendRequestActions } from "@/pages/rooms/FriendRequestActions";
 import { cx } from "@/lib/cx";
 import type { Notice, NoticeKind } from "./notices";
 import type { RoomAlerts } from "./RoomAlerts";
@@ -176,6 +177,18 @@ function Panel({
             {notices.map((notice) => {
               const Icon = noticeIcon(notice);
               const isNew = fresh.has(notice.id) || unreadIds.has(notice.id);
+              if (notice.friendRequest) {
+                return (
+                  <li key={notice.id} className={cx(styles.notice, styles.request, isNew && styles.new)}>
+                    <span className={styles.icon}><Icon aria-hidden /></span>
+                    <div className={styles.text}>
+                      <strong>{notice.friendRequest.username}</strong>
+                      <span>{notice.detail}</span>
+                    </div>
+                    <FriendRequestActions request={notice.friendRequest} />
+                  </li>
+                );
+              }
               return (
                 <li key={notice.id} className={styles.row}>
                   <Link

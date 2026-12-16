@@ -1,3 +1,4 @@
+import { useLabel } from "@/app/Language";
 import { createContext, use, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -47,6 +48,7 @@ interface PlayerSheetProps {
 const keep = (e: SyntheticEvent) => e.stopPropagation();
 
 export function PlayerSheet({ placement, title, aside, onClose, fill = false, children }: PlayerSheetProps) {
+  const local = useLabel();
   const hosts = use(SheetHostsContext);
   const layer = (
     <>
@@ -74,7 +76,7 @@ export function PlayerSheet({ placement, title, aside, onClose, fill = false, ch
         <div className={styles.head}>
           <span className={styles.title}>{title}</span>
           {aside && <span className={styles.aside}>{aside}</span>}
-          <button type="button" className={styles.close} aria-label="Close" onClick={onClose}>
+          <button type="button" className={styles.close} aria-label={local("Close")} onClick={onClose}>
             <X aria-hidden />
           </button>
         </div>

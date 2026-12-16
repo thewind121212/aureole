@@ -1,3 +1,4 @@
+import { useLabel } from "@/app/Language";
 import { Metadata } from "@/app/Metadata";
 import type { CSSProperties, SyntheticEvent } from "react";
 import { Play } from "lucide-react";
@@ -41,6 +42,7 @@ export function EpisodeSwitch(props: EpisodeSwitchProps) {
 }
 
 function SwitchCard({ episode, showName, progress, onConfirm, onCancel, inSheet = false }: EpisodeSwitchProps) {
+  const local = useLabel();
   const code = episode.episodeCode ?? episode.name;
   const resumeAt =
     progress && !progress.finished && progress.position_secs >= CONTINUE_MIN_SECS ? progress.position_secs : null;
@@ -50,7 +52,7 @@ function SwitchCard({ episode, showName, progress, onConfirm, onCancel, inSheet 
     <div
       className={cx(styles.card, inSheet && styles.inSheet)}
       role={inSheet ? undefined : "dialog"}
-      aria-label={inSheet ? undefined : `Switch to ${code}`}
+      aria-label={inSheet ? undefined : `${local("Switch to")} ${code}`}
       style={{ "--switch-ms": `${SWITCH_PROMPT_MS}ms` } as CSSProperties}
       onClick={keep}
       onPointerUp={keep}
@@ -58,7 +60,7 @@ function SwitchCard({ episode, showName, progress, onConfirm, onCancel, inSheet 
     >
       <div className={styles.art}>
         <PosterArt ratio="wide" seed={`${showName}-${code}`} src={widePictureOf(episode)} eager className={styles.picture} />
-        {!inSheet && <span className={styles.eyebrow}>Switch episode</span>}
+        {!inSheet && <span className={styles.eyebrow}>{local("Switch episode")}</span>}
         {pct > 0 && (
           <span className={styles.watched}>
             <span className={cx(styles.watchedFill, progress?.finished && styles.watchedDone)} style={{ width: `${Math.round(pct)}%` }} />
@@ -70,7 +72,7 @@ function SwitchCard({ episode, showName, progress, onConfirm, onCancel, inSheet 
         <p className={styles.meta}>
           <span className={styles.code}>{code}</span>
           {episode.runtimeMins ? <span>{formatDuration(episode.runtimeMins * 60)}</span> : null}
-          {progress?.finished && <span>Watched</span>}
+          {progress?.finished && <span>{local("Watched")}</span>}
         </p>
         <h3 className={styles.title}><Metadata text={episode.name}/></h3>
         {episode.overview && <p className={styles.brief}><Metadata text={episode.overview}/></p>}
@@ -78,10 +80,10 @@ function SwitchCard({ episode, showName, progress, onConfirm, onCancel, inSheet 
         <div className={styles.actions}>
           <button type="button" className={styles.play} onClick={onConfirm} autoFocus>
             <Play aria-hidden />
-            {resumeAt !== null ? `Resume from ${formatClock(resumeAt)}` : "Play episode"}
+            {resumeAt !== null ? `${local("Resume from")} ${formatClock(resumeAt)}` : local("Play episode")}
           </button>
           <button type="button" className={styles.cancel} onClick={onCancel}>
-            Cancel
+            {local("Cancel")}
           </button>
         </div>
       </div>

@@ -14,6 +14,7 @@ import {
   ChevronRight,
   ListVideo,
   Play,
+  RefreshCw,
   Search,
   SearchX,
   Sparkles,
@@ -55,8 +56,8 @@ interface Props {
   selected?: LibraryItem;
   progressById?: ReadonlyMap<MediaId, ProgressResponse>;
   onChange: (id: MediaId) => void;
-  /** Called when the user removes the chosen movie to enter standby mode. */
-  onClear?: () => void;
+  /** In a live room, clearing the selection affects everyone. */
+  inRoom?: boolean;
   /** Show the remove/standby control when a title is selected (default true). */
   allowClear?: boolean;
   /** Compact CTA trigger label when used directly on the standby stage. */
@@ -99,7 +100,7 @@ export function RoomMediaPicker({
   selected,
   progressById,
   onChange,
-  onClear,
+  inRoom = false,
   allowClear = true,
   standbyCta = false,
   disabled,
@@ -107,10 +108,10 @@ export function RoomMediaPicker({
   const vi = useLanguage().language === "vi";
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const handleClear = () => {
-    if (onClear) onClear();
-    else onChange("");
-  };
+  const changeLabel = vi ? "Đổi phim hoặc tập phim" : "Switch movie or episode";
+  const clearLabel = inRoom
+    ? vi ? "Chuyển phòng sang chế độ chờ" : "Put room on standby"
+    : vi ? "Bỏ chọn phim" : "Remove title";
 
   if (!items.length) {
     return (
@@ -137,6 +138,9 @@ export function RoomMediaPicker({
           ref={trigger}
           type="button"
           className={cx(styles.trigger, standbyCta && styles.triggerCta)}
+          aria-label={selected ? changeLabel : undefined}
+          aria-description={selected ? [headline(selected), selected.episodeCode].filter(Boolean).join(" · ") : undefined}
+          title={selected ? changeLabel : undefined}
           aria-haspopup="dialog"
           aria-expanded={open}
           disabled={disabled}
@@ -145,7 +149,7 @@ export function RoomMediaPicker({
           {selected ? (
             <>
               <TriggerSummary item={selected} />
-              <span className={styles.change}>{vi ? "Đổi phim" : "Change"}</span>
+              <span className={styles.switchIcon}><RefreshCw aria-hidden /></span>
             </>
           ) : standbyCta ? (
             <>
@@ -170,7 +174,7 @@ export function RoomMediaPicker({
               <span className={styles.change}>{vi ? "Chọn phim" : "Choose"}</span>
             </>
           )}
-          <ChevronRight aria-hidden />
+          {!selected && !standbyCta && <ChevronRight aria-hidden />}
         </button>
 
         {selected && allowClear && (
@@ -178,9 +182,10 @@ export function RoomMediaPicker({
             type="button"
             className={styles.removeBtn}
             disabled={disabled}
-            onClick={handleClear}
-            title={vi ? "Bỏ chọn phim (chế độ chờ)" : "Remove title (standby mode)"}
-            aria-label={vi ? "Bỏ chọn phim (chế độ chờ)" : "Remove title (standby mode)"}
+            onClick={() => onChange("")}
+            aria-haspopup={inRoom ? "dialog" : undefined}
+            title={clearLabel}
+            aria-label={clearLabel}
           >
             <X aria-hidden />
           </button>
@@ -193,7 +198,6 @@ export function RoomMediaPicker({
             selected={selected}
             progressById={progressById}
             allowClear={allowClear}
-            onClear={handleClear}
             onChange={onChange}
             onClose={() => {
               setOpen(false);
@@ -211,7 +215,6 @@ function MediaSheet({
   selected,
   progressById,
   allowClear = true,
-  onClear,
   onChange,
   onClose,
 }: Props & { onClose: () => void }) {
@@ -314,13 +317,12 @@ function MediaSheet({
     const sheet = dialog.current;
     if (!sheet || sheet.dataset.closing) return;
     sheet.dataset.closing = "true";
-    if (id !== undefined) {
-      if (id === "" && onClear) onClear();
-      else onChange(id);
-    }
     const finish = () => {
-      if (sheet.open) sheet.close();
+      if (!sheet.open) return;
+      sheet.close();
       onClose();
+      // Restore focus before a live room opens a confirmation dialog.
+      if (id !== undefined) onChange(id);
     };
     if (
       typeof sheet.animate !== "function" ||
@@ -574,7 +576,7 @@ function MediaSheet({
 
           {!activeShow && catalog.movieCount > 0 && catalog.showCount > 0 && (
             <ChoiceGroup
-              label="Format"
+              label={vi ? "Loại phim" : "Format"}
               variant="segmented"
               choices={formatChoices}
               value={format}
@@ -584,7 +586,7 @@ function MediaSheet({
 
           {activeShow && !episodeQuery.trim() && activeShow.seasons.length > 1 && (
             <ChoiceGroup
-              label="Season"
+              label={vi ? "Mùa" : "Season"}
               variant="segmented"
               choices={seasonChoices}
               value={String(activeSeason)}
@@ -668,7 +670,7 @@ function MediaSheet({
                             <ProgressBar
                               className={styles.epProgress}
                               value={pct}
-                              label={`${Math.round(pct)}% watched`}
+                              label={vi ? `Đã xem ${Math.round(pct)}%` : `${Math.round(pct)}% watched`}
                             />
                           )}
                         </div>

@@ -128,7 +128,9 @@ export function MediaCard({
           <ProgressBar
             className={cx(styles.progress, data.downloading && styles.transfer)}
             value={data.progress}
-            label={`${Math.round(data.progress)}% ${data.downloading ? "downloaded" : "watched"}`}
+            label={language === "vi"
+              ? `${data.downloading ? "Đã tải" : "Đã xem"} ${Math.round(data.progress)}%`
+              : `${Math.round(data.progress)}% ${data.downloading ? "downloaded" : "watched"}`}
           />
         )}
       </div>
@@ -145,7 +147,7 @@ export function MediaCard({
               </span>
             ))}
             {data.progressLabel && (
-              <span className={cx(styles.status, data.watched && styles.statusWatched)}>{data.progressLabel}</span>
+              <span className={cx(styles.status, data.watched && styles.statusWatched)}><Local text={data.progressLabel} /></span>
             )}
           </p>
         )}

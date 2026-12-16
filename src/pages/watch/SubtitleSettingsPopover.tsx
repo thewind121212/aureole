@@ -1,4 +1,4 @@
-import { useLanguage } from "@/app/Language";
+import { useLabel, useLanguage } from "@/app/Language";
 import { playerRatio } from "@/components/player/landscape";
 import overlay from "./SubtitleOverlay.module.scss";
 import { useRef, useState, type PointerEvent } from "react";
@@ -58,6 +58,7 @@ export function SubtitleSettingsPopover({
   onTranslateSubtitle,
   inSheet = false,
 }: SubtitleSettingsPopoverProps) {
+  const local = useLabel();
   const vi = useLanguage().language === "vi";
   const [tab, setTab] = useState<"tracks" | "style">("tracks");
 
@@ -82,11 +83,11 @@ export function SubtitleSettingsPopover({
     <div
       className={cx(styles.popover, wideLayout && styles.popoverWide, inSheet && styles.inSheet)}
       role={inSheet ? undefined : "dialog"}
-      aria-label={inSheet ? undefined : "Subtitle settings"}
+      aria-label={inSheet ? undefined : local("Subtitle settings")}
       data-menu-panel={inSheet ? undefined : true}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className={styles.tabs} role="tablist" aria-label="Subtitle tabs">
+      <div className={styles.tabs} role="tablist" aria-label={local("Subtitle tabs")}>
         <button
           type="button"
           role="tab"
@@ -115,7 +116,7 @@ export function SubtitleSettingsPopover({
               className={cx(styles.trackItem, subtitles.activeTrackId === null && styles.trackActive)}
               onClick={() => onSelectSubtitle(null)}
             >
-              <span>Off</span>
+              <span>{local("Off")}</span>
               {subtitles.activeTrackId === null && <Check className={styles.check} aria-hidden />}
             </button>
             {subtitles.tracks.map((track) => {
@@ -136,7 +137,7 @@ export function SubtitleSettingsPopover({
                 </button>
               );
             })}
-            {subtitles.tracks.length === 0 && <p className={styles.empty}>No text subtitles in this file.</p>}
+            {subtitles.tracks.length === 0 && <p className={styles.empty}>{local("No text subtitles in this file.")}</p>}
           </div>
 
           {showTranslateBox && (
@@ -146,7 +147,8 @@ export function SubtitleSettingsPopover({
                   <div className={styles.translateHead}>
                     <span className={styles.translateLabel}>
                       <Languages aria-hidden />
-                      {translateStageLabel(translateJob.stage, translateJob.progress_text)}
+                      {local(translateStageLabel(translateJob.stage))}
+                      {translateJob.progress_text && ` (${translateJob.progress_text})`}
                     </span>
                     <span className={styles.translatePct}>{Math.round(translateJob.progress * 100)}%</span>
                   </div>
@@ -166,7 +168,7 @@ export function SubtitleSettingsPopover({
                     onClick={onTranslateSubtitle}
                   >
                     <Languages aria-hidden />
-                    <span>{translateSubmitting ? "Starting translation…" : "Translate to Vietnamese (AI)"}</span>
+                    <span>{translateSubmitting ? local("Starting translation…") : local("Translate to Vietnamese (AI)")}</span>
                   </button>
                   {(translateError || translateJob?.error) && (
                     <p className={styles.translateErr}>{translateError ?? translateJob?.error}</p>
@@ -179,10 +181,10 @@ export function SubtitleSettingsPopover({
           {subtitles.activeTrackId !== null && (
             <div className={styles.syncSection}>
               <div className={styles.syncHead}>
-                <span>Timing sync</span>
+                <span>{local("Timing sync")}</span>
                 <span className={styles.syncValue}>
                   {formatSubtitleOffset(subtitles.offsetMs)}
-                  {subtitles.saving ? " · saving…" : subtitles.dirty ? " · unsaved" : ""}
+                  {subtitles.saving ? (vi ? " · đang lưu…" : " · saving…") : subtitles.dirty ? (vi ? " · chưa lưu" : " · unsaved") : ""}
                 </span>
               </div>
               <div className={styles.syncRow}>
@@ -192,7 +194,7 @@ export function SubtitleSettingsPopover({
                 <button
                   type="button"
                   className={styles.syncBtn}
-                  aria-label="Earlier by 0.1 seconds"
+                  aria-label={local("Earlier by 0.1 seconds")}
                   onClick={() => onNudgeSubtitle(-SUB_STEP_MS)}
                 >
                   <Minus aria-hidden />
@@ -200,7 +202,7 @@ export function SubtitleSettingsPopover({
                 <button
                   type="button"
                   className={styles.syncBtn}
-                  aria-label="Later by 0.1 seconds"
+                  aria-label={local("Later by 0.1 seconds")}
                   onClick={() => onNudgeSubtitle(SUB_STEP_MS)}
                 >
                   <Plus aria-hidden />
@@ -210,7 +212,7 @@ export function SubtitleSettingsPopover({
                 </button>
                 {subtitles.offsetMs !== 0 && (
                   <button type="button" className={styles.syncReset} onClick={onResetSubtitle}>
-                    Reset
+                    {local("Reset")}
                   </button>
                 )}
               </div>
@@ -230,7 +232,7 @@ export function SubtitleSettingsPopover({
                   className={cx(styles.pill, active && styles.pillActive)}
                   onClick={() => onStyleChange(preset)}
                 >
-                  {name}
+                  {local(name)}
                 </button>
               );
             })}
@@ -274,8 +276,8 @@ export function SubtitleSettingsPopover({
                 options={[
                   { value: "oswald", label: "Oswald" },
                   { value: "sans", label: "Inter" },
-                  { value: "serif", label: "Serif" },
-                  { value: "mono", label: "Mono" },
+                  { value: "serif", label: local("Serif") },
+                  { value: "mono", label: local("Mono") },
                 ]}
                 onChange={(v) => patch("font", v)}
               />
@@ -296,10 +298,10 @@ export function SubtitleSettingsPopover({
                 <div className={styles.swatches}>
                   {(
                     [
-                      { value: "white", hex: "#ffffff", label: "White" },
-                      { value: "yellow", hex: "#ffe875", label: "Yellow" },
-                      { value: "cyan", hex: "#7ef0ff", label: "Cyan" },
-                      { value: "silver", hex: "#d4d8e2", label: "Silver" },
+                      { value: "white", hex: "#ffffff", label: local("White") },
+                      { value: "yellow", hex: "#ffe875", label: local("Yellow") },
+                      { value: "cyan", hex: "#7ef0ff", label: local("Cyan") },
+                      { value: "silver", hex: "#d4d8e2", label: local("Silver") },
                     ] as const
                   ).map((item) => (
                     <button

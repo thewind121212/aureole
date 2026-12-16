@@ -1,0 +1,222 @@
+:global(html):has(.panel[open]) {
+  overflow: hidden;
+}
+
+.panel {
+  --exit: translateX(100%);
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: 408px;
+  height: 100dvh;
+  max-width: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: color("surface");
+  color: color("text");
+  box-shadow: shadow("raised");
+  animation: slide-in $spring-panel-duration $ease-spring;
+  animation-timing-function: $spring-panel;
+
+  // Cover the edge during the spring's small overshoot.
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 100%;
+    width: 5%;
+    background: inherit;
+    pointer-events: none;
+  }
+
+  &::backdrop {
+    background: color("scrim");
+    animation: var(--kf-fade-in) 180ms ease-out;
+    transition: opacity 180ms ease;
+  }
+
+  &[data-closing]::backdrop {
+    opacity: 0;
+  }
+
+  @include respond-below("md") {
+    --exit: translateY(100%);
+    inset: auto 0 0;
+    width: 100%;
+    height: auto;
+    border-radius: radius("xl") radius("xl") 0 0;
+
+    &::after {
+      inset: 100% 0 auto;
+      width: 100%;
+      height: 5%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &, &::backdrop {
+      animation: none;
+      transition: none;
+    }
+  }
+}
+
+@keyframes slide-in {
+  from { transform: var(--exit); }
+  to { transform: none; }
+}
+
+.content {
+  height: 100%;
+  padding: space(5) space(6) max(#{space(5)}, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  @include respond-below("md") {
+    height: auto;
+    max-height: 88dvh;
+    padding: space(2) space(4) max(#{space(5)}, env(safe-area-inset-bottom));
+  }
+
+  p {
+    margin: space(2) 0 0;
+    font-size: font-size("sm");
+    overflow-wrap: anywhere;
+  }
+
+  [role="status"] { color: color("success"); }
+  [role="alert"] { color: color("danger"); }
+}
+
+.header, .add, .code {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+}
+
+.header {
+  justify-content: space-between;
+  margin-bottom: space(4);
+
+  h2 {
+    @include heading("xl", 600);
+    margin: 0;
+  }
+}
+
+.add input {
+  min-width: 0;
+  flex: 1;
+  align-self: stretch;
+  padding-inline: space(3);
+  border: 1px solid color("border-strong");
+  border-radius: radius("md");
+  background: color("bg");
+  color: color("text");
+  font-size: 16px;
+  @include focus-ring(0px);
+
+  &::placeholder {
+    color: color("text-muted");
+    font-size: font-size("sm");
+  }
+}
+
+.code {
+  margin-top: space(2);
+  color: color("text-muted");
+  font-size: font-size("sm");
+
+  strong {
+    color: color("text");
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    user-select: all;
+  }
+
+  button {
+    @include reset-button;
+    @include focus-ring;
+    @include touch-target;
+    display: inline-flex;
+    align-items: center;
+    gap: space(1);
+    margin-left: auto;
+    min-height: 34px;
+    color: color("glow");
+    font-size: font-size("xs");
+    font-weight: 600;
+
+    svg { width: 14px; height: 14px; }
+  }
+}
+
+.list, .content .empty {
+  margin: space(3) 0 0;
+  padding: 0;
+  border-top: 1px solid color("border");
+  list-style: none;
+}
+
+.list:empty { display: none; }
+
+.content .empty {
+  padding-block: space(6);
+  text-align: center;
+  color: color("text-muted");
+}
+
+.row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: space(2);
+  padding-block: space(3);
+
+  & + & { border-top: 1px solid color("border"); }
+  &[data-kind="outgoing"] { color: color("text-muted"); }
+  &:not([data-kind="incoming"]) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  p { grid-column: 2 / -1; }
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: space(1);
+  border-radius: 50%;
+  background: color("accent-soft");
+  color: color("accent-hover");
+  font-weight: 600;
+
+  [data-kind="incoming"] & {
+    background: color("glow-soft");
+    color: color("glow");
+  }
+  [data-kind="outgoing"] & {
+    color: color("text-muted");
+    background: color("surface-hover");
+  }
+}
+
+.name {
+  display: grid;
+  gap: 2px;
+  font-size: font-size("md");
+
+  strong {
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  small {
+    color: color("text-muted");
+    font-size: font-size("xs");
+  }
+
+  .online { color: color("success"); }
+}

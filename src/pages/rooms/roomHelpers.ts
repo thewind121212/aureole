@@ -136,25 +136,76 @@ export interface NotificationItem {
   kind: "invite" | "friend" | "knock";
   text: string;
   roomId?: string;
+  /** Who sent a friend request, so it can be answered from the bell. */
+  friendRequest?: RoomNotifications["friend_requests"][number];
 }
 
-export function notificationItems(n: RoomNotifications): NotificationItem[] {
+/** Fired on `window` after a friend request is sent, answered or a friend removed. */
+export const FRIENDS_CHANGED_EVENT = "aureole:friends-changed";
+
+/** Tell the bell and the Rooms page to look at friends again. */
+export function announceFriendsChanged(): void {
+  window.dispatchEvent(new Event(FRIENDS_CHANGED_EVENT));
+}
+
+const roomErrors: Record<string, string> = {
+  room_closed: "Phòng đã đóng.",
+  room_not_found: "Không tìm thấy phòng.",
+  invite_required: "Bạn cần lời mời để vào phòng này.",
+  room_kicked: "Bạn đã bị mời ra khỏi phòng.",
+  room_declined: "Chủ phòng đã từ chối yêu cầu của bạn.",
+  pending_approval: "Đang chờ chủ phòng duyệt.",
+  rate_limited: "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.",
+  forbidden: "Bạn không có quyền thực hiện thao tác này.",
+  room_limit: "Bạn đã đạt giới hạn số phòng. Hãy đóng bớt phòng trước khi tạo thêm.",
+  not_found: "Không tìm thấy nội dung này.",
+  invalid_input: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
+  name_taken: "Tên này đã có người dùng. Hãy chọn tên khác.",
+  not_implemented: "Tính năng này chưa được hỗ trợ.",
+  internal: "Máy chủ gặp lỗi. Vui lòng thử lại sau.",
+};
+
+/** HTTP and WebSocket failures share the same room error codes. */
+export function roomError(cause: unknown, vi: boolean): string {
+  const error = cause as { code?: string; message?: string } | null;
+  const text = error?.message ?? String(cause);
+  if (!vi) return text;
+  if (error?.code && Object.hasOwn(roomErrors, error.code)) return roomErrors[error.code]!;
+  if (cause instanceof TypeError) return "Không thể kết nối với máy chủ. Hãy kiểm tra mạng và thử lại.";
+  return text;
+}
+
+/** Keep server details for unexpected failures, and translate the common code errors. */
+export function friendError(cause: unknown, vi: boolean): string {
+  const text = cause instanceof Error ? cause.message : String(cause);
+  if (vi) {
+    if (text.startsWith("a friend code is")) return "Mã bạn bè gồm 8 chữ cái và chữ số, ví dụ K7XQ-29FD.";
+    if (text.startsWith("that is your own friend code")) return "Đây là mã của bạn. Hãy nhập mã của người khác.";
+    const missing = "no one has the friend code ";
+    if (text.startsWith(missing)) return `Không tìm thấy ai có mã ${text.slice(missing.length)}.`;
+    if (text.startsWith("too many requests")) return "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.";
+  }
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function notificationItems(n: RoomNotifications, vi = false): NotificationItem[] {
   return [
     ...n.room_invites.map((invite) => ({
       key: `invite:${invite.room_id}`,
       kind: "invite" as const,
-      text: `${invite.host_name} invited you to ${invite.room_name}`,
+      text: vi ? `${invite.host_name} mời bạn vào phòng ${invite.room_name}` : `${invite.host_name} invited you to ${invite.room_name}`,
       roomId: invite.room_id,
     })),
     ...n.friend_requests.map((request) => ({
-      key: `friend:${request.user_id}`,
+      key: `friend:${request.user_id}:${request.created_at}`,
       kind: "friend" as const,
-      text: `${request.username} sent you a friend request`,
+      text: vi ? `${request.username} đã gửi lời mời kết bạn` : `${request.username} sent you a friend request`,
+      friendRequest: request,
     })),
     ...n.knocks.map((knock) => ({
       key: `knock:${knock.room_id}:${knock.user_id}`,
       kind: "knock" as const,
-      text: `${knock.username} is knocking on ${knock.room_name}`,
+      text: vi ? `${knock.username} xin vào phòng ${knock.room_name}` : `${knock.username} is knocking on ${knock.room_name}`,
       roomId: knock.room_id,
     })),
   ];

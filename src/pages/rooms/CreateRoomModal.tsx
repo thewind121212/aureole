@@ -3,7 +3,6 @@ import { Globe, Lock, Users, X } from "lucide-react";
 import { useNavigate } from "react-router";
 import {
   api,
-  type FriendSummary,
   type MediaId,
   type ProgressResponse,
   type RoomVisibility,
@@ -15,7 +14,9 @@ import { Button } from "@/components/ui/Button";
 import { cx } from "@/lib/cx";
 import type { LibraryItem } from "@/lib/library";
 import { RoomMediaPicker } from "./RoomMediaPicker";
+import { useFriends } from "./useFriends";
 import { suggestedRoomName } from "./roomMedia";
+import { roomError } from "./roomHelpers";
 import styles from "./CreateRoomModal.module.scss";
 
 export interface CreateRoomModalProps {
@@ -48,23 +49,10 @@ export function CreateRoomModal({
   const name = customName ?? suggestedRoomName(selected, vi);
   const [visibility, setVisibility] = useState<RoomVisibility>("public");
   const [allowGuestControl, setAllowGuestControl] = useState(false);
-  const [friends, setFriends] = useState<FriendSummary[]>([]);
+  const friends = useFriends().overview?.friends ?? [];
   const [invitedIds, setInvitedIds] = useState<UserId[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    api
-      .listFriends(controller.signal)
-      .then((overview) => {
-        if (!controller.signal.aborted) setFriends(overview.friends);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFriends([]);
-      });
-    return () => controller.abort();
-  }, []);
 
   useEffect(() => {
     unmountedRef.current = false;
@@ -169,7 +157,7 @@ export function CreateRoomModal({
       onClose();
       navigate(paths.room(created.id));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(roomError(cause, vi));
       setSubmitting(false);
     }
   };
@@ -310,7 +298,7 @@ export function CreateRoomModal({
               <span className={styles.label}>{vi ? "Mời bạn bè" : "Invite friends"}</span>
               {friends.length === 0 ? (
                 <p className={styles.mutedNote}>
-                  {vi ? "Thêm bạn bằng ID trên trang Phòng xem chung để mời họ vào phòng." : "Add friends by User ID on the Rooms page to invite them with one click."}
+                  {vi ? "Mở Bạn bè trên trang Phòng xem chung để thêm bạn bằng mã." : "Open Friends on the Rooms page to add someone by code."}
                 </p>
               ) : (
                 <div className={styles.friendsList}>
@@ -329,7 +317,6 @@ export function CreateRoomModal({
                           disabled={submitting}
                         />
                         <span>{friend.username}</span>
-                        <span className={styles.friendId}>#{friend.user_id}</span>
                       </label>
                     );
                   })}

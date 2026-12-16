@@ -60,17 +60,33 @@
   }
 }
 
+.switchIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: radius("md");
+  background: color("accent-soft");
+  color: color("glow");
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
 .removeBtn {
   @include reset-button;
   @include focus-ring;
   display: grid;
   place-items: center;
   flex: none;
-  width: 46px;
+  width: 44px;
   border-radius: radius("lg");
-  border: 1px solid color("border-strong");
-  background: color("surface");
-  color: color("text-muted");
+  border: 1px solid color-mix(in srgb, #{color("danger")} 32%, transparent);
+  background: color-mix(in srgb, #{color("danger")} 8%, transparent);
+  color: color("danger");
   @include transition(background-color, border-color, color);
 
   svg {

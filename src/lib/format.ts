@@ -63,10 +63,11 @@ export function formatReleaseCountdown(isoDate: string): string | null {
 }
 
 /** Short release date label ("Dec 16" or "Jan 6, 2027" if another year). */
-export function formatReleaseDate(isoDate: string): string | null {
+export function formatReleaseDate(isoDate: string, vi = false): string | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(isoDate);
   if (!match) return null;
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
   if (Number.isNaN(date.getTime())) return null;
+  if (vi) return date.toLocaleDateString("vi-VN");
   return date.getFullYear() === new Date().getFullYear() ? shortDateFormat.format(date) : fullDateFormat.format(date);
 }

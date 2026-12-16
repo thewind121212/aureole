@@ -296,6 +296,124 @@ const labels: Record<string, string> = {
   "Create Room": "Tạo phòng",
   Friends: "Bạn bè",
   "Back to Rooms": "Về danh sách phòng",
+  "Refresh library": "Tải lại thư viện",
+  "Send": "Gửi",
+  "Accept": "Duyệt",
+  "Decline": "Từ chối",
+  "Close": "Đóng",
+  "Seek timeline": "Tua phim",
+  "Pause": "Tạm dừng",
+  "Play (Space)": "Phát (phím cách)",
+  "Pause (Space)": "Tạm dừng (phím cách)",
+  "Rewind 10 seconds": "Lùi 10 giây",
+  "Rewind 10s (J)": "Lùi 10 giây (J)",
+  "Forward 10 seconds": "Tiến 10 giây",
+  "Forward 10s (L)": "Tiến 10 giây (L)",
+  "Unmute": "Bật tiếng",
+  "Mute": "Tắt tiếng",
+  "Volume": "Âm lượng",
+  "M to mute": "M để tắt tiếng",
+  "Episodes (E)": "Các tập (E)",
+  "Audio tracks": "Các bản âm thanh",
+  "Subtitles & appearance (C)": "Phụ đề và hiển thị (C)",
+  "Playback speed": "Tốc độ phát",
+  "Speed ([ / ])": "Tốc độ ([ / ])",
+  "Fit screen": "Vừa màn hình",
+  "Fill screen": "Lấp đầy màn hình",
+  "Fill screen (Zoom)": "Phóng to đầy màn hình",
+  "Mini player": "Trình phát nhỏ",
+  "Mini player (P)": "Trình phát nhỏ (P)",
+  "Default view": "Chế độ mặc định",
+  "Theater mode": "Chế độ rạp phim",
+  "Default view (T)": "Chế độ mặc định (T)",
+  "Theater mode (T)": "Chế độ rạp phim (T)",
+  "Exit fullscreen": "Thoát toàn màn hình",
+  "Fullscreen": "Toàn màn hình",
+  "Exit fullscreen (F)": "Thoát toàn màn hình (F)",
+  "Fullscreen (F)": "Toàn màn hình (F)",
+  "Click to unmute": "Chạm để bật tiếng",
+  "Streaming quality": "Chất lượng phát",
+  "Saved": "Đã lưu",
+  "Currently": "Hiện tại",
+  "Resumed from": "Xem tiếp từ",
+  "Starting stream…": "Đang mở phim…",
+  "Buffering": "Đang tải",
+  "The server is busy, try again in a moment.": "Máy chủ đang bận. Vui lòng thử lại sau.",
+  "Playback stopped.": "Đã dừng phát.",
+  "Every stream slot is in use by someone else watching right now.": "Máy chủ đã đạt giới hạn số lượt xem cùng lúc.",
+  "Skip Intro": "Bỏ qua mở đầu",
+  "Skip Recap": "Bỏ qua tóm tắt",
+  "Skip Credits": "Bỏ qua đoạn kết",
+  "Next episode": "Tập tiếp theo",
+  "Up next": "Tiếp theo",
+  "Waiting for the host to start it": "Đang chờ chủ phòng phát tập tiếp theo",
+  "Finished": "Đã xem xong",
+  "Pick what to watch next in the room panel": "Chọn phim tiếp theo trong mục Phòng",
+  "Waiting for the host to pick what's next": "Đang chờ chủ phòng chọn phim tiếp theo",
+  "Switch episode": "Đổi tập",
+  "Switch to": "Chuyển sang",
+  "Play episode": "Phát tập này",
+  "Resume from": "Xem tiếp từ",
+  "Previous": "Trước",
+  "Next": "Tiếp",
+  "Prev": "Trước",
+  "No previous episode": "Không có tập trước",
+  "No next episode": "Không có tập tiếp theo",
+  "Season": "Mùa",
+  "Episodes of": "Các tập của",
+  "Close episodes": "Đóng danh sách tập",
+  "Playing": "Đang phát",
+  "Earlier episodes": "Các tập trước",
+  "Later episodes": "Các tập sau",
+  CC: "Phụ đề",
+  "Subtitle settings": "Cài đặt phụ đề",
+  "Subtitle tabs": "Các mục phụ đề",
+  "Off": "Tắt",
+  "No text subtitles in this file.": "Tệp này không có phụ đề dạng văn bản.",
+  "Starting translation…": "Đang bắt đầu dịch…",
+  "Translate to Vietnamese (AI)": "Dịch sang tiếng Việt bằng AI",
+  "Timing sync": "Đồng bộ thời gian",
+  "Earlier by 0.1 seconds": "Sớm hơn 0,1 giây",
+  "Later by 0.1 seconds": "Muộn hơn 0,1 giây",
+  "Reset": "Đặt lại",
+  "Cinema": "Điện ảnh",
+  "Modern": "Hiện đại",
+  "Classic": "Cổ điển",
+  "White": "Trắng",
+  "Yellow": "Vàng",
+  "Cyan": "Xanh lơ",
+  "Silver": "Bạc",
+  "Serif": "Có chân",
+  "Mono": "Đơn cách",
+  "Direct Play": "Phát trực tiếp",
+  "Direct Stream": "Đổi định dạng chứa",
+  "Adapts to your connection": "Tự điều chỉnh theo tốc độ mạng",
+  "Direct Play / Remux when supported": "Giữ chất lượng gốc nếu thiết bị hỗ trợ",
+  "1.2 Mbps · Data saver": "1,2 Mbps · Tiết kiệm dữ liệu",
+  "600 kbps · Low bandwidth": "600 kbps · Mạng chậm",
+  "Managed by the stream": "Tự điều chỉnh theo nguồn phát",
+  "Adaptive HLS": "HLS tự thích ứng",
+  "Host controls playback": "Chủ phòng điều khiển phát phim",
+  "Playback speed is synced by the room": "Tốc độ phát được đồng bộ theo phòng",
+  "Only the host controls playback. Tap full screen again to open it.": "Chỉ chủ phòng có thể điều khiển phim. Chạm lại để mở toàn màn hình.",
+  "The stream is unavailable.": "Nguồn phát không khả dụng.",
+  "The audio track could not be changed.": "Không đổi được bản âm thanh.",
+  "The room shares one stream, so its audio track is the same for everyone.": "Mọi người trong phòng cùng nghe một bản âm thanh.",
+  "Playback could not start.": "Không thể bắt đầu phát phim.",
+  "The server sent no stream to play.": "Máy chủ không gửi dữ liệu phát.",
+  "This browser cannot play streaming video.": "Trình duyệt này không hỗ trợ phát video trực tuyến.",
+  "Could not save subtitle timing.": "Không lưu được thời gian phụ đề.",
+  "The RoPhim stream could not be loaded. Try again.": "Không tải được phim từ RoPhim. Vui lòng thử lại.",
+  "Intro": "Mở đầu",
+  "Recap": "Tóm tắt",
+  "Credits": "Cuối phim",
+  "Queued for translation": "Đang chờ dịch",
+  "Extracting English subtitles": "Đang trích xuất phụ đề tiếng Anh",
+  "Building Show Bible & pronouns": "Đang xác định nhân vật và cách xưng hô",
+  "Translating dialogue": "Đang dịch lời thoại",
+  "Polishing Vietnamese dialogue": "Đang chỉnh lời thoại tiếng Việt",
+  "Vietnamese subtitles ready": "Phụ đề tiếng Việt đã sẵn sàng",
+  "Translation failed": "Dịch phụ đề thất bại",
 };
 const english = new Map<string, string>();
 for (const [en, vi] of Object.entries(labels)) {
@@ -303,6 +421,15 @@ for (const [en, vi] of Object.entries(labels)) {
 }
 export function label(text: string, language: Language) {
   if (language === "vi") {
+    if (text.endsWith(" left")) return text.replace(/ · (.+) left$/, " · còn $1");
+    if (text.endsWith(" watched")) {
+      return text.replace(/^All (\d+) eps? watched$/, "Đã xem cả $1 tập")
+        .replace(/^(\d+) \/ (\d+) eps watched$/, "Đã xem $1/$2 tập");
+    }
+    if (text.endsWith(" eps")) return text.replace(/^Resume /, "Xem tiếp ").replace(/ eps$/, " tập");
+    const timing = /^Subtitle timing (.+) saved for everyone$/.exec(text);
+    if (timing) return `Đã lưu độ lệch phụ đề ${timing[1]} cho cả phòng`;
+    if (text.startsWith("Playback stopped (")) return text.replace("Playback stopped", "Đã dừng phát");
     if (/^Season \d+$/i.test(text)) return text.replace(/^Season/i, "Mùa");
     if (/^\d+ seasons?$/i.test(text)) return text.replace(/seasons?/i, "mùa");
     if (/^\d+ downloaded$/i.test(text)) return text.replace(/downloaded/i, "tập đã tải");
@@ -310,6 +437,12 @@ export function label(text: string, language: Language) {
   if (language === "en" && text === "Giả Tượng") return "Fantasy";
   if (language === "en") return english.get(text.toLowerCase()) ?? text;
   return Object.hasOwn(labels, text) ? labels[text]! : text;
+}
+
+/** Translate both visible and accessible labels with the current account language. */
+export function useLabel() {
+  const { language } = useLanguage();
+  return (text: string) => label(text, language);
 }
 
 export function Local({ text }: { text: string }) {
