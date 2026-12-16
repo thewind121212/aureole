@@ -1,5 +1,5 @@
-import { Film, House, LayoutGrid, Radio, Search, Tv, Users } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Compass, Film, House, LayoutGrid, Library, Radio, Search, Tv, Users, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { Local } from "@/app/Language";
@@ -9,6 +9,26 @@ import { cx } from "@/lib/cx";
 import { AccountMenu } from "./AccountMenu";
 import { RoomAlertToast, useRoomAlerts } from "./RoomAlerts";
 import styles from "./Navbar.module.scss";
+
+const LAST_LIBRARY_KEY = "aureole.nav.library";
+
+export function rememberLibraryPath(path: string) {
+  try {
+    sessionStorage.setItem(LAST_LIBRARY_KEY, path);
+  } catch {
+    // Ignore private-mode storage failures.
+  }
+}
+
+function readLastLibraryPath(): string {
+  try {
+    const saved = sessionStorage.getItem(LAST_LIBRARY_KEY);
+    if (saved === paths.shows || saved === paths.movies) return saved;
+  } catch {
+    // Ignore private-mode storage failures.
+  }
+  return paths.movies;
+}
 
 const browse = [
   { to: paths.home, label: "Home", end: true, icon: House },
@@ -22,16 +42,33 @@ const live = { to: paths.live, label: "Live TV", end: false, icon: Radio };
 const rooms = { to: paths.rooms, label: "Rooms", end: false, icon: Users };
 const links = [...browse, ...library, live, rooms];
 
-function Tab({ to, label, end, icon: Icon }: (typeof links)[number]) {
+function MobileTab({
+  to,
+  label,
+  icon: Icon,
+  active,
+  badge,
+}: {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+  badge?: ReactNode;
+}) {
   return (
-    <NavLink to={to} end={end} className={styles.tab}>
-      <Icon aria-hidden size={21} />
-      <Local text={label} />
-    </NavLink>
+    <Link to={to} aria-current={active ? "page" : undefined} className={styles.tab}>
+      <span className={styles.tabIcon}>
+        <Icon aria-hidden size={20} />
+        {badge}
+      </span>
+      <span className={styles.tabLabel}>
+        <Local text={label} />
+      </span>
+    </Link>
   );
 }
 
-function SearchTab() {
+function MobileSearchButton() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const searching = pathname === paths.search();
@@ -44,22 +81,55 @@ function SearchTab() {
   }
 
   return (
-    <button type="button" className={styles.tab} aria-current={searching ? "page" : undefined} onClick={openSearch}>
-      <span className={styles.searchIcon}><Search aria-hidden size={22} strokeWidth={2.3} /></span>
-      <Local text="Search" />
+    <button
+      type="button"
+      className={styles.searchAction}
+      aria-label="Search"
+      aria-current={searching ? "page" : undefined}
+      onClick={openSearch}
+    >
+      <Search aria-hidden size={17} strokeWidth={2.2} />
     </button>
   );
 }
 
 export function Navbar() {
   const { user } = useCurrentUser();
+  const { pathname } = useLocation();
   const alerts = useRoomAlerts(Boolean(user));
-  const alertBadge =
+  const alertCount = alerts.count > 9 ? "9+" : alerts.count;
+  const desktopBadge =
     alerts.count > 0 ? (
       <span className={styles.badge} aria-label={`${alerts.count} waiting`} data-testid="rooms-badge">
-        {alerts.count > 9 ? "9+" : alerts.count}
+        {alertCount}
       </span>
     ) : null;
+  const mobileBadge =
+    alerts.count > 0 ? (
+      <span className={styles.tabBadge} aria-label={`${alerts.count} waiting`}>
+        {alertCount}
+      </span>
+    ) : null;
+
+  useEffect(() => {
+    if (pathname.startsWith(paths.shows)) rememberLibraryPath(paths.shows);
+    else if (pathname.startsWith(paths.movies)) rememberLibraryPath(paths.movies);
+  }, [pathname]);
+
+  const onHome = pathname === paths.home;
+  const onExplore =
+    pathname === paths.allMovie ||
+    pathname.startsWith("/explore") ||
+    pathname.startsWith("/streaming");
+  const onRooms = pathname.startsWith(paths.rooms);
+  const onLive = pathname.startsWith(paths.live);
+  const onLibrary = pathname.startsWith(paths.movies) || pathname.startsWith(paths.shows);
+  const libraryTarget = pathname.startsWith(paths.shows)
+    ? paths.shows
+    : pathname.startsWith(paths.movies)
+      ? paths.movies
+      : readLastLibraryPath();
+
   const headerRef = useRef<HTMLElement>(null);
   const tabsRef = useRef<HTMLElement>(null);
 
@@ -102,29 +172,23 @@ export function Navbar() {
                 className={({ isActive }) => cx(styles.link, isActive && styles.active)}
               >
                 <Local text={link.label} />
-                {link === rooms && alertBadge}
+                {link === rooms && desktopBadge}
               </NavLink>
             ))}
           </nav>
 
           <div className={styles.actions}>
-            <NavLink to={rooms.to} className={styles.live}>
-              <Users aria-hidden size={18} />
-              <Local text={rooms.label} />
-              {alertBadge}
-            </NavLink>
-            <NavLink to={live.to} className={styles.live}>
-              <Radio aria-hidden size={18} />
-              <Local text={live.label} />
-            </NavLink>
+            <MobileSearchButton />
             {user && <AccountMenu user={user} />}
           </div>
         </div>
       </header>
-      <nav ref={tabsRef} aria-label="Main" className={styles.tabs}>
-        {browse.map(link => <Tab key={link.to} {...link} />)}
-        <SearchTab />
-        {library.map(link => <Tab key={link.to} {...link} />)}
+      <nav ref={tabsRef} aria-label="Mobile navigation" className={styles.tabs}>
+        <MobileTab to={paths.home} label="Home" icon={House} active={onHome} />
+        <MobileTab to={paths.allMovie} label="Explore" icon={Compass} active={onExplore} />
+        <MobileTab to={paths.rooms} label="Rooms" icon={Users} active={onRooms} badge={mobileBadge} />
+        <MobileTab to={paths.live} label="Live TV" icon={Radio} active={onLive} />
+        <MobileTab to={libraryTarget} label="Library" icon={Library} active={onLibrary} />
       </nav>
       {alerts.fresh && <RoomAlertToast key={alerts.fresh.key} item={alerts.fresh} onDismiss={alerts.dismiss} />}
     </>

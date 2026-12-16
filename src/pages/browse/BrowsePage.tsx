@@ -11,6 +11,7 @@ import hero from "@/components/media/Hero.module.scss";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle } from "lucide-react";
 import { useNavigate } from "react-router";
+import { paths } from "@/app/paths";
 import { itemCard, showCard, showProgressStats, type MediaCardData } from "@/components/media/cardModels";
 import { ExploreCard as MediaCard } from "../explore/AvailableCard";
 import { GlobalSearch } from "@/pages/search/GlobalSearch";
@@ -429,7 +430,25 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           </Notice>
         )}
 
-        {library && entries.length === 0 && <Notice title={text.empty} />}
+        {library && entries.length === 0 && (
+          <>
+            {mobile && (kind === "movies" || kind === "shows") && (
+              <div className={styles.toolbar}>
+                <ChoiceGroup
+                  label="Library section"
+                  variant="segmented"
+                  choices={[
+                    { value: "movies", label: language === "vi" ? "Phim lẻ" : "Movies" },
+                    { value: "shows", label: language === "vi" ? "Phim bộ" : "TV Shows" },
+                  ]}
+                  value={kind}
+                  onChange={(next) => navigate(next === "shows" ? paths.shows : paths.movies)}
+                />
+              </div>
+            )}
+            <Notice title={text.empty} />
+          </>
+        )}
 
         {entries.length > 0 && (
           <>
@@ -454,7 +473,18 @@ export function BrowsePage({ kind }: { kind: Kind }) {
 
             {entries.length > 0 && (
               <div className={styles.toolbar}>
-                {!mobile && (
+                {mobile && (kind === "movies" || kind === "shows") ? (
+                  <ChoiceGroup
+                    label="Library section"
+                    variant="segmented"
+                    choices={[
+                      { value: "movies", label: language === "vi" ? "Phim lẻ" : "Movies" },
+                      { value: "shows", label: language === "vi" ? "Phim bộ" : "TV Shows" },
+                    ]}
+                    value={kind}
+                    onChange={(next) => navigate(next === "shows" ? paths.shows : paths.movies)}
+                  />
+                ) : (
                   <div className={styles.filters}>
                     {statusChoices.length > 1 && (
                       <ChoiceGroup

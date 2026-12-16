@@ -112,7 +112,7 @@
   }
 }
 
-.live,
+.searchAction,
 .tabs {
   display: none;
 }
@@ -122,19 +122,39 @@
     padding-top: env(safe-area-inset-top);
   }
 
-  .live {
-    display: inline-flex;
-    align-items: center;
-    gap: space(1);
-    min-height: 44px;
-    padding-inline: space(2);
-    color: color("text-muted");
-    font-size: font-size("xs");
-    font-weight: 600;
-    white-space: nowrap;
+  .actions {
+    gap: space(2);
+  }
 
-    svg { color: color("glow"); }
-    &[aria-current] { color: color("text"); }
+  .searchAction {
+    @include reset-button;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid color("border-strong");
+    background: color-mix(in srgb, #{color("surface-raised")} 72%, transparent);
+    color: color("text-muted");
+    cursor: pointer;
+    touch-action: manipulation;
+    @include transition(color, background-color, border-color, box-shadow, transform);
+
+    &:active {
+      transform: scale(0.93);
+    }
+
+    &:hover,
+    &[aria-current="page"] {
+      color: color("text");
+      border-color: color("accent");
+      background: color-mix(in srgb, #{color("accent")} 18%, #{color("surface-raised")});
+      box-shadow: 0 0 12px color-mix(in srgb, #{color("accent")} 35%, transparent);
+    }
+
+    &:focus-visible {
+      @include focus-ring(3px);
+    }
   }
 
   .tabs {
@@ -144,10 +164,10 @@
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    background: color-mix(in srgb, #{color("bg-deep")} 91%, transparent);
-    backdrop-filter: blur(18px) saturate(140%);
+    background: color-mix(in srgb, #{color("bg-deep")} 90%, transparent);
+    backdrop-filter: blur(22px) saturate(155%);
     border-top: 1px solid color("border");
-    box-shadow: 0 -8px 24px -12px #0009;
+    box-shadow: 0 -8px 28px -12px rgba(0, 0, 0, 0.65);
   }
 
   // Keep the space reserved while typing so the page doesn't jump on blur.
@@ -157,48 +177,93 @@
 
   .tab {
     @include reset-button;
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    gap: space(1);
-    min-height: 66px;
-    padding-block: space(2) space(3);
+    justify-content: center;
+    gap: 3px;
+    min-height: 58px;
+    padding: 6px 2px 7px;
     color: color("text-muted");
-    font-size: clamp(10px, 3vw, #{font-size("xs")});
-    line-height: 1.25;
+    font-size: clamp(10px, 2.75vw, 11px);
+    line-height: 1.15;
     font-weight: 500;
     text-align: center;
+    text-decoration: none;
     touch-action: manipulation;
     @include transition(color);
 
-    &[aria-current] {
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: 22px;
+      height: 2.5px;
+      border-radius: 0 0 4px 4px;
+      background: gradient("accent");
+      box-shadow: 0 2px 10px color("accent");
+      opacity: 0;
+      transform: scaleX(0.4);
+      @include transition(opacity, transform);
+    }
+
+    &:active .tabIcon {
+      transform: scale(0.92);
+    }
+
+    &[aria-current="page"] {
       color: color("text");
       font-weight: 650;
 
-      > svg {
+      &::before {
+        opacity: 1;
+        transform: scaleX(1);
+      }
+
+      .tabIcon svg {
         color: color("accent");
-        filter: drop-shadow(0 0 7px color("accent"));
+        filter: drop-shadow(0 0 8px color-mix(in srgb, #{color("accent")} 75%, transparent));
       }
     }
 
-    &:focus-visible { outline-offset: -3px; }
+    &:focus-visible {
+      outline-offset: -3px;
+    }
   }
 
-  .searchIcon {
-    display: grid;
+  .tabIcon {
+    position: relative;
+    display: inline-grid;
     place-items: center;
-    width: 42px;
-    height: 42px;
-    margin-top: -18px;
-    border: 1px solid #ffffff30;
-    border-radius: 50%;
-    color: white;
-    background: color("accent");
-    box-shadow: 0 4px 18px -5px color("accent");
+    width: 26px;
+    height: 24px;
     @include transition(transform);
   }
 
-  .tab:active .searchIcon { transform: scale(0.93); }
-  .tab[aria-current] .searchIcon { box-shadow: 0 0 0 2px color("glow"), shadow("glow"); }
+  .tabLabel {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: -0.01em;
+  }
+
+  .tabBadge {
+    position: absolute;
+    top: -4px;
+    right: -8px;
+    display: inline-grid;
+    place-items: center;
+    min-width: 16px;
+    height: 16px;
+    padding-inline: 4px;
+    border-radius: radius("pill");
+    border: 1.5px solid color("bg-deep");
+    background: color("danger");
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+  }
 }
