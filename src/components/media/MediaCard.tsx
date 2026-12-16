@@ -15,9 +15,11 @@ interface MediaCardProps {
   data: MediaCardData;
   /** Larger title/radius scale for full Browse & Explore grids. */
   size?: "md" | "lg";
+  /** Show the card's kind ("Movie" / "TV Show") as a tag on the poster, for mixed lists. */
+  showKind?: boolean;
 }
 
-export function MediaCard({ data, size = "md" }: MediaCardProps) {
+export function MediaCard({ data, size = "md", showKind = false }: MediaCardProps) {
   const { language } = useLanguage();
   const title = data.explore ? displayTitle(data.explore, language) : data.title;
   const [peek, setPeek] = useState(false);
@@ -79,6 +81,12 @@ export function MediaCard({ data, size = "md" }: MediaCardProps) {
               )}
             </span>
           </span>
+
+          {showKind && (
+            <span className={cx(styles.kindTag, data.kindLabel === "TV Show" && styles.kindShow)}>
+              <Local text={data.kindLabel} />
+            </span>
+          )}
 
           {hasPeek && (
             <div className={styles.peek}>

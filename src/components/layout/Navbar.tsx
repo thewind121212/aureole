@@ -10,26 +10,6 @@ import { AccountMenu } from "./AccountMenu";
 import { RoomAlertToast, useRoomAlerts } from "./RoomAlerts";
 import styles from "./Navbar.module.scss";
 
-const LAST_LIBRARY_KEY = "aureole.nav.library";
-
-export function rememberLibraryPath(path: string) {
-  try {
-    sessionStorage.setItem(LAST_LIBRARY_KEY, path);
-  } catch {
-    // Ignore private-mode storage failures.
-  }
-}
-
-function readLastLibraryPath(): string {
-  try {
-    const saved = sessionStorage.getItem(LAST_LIBRARY_KEY);
-    if (saved === paths.shows || saved === paths.movies) return saved;
-  } catch {
-    // Ignore private-mode storage failures.
-  }
-  return paths.movies;
-}
-
 const browse = [
   { to: paths.home, label: "Home", end: true, icon: House },
   { to: paths.allMovie, label: "All Movie", end: true, icon: LayoutGrid },
@@ -111,11 +91,6 @@ export function Navbar() {
       </span>
     ) : null;
 
-  useEffect(() => {
-    if (pathname.startsWith(paths.shows)) rememberLibraryPath(paths.shows);
-    else if (pathname.startsWith(paths.movies)) rememberLibraryPath(paths.movies);
-  }, [pathname]);
-
   const onHome = pathname === paths.home;
   const onExplore =
     pathname === paths.allMovie ||
@@ -124,11 +99,6 @@ export function Navbar() {
   const onRooms = pathname.startsWith(paths.rooms);
   const onLive = pathname.startsWith(paths.live);
   const onLibrary = pathname.startsWith(paths.movies) || pathname.startsWith(paths.shows);
-  const libraryTarget = pathname.startsWith(paths.shows)
-    ? paths.shows
-    : pathname.startsWith(paths.movies)
-      ? paths.movies
-      : readLastLibraryPath();
 
   const headerRef = useRef<HTMLElement>(null);
   const tabsRef = useRef<HTMLElement>(null);
@@ -188,7 +158,7 @@ export function Navbar() {
         <MobileTab to={paths.allMovie} label="Explore" icon={Compass} active={onExplore} />
         <MobileTab to={paths.rooms} label="Rooms" icon={Users} active={onRooms} badge={mobileBadge} />
         <MobileTab to={paths.live} label="Live TV" icon={Radio} active={onLive} />
-        <MobileTab to={libraryTarget} label="Library" icon={Library} active={onLibrary} />
+        <MobileTab to={paths.movies} label="Library" icon={Library} active={onLibrary} />
       </nav>
       {alerts.fresh && <RoomAlertToast key={alerts.fresh.key} item={alerts.fresh} onDismiss={alerts.dismiss} />}
     </>

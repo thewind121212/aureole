@@ -11,7 +11,6 @@ import hero from "@/components/media/Hero.module.scss";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ArrowUpDown, Check, Dices, Info, Play, RotateCw, Shuffle } from "lucide-react";
 import { useNavigate } from "react-router";
-import { paths } from "@/app/paths";
 import { itemCard, showCard, showProgressStats, type MediaCardData } from "@/components/media/cardModels";
 import { ExploreCard as MediaCard } from "../explore/AvailableCard";
 import { GlobalSearch } from "@/pages/search/GlobalSearch";
@@ -40,11 +39,14 @@ function subscribePhone(update: () => void) {
 }
 
 type Kind = "movies" | "vietnam" | "shows";
+/** On phones, Movies and TV Shows share one Library list filtered by section. */
+type LibrarySection = "all" | "movies" | "shows";
 type StatusFilter = "all" | "in-progress" | "unwatched" | "watched";
 type SortMode = "progress" | "newest" | "rating" | "az";
 
 interface BrowseEntry {
   id: string;
+  section: "movies" | "shows";
   /** The HolyArrs title id, to match a download to this card. */
   titleId: number | null;
   card: MediaCardData;
@@ -88,6 +90,32 @@ const copy: Record<Kind, { title: string; empty: string; noun: string; downloadi
     downloading: "On their way from HolyArrs. Episodes are ready to watch the moment they land.",
   },
 };
+
+const SECTION_KEY = "aureole.library.section";
+
+function readSection(): LibrarySection {
+  try {
+    const saved = sessionStorage.getItem(SECTION_KEY);
+    if (saved === "movies" || saved === "shows") return saved;
+  } catch {
+    // Ignore private-mode storage failures.
+  }
+  return "all";
+}
+
+function saveSection(section: LibrarySection) {
+  try {
+    sessionStorage.setItem(SECTION_KEY, section);
+  } catch {
+    // Ignore private-mode storage failures.
+  }
+}
+
+const SECTION_CHOICES: readonly Choice<LibrarySection>[] = [
+  { value: "all", label: "All" },
+  { value: "movies", label: "Movies" },
+  { value: "shows", label: "TV Shows" },
+];
 
 const SORT_OPTIONS: readonly SelectOption<SortMode>[] = [
   { value: "progress", label: "In progress first" },
@@ -140,11 +168,20 @@ export function BrowsePage({ kind }: { kind: Kind }) {
     setSpotlightSeed(Math.random());
   }, [kind]);
 
-  const entries = useMemo<BrowseEntry[]>(() => {
+  const merged = mobile && (kind === "movies" || kind === "shows");
+  const [section, setSection] = useState<LibrarySection>(readSection);
+  const activeSection: LibrarySection = merged ? section : "all";
+  const changeSection = (next: LibrarySection) => {
+    setSection(next);
+    saveSection(next);
+    setSpotlightId(null);
+    setSpotlightSeed(Math.random());
+  };
+
+  const allEntries = useMemo<BrowseEntry[]>(() => {
     if (!library) return [];
-    if (kind === "movies" || kind === "vietnam") {
-      const pool = kind === "vietnam" ? library.movies.filter(isVietnameseMovie) : library.movies;
-      return pool.map((item) => {
+    const movieEntries = (pool: typeof library.movies): BrowseEntry[] =>
+      pool.map((item) => {
         const progress = library.progressById.get(item.id);
         const card = itemCard(item, progress);
         const watched = Boolean(progress?.finished);
@@ -157,6 +194,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
 
         return {
           id: card.id,
+          section: "movies",
           titleId: item.title?.id ?? null,
           card,
           title: item.name,
@@ -178,53 +216,63 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           playLabel: inProgress ? "Resume" : watched ? "Watch again" : "Play now",
         };
       });
-    }
 
-    return library.shows.map((show) => {
-      const stats = showProgressStats(show, library.progressById);
-      const card = showCard(show, library.progressById);
-      const entryStatus: BrowseEntry["status"] = stats.completed
-        ? "watched"
-        : stats.inProgress
-          ? "in-progress"
-          : "unwatched";
-      const meta = [
-        show.title?.year ? String(show.title.year) : "",
-        plural(knownSeasons(show).length, "season"),
-        show.episodes.length + " downloaded",
-      ].filter(Boolean);
+    const showEntries = (): BrowseEntry[] =>
+      library.shows.map((show) => {
+        const stats = showProgressStats(show, library.progressById);
+        const card = showCard(show, library.progressById);
+        const entryStatus: BrowseEntry["status"] = stats.completed
+          ? "watched"
+          : stats.inProgress
+            ? "in-progress"
+            : "unwatched";
+        const meta = [
+          show.title?.year ? String(show.title.year) : "",
+          plural(knownSeasons(show).length, "season"),
+          show.episodes.length + " downloaded",
+        ].filter(Boolean);
 
-      return {
-        id: card.id,
-        titleId: show.title?.id ?? null,
-        card,
-        title: show.name,
-        year: show.title?.year ?? null,
-        score: show.title?.score ?? null,
-        quality: show.quality,
-        backdrop: show.title?.backdrop_url ?? null,
-        poster: show.title?.poster_url ?? null,
-        logo: show.title?.logo_url ?? null,
-        genres: show.title?.genres.slice(0, 3) ?? [],
-        overview: show.title?.overview ?? null,
-        meta,
-        status: entryStatus,
-        progressPercent: card.progress,
-        progressLabel: card.progressLabel,
-        updatedAt: stats.latestUpdatedAt,
-        to: card.to,
-        playTo: card.playTo,
-        episode: stats.upNext?.item.episodeCode,
-        playLabel: stats.upNext?.resume
-          ? `Resume ${stats.upNext.item.episodeCode}`
-          : stats.inProgress && stats.upNext
-            ? `Next: ${stats.upNext.item.episodeCode}`
-            : stats.completed
-              ? "Watch again"
-              : "Start watching",
-      };
-    });
-  }, [kind, library]);
+        return {
+          id: card.id,
+          section: "shows",
+          titleId: show.title?.id ?? null,
+          card,
+          title: show.name,
+          year: show.title?.year ?? null,
+          score: show.title?.score ?? null,
+          quality: show.quality,
+          backdrop: show.title?.backdrop_url ?? null,
+          poster: show.title?.poster_url ?? null,
+          logo: show.title?.logo_url ?? null,
+          genres: show.title?.genres.slice(0, 3) ?? [],
+          overview: show.title?.overview ?? null,
+          meta,
+          status: entryStatus,
+          progressPercent: card.progress,
+          progressLabel: card.progressLabel,
+          updatedAt: stats.latestUpdatedAt,
+          to: card.to,
+          playTo: card.playTo,
+          episode: stats.upNext?.item.episodeCode,
+          playLabel: stats.upNext?.resume
+            ? `Resume ${stats.upNext.item.episodeCode}`
+            : stats.inProgress && stats.upNext
+              ? `Next: ${stats.upNext.item.episodeCode}`
+              : stats.completed
+                ? "Watch again"
+                : "Start watching",
+        };
+      });
+
+    if (merged) return [...movieEntries(library.movies), ...showEntries()];
+    if (kind === "shows") return showEntries();
+    return movieEntries(kind === "vietnam" ? library.movies.filter(isVietnameseMovie) : library.movies);
+  }, [kind, library, merged]);
+
+  const entries = useMemo(
+    () => (activeSection === "all" ? allEntries : allEntries.filter((entry) => entry.section === activeSection)),
+    [allEntries, activeSection],
+  );
 
   const counts = useMemo(() => {
     let inProgress = 0;
@@ -302,6 +350,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
     return parts;
   }, [language, library, counts, kind, text.noun]);
 
+  const spotlightKind = merged && spotlight ? copy[spotlight.section].title : text.title;
   const title = spotlight?.titleId != null ? local.find((e) => e.title?.id === spotlight.titleId)?.title : null;
   const trailer = useHeroTrailer(title?.tmdb_id || title?.trailer_key ? title.id : undefined, title?.trailer_key);
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
@@ -317,7 +366,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
             <MobileSpotlight
               heading="h2"
               title={spotlight.title}
-              kind={text.title}
+              kind={spotlightKind}
               year={spotlight.year}
               score={spotlight.score}
               episode={spotlight.episode}
@@ -336,7 +385,7 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           {spotlight ? (
             <>
               <p className={hero.eyebrow}>
-                <Local text={spotlight.status === "in-progress" ? "Continue watching" : "Featured"}/> · <Local text={text.title}/>
+                <Local text={spotlight.status === "in-progress" ? "Continue watching" : "Featured"}/> · <Local text={spotlightKind}/>
               </p>
               <h2 className={hero.title}>
                 {spotlight.logo && failedLogo !== spotlight.logo ? (
@@ -430,31 +479,21 @@ export function BrowsePage({ kind }: { kind: Kind }) {
           </Notice>
         )}
 
-        {library && entries.length === 0 && (
-          <>
-            {mobile && (kind === "movies" || kind === "shows") && (
-              <div className={styles.toolbar}>
-                <ChoiceGroup
-                  label="Library section"
-                  variant="segmented"
-                  choices={[
-                    { value: "movies", label: language === "vi" ? "Phim lẻ" : "Movies" },
-                    { value: "shows", label: language === "vi" ? "Phim bộ" : "TV Shows" },
-                  ]}
-                  value={kind}
-                  onChange={(next) => navigate(next === "shows" ? paths.shows : paths.movies)}
-                />
-              </div>
-            )}
-            <Notice title={text.empty} />
-          </>
+        {library && allEntries.length === 0 && (
+          <Notice
+            title={
+              merged
+                ? language === "vi" ? "Thư viện chưa có phim nào." : "There is nothing in your library yet."
+                : text.empty
+            }
+          />
         )}
 
-        {entries.length > 0 && (
+        {allEntries.length > 0 && (
           <>
             <header className={styles.header}>
               <div className={styles.headingGroup}>
-                <h1 className={styles.title}><Local text={text.title}/></h1>
+                <h1 className={styles.title}><Local text={merged ? "Library" : text.title}/></h1>
                 {!mobile && summaryParts.length > 0 && (
                   <p className={styles.summary}>
                     {summaryParts.map((part) => (
@@ -471,18 +510,15 @@ export function BrowsePage({ kind }: { kind: Kind }) {
               )}
             </header>
 
-            {entries.length > 0 && (
+            {allEntries.length > 0 && (
               <div className={styles.toolbar}>
-                {mobile && (kind === "movies" || kind === "shows") ? (
+                {merged ? (
                   <ChoiceGroup
                     label="Library section"
                     variant="segmented"
-                    choices={[
-                      { value: "movies", label: language === "vi" ? "Phim lẻ" : "Movies" },
-                      { value: "shows", label: language === "vi" ? "Phim bộ" : "TV Shows" },
-                    ]}
-                    value={kind}
-                    onChange={(next) => navigate(next === "shows" ? paths.shows : paths.movies)}
+                    choices={SECTION_CHOICES}
+                    value={section}
+                    onChange={changeSection}
                   />
                 ) : (
                   <div className={styles.filters}>
@@ -509,7 +545,15 @@ export function BrowsePage({ kind }: { kind: Kind }) {
               </div>
             )}
 
-            {visibleEntries.length === 0 ? (
+            {merged && activeSection !== "all" && entries.length === 0 ? (
+              <Notice
+                title={
+                  language === "vi"
+                    ? activeSection === "shows" ? "Chưa có phim bộ nào." : "Chưa có phim lẻ nào."
+                    : copy[activeSection].empty
+                }
+              />
+            ) : visibleEntries.length === 0 ? (
               <Notice
                 title="Nothing matches those filters."
                 action={
@@ -524,10 +568,10 @@ export function BrowsePage({ kind }: { kind: Kind }) {
                 }
               />
             ) : (
-              <ul key={`${kind}:${activeStatus}:${sort}`} className={styles.grid}>
+              <ul key={`${kind}:${activeSection}:${activeStatus}:${sort}`} className={styles.grid}>
                 {visibleEntries.map((entry) => (
                   <li key={entry.id}>
-                    <MediaCard data={entry.card} size="lg" />
+                    <MediaCard data={entry.card} size="lg" showKind={merged && activeSection === "all"} />
                   </li>
                 ))}
               </ul>

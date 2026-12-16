@@ -89,6 +89,29 @@
   svg { width: 14px; height: 14px; stroke-width: 2.5; }
 }
 .available { color: #ff7799; }
+
+.kindTag {
+  position: absolute;
+  z-index: 4;
+  left: space(2);
+  bottom: space(2);
+  padding: 2px 7px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 10, 16, 0.82);
+  color: color("text");
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.kindShow {
+  border-color: color-mix(in srgb, #{color("accent")} 55%, transparent);
+  color: color("accent-hover");
+}
 .transfer > div { background: #48adff; }
 
 @keyframes downloadingNudge {
