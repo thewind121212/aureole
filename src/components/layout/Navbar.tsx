@@ -1,4 +1,4 @@
-import { Film, House, LayoutGrid, Radio, Search, Tv } from "lucide-react";
+import { Film, House, LayoutGrid, Radio, Search, Tv, Users } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { useCurrentUser } from "@/app/CurrentUser";
@@ -7,6 +7,7 @@ import { paths } from "@/app/paths";
 import { Logo } from "@/components/brand/Logo";
 import { cx } from "@/lib/cx";
 import { AccountMenu } from "./AccountMenu";
+import { RoomAlertToast, useRoomAlerts } from "./RoomAlerts";
 import styles from "./Navbar.module.scss";
 
 const browse = [
@@ -18,7 +19,8 @@ const library = [
   { to: paths.shows, label: "TV Shows", end: false, icon: Tv },
 ];
 const live = { to: paths.live, label: "Live TV", end: false, icon: Radio };
-const links = [...browse, ...library, live];
+const rooms = { to: paths.rooms, label: "Rooms", end: false, icon: Users };
+const links = [...browse, ...library, live, rooms];
 
 function Tab({ to, label, end, icon: Icon }: (typeof links)[number]) {
   return (
@@ -51,6 +53,13 @@ function SearchTab() {
 
 export function Navbar() {
   const { user } = useCurrentUser();
+  const alerts = useRoomAlerts(Boolean(user));
+  const alertBadge =
+    alerts.count > 0 ? (
+      <span className={styles.badge} aria-label={`${alerts.count} waiting`} data-testid="rooms-badge">
+        {alerts.count > 9 ? "9+" : alerts.count}
+      </span>
+    ) : null;
   const headerRef = useRef<HTMLElement>(null);
   const tabsRef = useRef<HTMLElement>(null);
 
@@ -93,11 +102,17 @@ export function Navbar() {
                 className={({ isActive }) => cx(styles.link, isActive && styles.active)}
               >
                 <Local text={link.label} />
+                {link === rooms && alertBadge}
               </NavLink>
             ))}
           </nav>
 
           <div className={styles.actions}>
+            <NavLink to={rooms.to} className={styles.live}>
+              <Users aria-hidden size={18} />
+              <Local text={rooms.label} />
+              {alertBadge}
+            </NavLink>
             <NavLink to={live.to} className={styles.live}>
               <Radio aria-hidden size={18} />
               <Local text={live.label} />
@@ -111,6 +126,7 @@ export function Navbar() {
         <SearchTab />
         {library.map(link => <Tab key={link.to} {...link} />)}
       </nav>
+      {alerts.fresh && <RoomAlertToast key={alerts.fresh.key} item={alerts.fresh} onDismiss={alerts.dismiss} />}
     </>
   );
 }

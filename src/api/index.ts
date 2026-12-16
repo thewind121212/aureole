@@ -3,6 +3,7 @@ import { httpApi } from "./httpApi";
 
 export type { AureoleApi } from "./contract";
 export { ApiError, onAuthInterrupted } from "./http";
+export { ROOM_REACTION_EMOJIS } from "./types";
 export type * from "./types";
 
 export const api: AureoleApi = httpApi;

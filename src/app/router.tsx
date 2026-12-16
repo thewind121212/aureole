@@ -20,6 +20,7 @@ import { MoviePage } from "@/pages/movie/MoviePage";
 import { PersonPage } from "@/pages/person/PersonPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { StatusPage } from "@/pages/queue/StatusPage";
+import { RoomsPage } from "@/pages/rooms/RoomsPage";
 import { ShowPage } from "@/pages/show/ShowPage";
 import { RequireAccount } from "./RequireAccount";
 
@@ -102,6 +103,13 @@ export const router = createBrowserRouter([
             hydrateFallbackElement: <FullPageLoader label="Opening Live TV" />,
             errorElement: <PlayerError />,
             lazy: async () => ({ Component: (await import("@/pages/live/LiveWatchPage")).LiveWatchPage }),
+          },
+          { path: "rooms", element: <RoomsPage /> },
+          {
+            path: "rooms/:roomId",
+            hydrateFallbackElement: <FullPageLoader label="Opening Watch Room" />,
+            errorElement: <PlayerError />,
+            lazy: async () => ({ Component: (await import("@/pages/rooms/RoomWatchPage")).RoomWatchPage }),
           },
           { path: "people/:personId?", element: <PersonPage /> },
           { path: paths.status, element: <StatusPage /> },

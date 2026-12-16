@@ -60,6 +60,9 @@ interface PlayerBarProps {
   /** Theater mode only means something inline on a wide enough screen. */
   showTheater: boolean;
   onToggleTheater: () => void;
+  /** Whether the viewer can control playback/seek (defaults to true for solo playback). */
+  canControl?: boolean;
+  onControlDenied?: () => void;
 }
 
 export function PlayerBar({
@@ -107,6 +110,8 @@ export function PlayerBar({
   theater,
   showTheater,
   onToggleTheater,
+  canControl = true,
+  onControlDenied,
 }: PlayerBarProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const volRef = useRef<HTMLDivElement>(null);
@@ -155,6 +160,10 @@ export function PlayerBar({
   const startScrub = (e: PointerEvent<HTMLDivElement>) => {
     if (duration <= 0) return;
     e.stopPropagation();
+    if (!canControl) {
+      onControlDenied?.();
+      return;
+    }
     onInteract();
     onActiveMenuChange("none");
     setScrubbing(true);
@@ -170,7 +179,7 @@ export function PlayerBar({
   const moveScrub = (e: PointerEvent<HTMLDivElement>) => {
     const ratio = ratioFromEvent(e);
     setHoverRatio(ratio);
-    if (!scrubbing || duration <= 0) return;
+    if (!canControl || !scrubbing || duration <= 0) return;
     onInteract();
     const nextTime = ratio * duration;
     scrubTimeRef.current = nextTime;
@@ -187,18 +196,19 @@ export function PlayerBar({
     } catch {
       // Ignore if pointer capture already ended.
     }
-    if (commit && duration > 0) {
+    if (commit && canControl && duration > 0) {
       onSeek(target);
     }
   };
 
   const onSeekKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "ArrowLeft") {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
-      onSkip(-5);
-    } else if (e.key === "ArrowRight") {
-      e.preventDefault();
-      onSkip(5);
+      if (!canControl) {
+        onControlDenied?.();
+        return;
+      }
+      onSkip(e.key === "ArrowLeft" ? -5 : 5);
     }
   };
 
@@ -315,6 +325,7 @@ export function PlayerBar({
         aria-valuemax={Math.round(duration)}
         aria-valuenow={Math.round(shownTime)}
         aria-valuetext={`${formatClock(shownTime)} of ${formatClock(duration)}`}
+        aria-disabled={!canControl || undefined}
         onPointerDown={startScrub}
         onPointerMove={moveScrub}
         onPointerUp={(e) => endScrub(e, true)}

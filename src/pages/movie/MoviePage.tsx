@@ -13,6 +13,7 @@ import {
   RotateCcw,
   RotateCw,
   Trash2,
+  Users,
   Volume2,
   X,
 } from "lucide-react";
@@ -41,6 +42,7 @@ import { formatBytes, formatClock, formatDuration } from "@/lib/format";
 import { CONTINUE_MIN_SECS, watchedPercent, type LibraryItem } from "@/lib/library";
 import { clearExploreSessionCache } from "@/pages/explore/exploreCache";
 import { findTranslateJob, hasEnglishTrack, hasVietnameseTrack, translateStageLabel } from "@/pages/queue/chapterScan";
+import { CreateRoomModal } from "@/pages/rooms/CreateRoomModal";
 import styles from "./MoviePage.module.scss";
 
 export function MoviePage() {
@@ -136,6 +138,7 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [translateSubmitting, setTranslateSubmitting] = useState(false);
   const [translateError, setTranslateError] = useState<string | null>(null);
+  const [watchTogetherOpen, setWatchTogetherOpen] = useState(false);
   const activity = useActivity();
   const refreshActivity = useRefreshActivity();
   const translateConfigured = Boolean(activity?.subtitle_translate?.configured);
@@ -276,6 +279,14 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
               Start over
             </ButtonLink>
           )}
+          <Button
+            size="lg"
+            variant="secondary"
+            icon={Users}
+            onClick={() => setWatchTogetherOpen(true)}
+          >
+            Watch together
+          </Button>
           {trailer.button}
           <Favorite card={itemCard(item)} kind="movie" tmdb={title?.tmdb_id} />
           {translateRunning && translateJob ? (
@@ -463,6 +474,13 @@ function MovieDetails({ item, progress, others, progressById, onForget, onDelete
           </MediaRail>
         </div>
       )}
+
+      <CreateRoomModal
+        open={watchTogetherOpen}
+        onClose={() => setWatchTogetherOpen(false)}
+        initialMediaId={item.id}
+        initialRoomName={`${item.name} Watch Party`}
+      />
     </article>
   );
 }

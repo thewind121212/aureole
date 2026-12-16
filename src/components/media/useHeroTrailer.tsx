@@ -1,4 +1,11 @@
-import { autoplayTrailers, saveTrailerVolume, trailerVolume } from "./trailerPrefs";
+import {
+  autoplayTrailers,
+  saveTrailerMuted,
+  saveTrailerVolume,
+  subscribeTrailerPrefs,
+  trailerMuted as savedTrailerMuted,
+  trailerVolume,
+} from "./trailerPrefs";
 import { isIPhone, useIPhoneBackground } from "@/components/player/iphone";
 import {
   useCallback,
@@ -9,6 +16,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clapperboard,
   Maximize2,
   Minimize2,
@@ -19,12 +30,22 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import type { TrailerItem } from "@/api";
 import { label, useLanguage } from "@/app/Language";
 import buttonStyles from "@/components/ui/Button.module.scss";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/lib/cx";
 import styles from "@/components/media/Hero.module.scss";
-import { BannerTrailer, type BannerTrailerHandle, type TrailerPlaybackState } from "./BannerTrailer";
+import {
+  BannerTrailer,
+  fetchTrailerAlternates,
+  prefetchTrailer,
+  preloadHls,
+  readTrailerAlternatesCache,
+  type BannerTrailerHandle,
+  type TrailerPlaybackState,
+  type TrailerQualityState,
+} from "./BannerTrailer";
 
 function clampVolume(value: number) {
   return Math.min(1, Math.max(0, Math.round(value * 100) / 100));
@@ -213,11 +234,16 @@ function TrailerTheater({
   volume,
   shrinking,
   playback,
+  quality,
+  alternates,
+  activeTrailerKey,
+  onSelectTrailer,
   onTogglePlay,
   onSeekTo,
   onSeekBy,
   onToggleMute,
   onChangeVolume,
+  onSelectQuality,
   onShrink,
   onStop,
 }: {
@@ -227,21 +253,30 @@ function TrailerTheater({
   volume: number;
   shrinking: boolean;
   playback: TrailerPlaybackState;
+  quality: TrailerQualityState;
+  alternates: readonly TrailerItem[];
+  activeTrailerKey: string | null;
+  onSelectTrailer: (key: string) => void;
   onTogglePlay: () => void;
   onSeekTo: (seconds: number) => void;
   onSeekBy: (delta: number) => void;
   onToggleMute: () => void;
   onChangeVolume: (next: number) => void;
+  onSelectQuality: (height: number | null) => void;
   onShrink: () => void;
   onStop: () => void;
 }) {
   const [hudVisible, setHudVisible] = useState(true);
   const [hoverChrome, setHoverChrome] = useState(false);
+  const [qualityOpen, setQualityOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
   const [scrubPreview, setScrubPreview] = useState<{ ratio: number; seconds: number } | null>(null);
   const [hoverPreview, setHoverPreview] = useState<{ ratio: number; seconds: number } | null>(null);
   const [pulse, setPulse] = useState<{ kind: "play" | "pause"; seq: number } | null>(null);
   const scrubRef = useRef<HTMLDivElement>(null);
+  const qualityMenuRef = useRef<HTMLDivElement>(null);
+  const switcherMenuRef = useRef<HTMLDivElement>(null);
   const idleTimerRef = useRef<number>(0);
   const pulseTimerRef = useRef<number>(0);
 
@@ -249,8 +284,30 @@ function TrailerTheater({
   const shownTime = scrubbing && scrubPreview ? scrubPreview.seconds : playback.currentTime;
   const playedPct = duration > 0 ? Math.min(100, Math.max(0, (shownTime / duration) * 100)) : 0;
   const bufferedPct = duration > 0 ? Math.min(100, Math.max(0, (playback.buffered / duration) * 100)) : 0;
-  const keepHud = playback.paused || hoverChrome || scrubbing;
+  const hasSwitcher = alternates.length > 1;
+  const activeIdx = hasSwitcher
+    ? Math.max(0, alternates.findIndex((item) => item.key === activeTrailerKey))
+    : 0;
+  const activeItem = hasSwitcher ? alternates[activeIdx] : null;
+  const keepHud = playback.paused || hoverChrome || scrubbing || qualityOpen || switcherOpen;
   const showHud = hudVisible || keepHud;
+  const qualityBadge =
+    quality.selectedHeight !== null
+      ? (quality.options.find((o) => o.height === quality.selectedHeight)?.label ?? `${quality.selectedHeight}p`)
+      : quality.activeHeight !== null
+        ? (quality.activeHeight >= 2160 ? "4K" : `${quality.activeHeight}p`)
+        : "HD";
+
+  useEffect(() => {
+    if (!qualityOpen && !switcherOpen) return;
+    function onOutside(event: PointerEvent) {
+      const target = event.target as Node;
+      if (qualityOpen && !qualityMenuRef.current?.contains(target)) setQualityOpen(false);
+      if (switcherOpen && !switcherMenuRef.current?.contains(target)) setSwitcherOpen(false);
+    }
+    document.addEventListener("pointerdown", onOutside);
+    return () => document.removeEventListener("pointerdown", onOutside);
+  }, [qualityOpen, switcherOpen]);
 
   const wakeHud = useCallback(() => {
     setHudVisible(true);
@@ -277,6 +334,18 @@ function TrailerTheater({
     }
   }, [keepHud, wakeHud]);
 
+  const stepTrailer = useCallback(
+    (delta: number) => {
+      if (alternates.length < 2) return;
+      const next = alternates[(activeIdx + delta + alternates.length) % alternates.length];
+      if (next) {
+        onSelectTrailer(next.key);
+        wakeHud();
+      }
+    },
+    [alternates, activeIdx, onSelectTrailer, wakeHud],
+  );
+
   const actionsRef = useRef({
     paused: playback.paused,
     muted,
@@ -286,6 +355,7 @@ function TrailerTheater({
     onToggleMute,
     onChangeVolume,
     onShrink,
+    stepTrailer,
     wakeHud,
   });
   actionsRef.current = {
@@ -297,6 +367,7 @@ function TrailerTheater({
     onToggleMute,
     onChangeVolume,
     onShrink,
+    stepTrailer,
     wakeHud,
   };
 
@@ -342,6 +413,12 @@ function TrailerTheater({
         actionsRef.current.wakeHud();
         const base = actionsRef.current.muted ? 0 : actionsRef.current.volume;
         actionsRef.current.onChangeVolume(clampVolume(base - 0.05));
+      } else if (event.key === "[" || event.key === "P") {
+        event.preventDefault();
+        actionsRef.current.stepTrailer(-1);
+      } else if (event.key === "]" || event.key === "N") {
+        event.preventDefault();
+        actionsRef.current.stepTrailer(1);
       }
     }
     document.addEventListener("keydown", onKey);
@@ -492,6 +569,109 @@ function TrailerTheater({
           {title && <span className={styles.theaterTitle}>{title}</span>}
         </div>
         <div className={styles.theaterTopActions}>
+          {hasSwitcher && (
+            <div ref={switcherMenuRef} className={styles.theaterSwitcher}>
+              <div className={styles.theaterSwitcherPill}>
+                <button
+                  type="button"
+                  className={styles.theaterSwitcherStep}
+                  aria-label={language === "vi" ? "Trailer trước" : "Previous trailer"}
+                  title={language === "vi" ? "Trailer trước ([)" : "Previous trailer ([)"}
+                  onClick={() => stepTrailer(-1)}
+                >
+                  <ChevronLeft aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className={styles.theaterSwitcherTrigger}
+                  aria-label={language === "vi" ? "Chọn trailer khác" : "Switch trailer"}
+                  aria-expanded={switcherOpen}
+                  aria-haspopup="menu"
+                  title={activeItem?.name}
+                  onClick={() => {
+                    wakeHud();
+                    setQualityOpen(false);
+                    setSwitcherOpen((open) => !open);
+                  }}
+                >
+                  <span className={styles.theaterSwitcherCount}>
+                    {activeIdx + 1}/{alternates.length}
+                  </span>
+                  {activeItem?.name && (
+                    <span className={styles.theaterSwitcherName}>{activeItem.name}</span>
+                  )}
+                  <ChevronDown
+                    className={cx(styles.theaterSwitcherCaret, switcherOpen && styles.theaterSwitcherCaretOpen)}
+                    aria-hidden
+                  />
+                </button>
+                <button
+                  type="button"
+                  className={styles.theaterSwitcherStep}
+                  aria-label={language === "vi" ? "Trailer tiếp theo" : "Next trailer"}
+                  title={language === "vi" ? "Trailer tiếp theo (])" : "Next trailer (])"}
+                  onClick={() => stepTrailer(1)}
+                >
+                  <ChevronRight aria-hidden />
+                </button>
+              </div>
+              {switcherOpen && (
+                <div className={styles.theaterSwitcherMenu} role="menu">
+                  {alternates.map((item, idx) => {
+                    const isActive = idx === activeIdx;
+                    const badge =
+                      item.kind && !item.name.toLowerCase().includes(item.kind.toLowerCase())
+                        ? item.kind
+                        : null;
+                    const thumbUrl = `https://i.ytimg.com/vi/${encodeURIComponent(item.key)}/mqdefault.jpg`;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isActive}
+                        className={cx(styles.theaterSwitcherOption, isActive && styles.theaterSwitcherActive)}
+                        onClick={() => {
+                          onSelectTrailer(item.key);
+                          setSwitcherOpen(false);
+                          wakeHud();
+                        }}
+                      >
+                        <span className={styles.theaterSwitcherThumb}>
+                          <img
+                            src={thumbUrl}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className={styles.theaterSwitcherThumbImg}
+                          />
+                          <span className={styles.theaterSwitcherIdx}>{idx + 1}</span>
+                          {isActive && (
+                            <span className={styles.theaterSwitcherNow} aria-hidden>
+                              <Play />
+                            </span>
+                          )}
+                        </span>
+                        <span className={styles.theaterSwitcherLabel}>
+                          <span className={styles.theaterSwitcherItemTitle}>{item.name}</span>
+                          <span className={styles.theaterSwitcherMeta}>
+                            {isActive && (
+                              <span className={styles.theaterSwitcherPlaying}>
+                                {language === "vi" ? "Đang phát" : "Playing"}
+                              </span>
+                            )}
+                            {badge && <span className={styles.theaterSwitcherTag}>{badge}</span>}
+                          </span>
+                        </span>
+                        {isActive && <Check className={styles.theaterSwitcherCheck} aria-hidden />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
           <button
             type="button"
             className={styles.trailerBtn}
@@ -604,6 +784,63 @@ function TrailerTheater({
           </div>
 
           <div className={styles.theaterRight}>
+            {quality.options.length > 1 && (
+              <div ref={qualityMenuRef} className={styles.theaterQuality}>
+                <button
+                  type="button"
+                  className={styles.theaterQualityBtn}
+                  aria-label={language === "vi" ? "Chất lượng video" : "Video quality"}
+                  aria-expanded={qualityOpen}
+                  aria-haspopup="menu"
+                  title={language === "vi" ? `Chất lượng (${qualityBadge})` : `Quality (${qualityBadge})`}
+                  onClick={() => {
+                    wakeHud();
+                    setSwitcherOpen(false);
+                    setQualityOpen((open) => !open);
+                  }}
+                >
+                  {qualityBadge}
+                </button>
+                {qualityOpen && (
+                  <div className={styles.theaterQualityMenu} role="menu">
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={quality.selectedHeight === null}
+                      className={cx(styles.theaterQualityOption, quality.selectedHeight === null && styles.theaterQualityActive)}
+                      onClick={() => {
+                        onSelectQuality(null);
+                        setQualityOpen(false);
+                        wakeHud();
+                      }}
+                    >
+                      <span>{language === "vi" ? "Tự động" : "Auto"}</span>
+                      {quality.selectedHeight === null && <Check aria-hidden />}
+                    </button>
+                    {quality.options.map((opt) => (
+                      <button
+                        key={opt.height}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={quality.selectedHeight === opt.height}
+                        className={cx(
+                          styles.theaterQualityOption,
+                          quality.selectedHeight === opt.height && styles.theaterQualityActive,
+                        )}
+                        onClick={() => {
+                          onSelectQuality(opt.height);
+                          setQualityOpen(false);
+                          wakeHud();
+                        }}
+                      >
+                        <span>{opt.label}</span>
+                        {quality.selectedHeight === opt.height && <Check aria-hidden />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             <TrailerVolumeControl
               muted={muted}
               volume={volume}
@@ -638,6 +875,37 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
     buffered: 0,
     paused: false,
   });
+  const [quality, setQuality] = useState<TrailerQualityState>({
+    options: [],
+    selectedHeight: null,
+    activeHeight: null,
+  });
+  const [alternatesState, setAlternatesState] = useState<{
+    id: typeof id;
+    items: TrailerItem[];
+    primaryKey: string | null;
+    selectedKey: string | null;
+    failedKeys: string[];
+  }>(() => {
+    const cached = id !== undefined ? readTrailerAlternatesCache(id) : null;
+    return {
+      id,
+      items: cached?.items ?? [],
+      primaryKey: cached?.primaryKey ?? null,
+      selectedKey: null,
+      failedKeys: [],
+    };
+  });
+  if (alternatesState.id !== id) {
+    const cached = id !== undefined ? readTrailerAlternatesCache(id) : null;
+    setAlternatesState({
+      id,
+      items: cached?.items ?? [],
+      primaryKey: cached?.primaryKey ?? null,
+      selectedKey: null,
+      failedKeys: [],
+    });
+  }
   const controlRef = useRef<BannerTrailerHandle | null>(null);
   const [preview, setPreview] = useState<{
     id: typeof id;
@@ -646,8 +914,17 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
     expanded?: boolean;
     shrinking?: boolean;
     ready?: boolean;
-  }>({ id, mode: "waiting", muted: true });
-  if (preview.id !== id) setPreview({ id, mode: "waiting", muted: true });
+  }>(() => ({ id, mode: "waiting", muted: savedTrailerMuted() }));
+  if (preview.id !== id) setPreview({ id, mode: "waiting", muted: savedTrailerMuted() });
+  useEffect(() => {
+    return subscribeTrailerPrefs(() => {
+      setVolumeState(trailerVolume());
+      setPreview((p) => {
+        const nextMuted = savedTrailerMuted();
+        return p.muted === nextMuted ? p : { ...p, muted: nextMuted };
+      });
+    });
+  }, []);
   const mode = preview.id === id ? preview.mode : "waiting";
   const [autoplay] = useState(autoplayTrailers);
   const manual = mode === "waiting" && !autoplay;
@@ -657,15 +934,17 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
   const inViewRef = useRef(true);
   useEffect(() => {
     if (id === undefined || mode !== "waiting" || manual) return;
+    void preloadHls();
+    void prefetchTrailer(id).catch(() => undefined);
     let timer: number;
     function schedule() {
       window.clearTimeout(timer);
       if (isIPhone && document.hidden) return;
       timer = window.setTimeout(() => {
         if ((!isIPhone || !document.hidden) && inViewRef.current) {
-          setPreview({ id, mode: "playing", muted: true });
+          setPreview({ id, mode: "playing", muted: savedTrailerMuted() });
         }
-      }, 1600);
+      }, 450);
     }
     schedule();
     if (isIPhone) document.addEventListener("visibilitychange", schedule);
@@ -685,6 +964,54 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
       document.body.style.overflow = prevOverflow;
     };
   }, [expanded]);
+  useEffect(() => {
+    if (!expanded || id === undefined) return;
+    let cancelled = false;
+    void fetchTrailerAlternates(id)
+      .then((res) => {
+        if (cancelled) return;
+        setAlternatesState((prev) =>
+          prev.id === id
+            ? { ...prev, items: res.items, primaryKey: res.primaryKey }
+            : prev,
+        );
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, id]);
+  const visibleAlternates =
+    alternatesState.id === id
+      ? alternatesState.items.filter((item) => !alternatesState.failedKeys.includes(item.key))
+      : [];
+  const activeTrailerKey =
+    alternatesState.id === id
+      ? (alternatesState.selectedKey ?? alternatesState.primaryKey ?? visibleAlternates[0]?.key ?? null)
+      : null;
+  const handleSelectTrailer = useCallback(
+    (key: string) => {
+      setAlternatesState((prev) => (prev.id === id ? { ...prev, selectedKey: key } : prev));
+    },
+    [id],
+  );
+  const handleAlternateError = useCallback(
+    (failedKey: string) => {
+      setAlternatesState((prev) => {
+        if (prev.id !== id) return prev;
+        const failedKeys = prev.failedKeys.includes(failedKey)
+          ? prev.failedKeys
+          : [...prev.failedKeys, failedKey];
+        const remaining = prev.items.filter((item) => !failedKeys.includes(item.key));
+        const nextKey =
+          prev.primaryKey && !failedKeys.includes(prev.primaryKey)
+            ? prev.primaryKey
+            : (remaining[0]?.key ?? null);
+        return { ...prev, failedKeys, selectedKey: nextKey };
+      });
+    },
+    [id],
+  );
   function stop() {
     setPreview({ id, mode: "stopped", muted: true, ready: true });
   }
@@ -711,7 +1038,10 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
   });
   function toggle() {
     if (showTrailer) stop();
-    else setPreview({ id, mode: "playing", muted: false, ready: true });
+    else {
+      saveTrailerMuted(false);
+      setPreview({ id, mode: "playing", muted: false, ready: true });
+    }
   }
   function handleToggleMute() {
     if (trailerMuted || volume <= 0) {
@@ -719,8 +1049,10 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
         setVolumeState(0.7);
         saveTrailerVolume(0.7);
       }
+      saveTrailerMuted(false);
       setPreview((p) => ({ ...p, muted: false }));
     } else {
+      saveTrailerMuted(true);
       setPreview((p) => ({ ...p, muted: true }));
     }
   }
@@ -729,13 +1061,21 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
     if (clamped > 0) {
       setVolumeState(clamped);
       saveTrailerVolume(clamped);
+      saveTrailerMuted(false);
       setPreview((p) => (p.muted ? { ...p, muted: false } : p));
     } else {
+      saveTrailerMuted(true);
       setPreview((p) => (p.muted ? p : { ...p, muted: true }));
     }
   }
+  const handleAutoplayMuted = useCallback(() => {
+    setPreview((p) => (p.id === stateRef.current.id ? { ...p, muted: true } : p));
+  }, []);
   const handleProgress = useCallback((state: TrailerPlaybackState) => {
     setPlayback(state);
+  }, []);
+  const handleQuality = useCallback((state: TrailerQualityState) => {
+    setQuality(state);
   }, []);
   return {
     playing: showTrailer,
@@ -748,6 +1088,7 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
         key={id}
         titleId={id}
         fallbackKey={fallbackKey}
+        selectedKey={alternatesState.id === id ? alternatesState.selectedKey : null}
         active
         manual={manual}
         onReady={() => setPreview((p) => (p.id === id && !p.ready ? { ...p, ready: true } : p))}
@@ -756,6 +1097,9 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
         volume={volume}
         controlRef={controlRef}
         onProgress={handleProgress}
+        onQuality={handleQuality}
+        onAutoplayMuted={handleAutoplayMuted}
+        onAlternateError={handleAlternateError}
         onUnavailable={() => setPreview({ id, mode: "unavailable", muted: true })}
       />
     ),
@@ -768,11 +1112,16 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
           volume={volume}
           shrinking={shrinking}
           playback={playback}
+          quality={quality}
+          alternates={visibleAlternates}
+          activeTrailerKey={activeTrailerKey}
+          onSelectTrailer={handleSelectTrailer}
           onTogglePlay={() => controlRef.current?.togglePlay()}
           onSeekTo={(seconds) => controlRef.current?.seekTo(seconds)}
           onSeekBy={(delta) => controlRef.current?.seekBy(delta)}
           onToggleMute={handleToggleMute}
           onChangeVolume={handleVolumeChange}
+          onSelectQuality={(height) => controlRef.current?.setQuality(height)}
           onShrink={shrink}
           onStop={stop}
         />

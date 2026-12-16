@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import episode from "./EpisodeRow.module.scss";
 import { HeroSummary } from "@/components/media/HeroSummary";
 import { useState } from "react";
-import { ListVideo, Languages, Play, RotateCw, Trash2 } from "lucide-react";
+import { ListVideo, Languages, Play, RotateCw, Trash2, Users } from "lucide-react";
 import { useNavigate, useParams } from "react-router";
 import { api, type MediaId, type ProgressResponse } from "@/api";
 import { useActivity, useRefreshActivity } from "@/app/Activity";
@@ -29,6 +29,7 @@ import { formatBytes, plural } from "@/lib/format";
 import { nextUp, downloadTimeLeft, type ShowGroup } from "@/lib/library";
 import { clearExploreSessionCache } from "@/pages/explore/exploreCache";
 import { findTranslateJob } from "@/pages/queue/chapterScan";
+import { CreateRoomModal } from "@/pages/rooms/CreateRoomModal";
 import { EpisodeRow, PendingEpisodeRow } from "./EpisodeRow";
 import styles from "./ShowPage.module.scss";
 
@@ -116,6 +117,8 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletingShow, setDeletingShow] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [watchTogetherOpen, setWatchTogetherOpen] = useState(false);
+  const watchTogetherEpisode = up?.item ?? show.episodes[0] ?? null;
 
   const handleDeleteShow = async () => {
     setDeletingShow(true);
@@ -204,6 +207,16 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
             <ButtonLink to={watchPath(up.item)} size="lg" icon={Play}>
               {up.resume ? (vi ? "Tiếp tục" : "Resume") : (vi ? "Phát" : "Play")} {up.item.episodeCode}
             </ButtonLink>
+          )}
+          {watchTogetherEpisode && !watchTogetherEpisode.explore && (
+            <Button
+              size="lg"
+              variant="secondary"
+              icon={Users}
+              onClick={() => setWatchTogetherOpen(true)}
+            >
+              Watch together
+            </Button>
           )}
           <ButtonAnchor href="#episodes" size="lg" variant="secondary" icon={ListVideo}><Local text="Episodes" /></ButtonAnchor>
           {trailer.button}
@@ -306,6 +319,15 @@ function ShowDetails({ show, progressById, onDeleted }: ShowDetailsProps) {
         <div className={cx("container", styles.castWrap)}>
           <CastRail people={title.cast} />
         </div>
+      )}
+
+      {watchTogetherEpisode && (
+        <CreateRoomModal
+          open={watchTogetherOpen}
+          onClose={() => setWatchTogetherOpen(false)}
+          initialMediaId={watchTogetherEpisode.id}
+          initialRoomName={`${show.name}${watchTogetherEpisode.episodeCode ? ` ${watchTogetherEpisode.episodeCode}` : ""} Watch Party`}
+        />
       )}
     </article>
   );

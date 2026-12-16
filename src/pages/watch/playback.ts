@@ -35,6 +35,16 @@ export interface PlaybackOptions {
   accountSubtitleLanguage: string | null;
   accountAudioLanguage: string | null;
   quality: QualityPreset;
+  /** Whether to auto-play immediately after attaching media (defaults to true). */
+  autoPlay?: boolean;
+  /** Optional live start-position callback evaluated right before starting a session (e.g. Watch Room late-join). */
+  getLiveStartSecs?: () => number;
+  /** Optional live auto-play callback evaluated at attach/manifest time (e.g. Watch Room pause/play state). */
+  getLiveAutoPlay?: () => boolean;
+  /** Optional notification when an async remux/HLS seek starts or completes. */
+  onSeekInFlightChange?: (seeking: boolean) => void;
+  /** In a watch room: members on the same title share one transcode. */
+  roomId?: string;
 }
 
 export interface PlaybackEvents {
@@ -44,6 +54,8 @@ export interface PlaybackEvents {
   onSubtitles?: (state: SubtitleState) => void;
   onActiveCues?: (cues: string[]) => void;
   onProgressSaved?: (positionSecs: number) => void;
+  /** A short message that needs no error screen. */
+  onNotice?: (message: string) => void;
 }
 
 /**
@@ -131,6 +143,7 @@ export class Playback {
   private remuxSeekTimer: number | undefined;
   private remuxSeekSeq = 0;
   private remuxSeekWasPlaying = true;
+  private seekInFlightNotified = false;
   private internalSeek = false;
   private attachedAtPos = 0;
   private awaitingFirstBuffer = false;
@@ -225,6 +238,7 @@ export class Playback {
     window.clearTimeout(this.seekTimer);
     window.clearTimeout(this.remuxSeekTimer);
     this.remuxSeekSeq += 1;
+    this.setSeekInFlight(false);
     window.clearTimeout(this.stallTimer);
     window.clearTimeout(this.subSaveTimer);
     window.clearTimeout(this.subNoticeTimer);
@@ -297,6 +311,9 @@ export class Playback {
         // The session was dropped while paused: a new one starts with this track.
         this.audioTrack = trackId;
         void this.open(position);
+      } else if (error instanceof ApiError && error.status === 409) {
+        // A watch room's shared stream: one member cannot switch it for everyone.
+        this.events.onNotice?.("The room shares one stream, so its audio track is the same for everyone.");
       } else {
         this.events.onPhase({ kind: "failed", message: describe(error, "The audio track could not be changed.") });
       }
@@ -348,6 +365,12 @@ export class Playback {
     return Number.isFinite(time) && time > 0 ? time : this.options.startSecs;
   }
 
+  private setSeekInFlight(seeking: boolean): void {
+    if (this.seekInFlightNotified === seeking) return;
+    this.seekInFlightNotified = seeking;
+    this.options.onSeekInFlightChange?.(seeking);
+  }
+
   private async open(position: number): Promise<void> {
     const generation = ++this.generation;
     this.events.onPhase({ kind: "starting" });
@@ -355,13 +378,15 @@ export class Playback {
     const bps = await measureBandwidth();
     if (generation !== this.generation) return;
 
+    const livePos = this.options.getLiveStartSecs ? this.options.getLiveStartSecs() : position;
     const request: StartSessionRequest = {
       movie_id: this.options.movieId,
       measured_bps: bps,
-      start_secs: position,
+      start_secs: livePos,
       audio_track: this.audioTrack,
       quality_tier: this.quality === "auto" ? null : this.quality,
       client_capabilities: detectCapabilities(this.video, this.h264Only),
+      room_id: this.options.roomId,
     };
     let session: SessionResponse;
     try {
@@ -375,6 +400,7 @@ export class Playback {
       });
     } catch (error) {
       if (generation !== this.generation) return;
+      this.setSeekInFlight(false);
       if (error instanceof ApiError && error.isBusy) this.events.onPhase({ kind: "busy" });
       else this.events.onPhase({ kind: "failed", message: describe(error, "Playback could not start.") });
       return;
@@ -386,7 +412,10 @@ export class Playback {
     this.session = session;
     this.audioTrack = session.audio_track;
     this.events.onSession(session);
-    this.attach(session, position, false);
+    const shouldAutoPlay = this.options.getLiveAutoPlay
+      ? this.options.getLiveAutoPlay()
+      : (this.options.autoPlay ?? true);
+    this.attach(session, livePos, false, shouldAutoPlay);
   }
 
   private async stopSession(keepalive: boolean): Promise<void> {
@@ -415,18 +444,33 @@ export class Playback {
     // Fresh playlists and DirectPlay tracks serve cues at the latest saved offset.
     for (const track of this.subtitles) this.loadedOffsets.set(track.track_id, track.offset_ms);
     const { video } = this;
+    const shouldAutoPlayNow = () =>
+      reload
+        ? autoPlay && (this.options.getLiveAutoPlay ? this.options.getLiveAutoPlay() : true)
+        : this.options.getLiveAutoPlay
+          ? this.options.getLiveAutoPlay()
+          : autoPlay;
 
     if (session.decision === "DirectPlay" && session.direct_url) {
       video.src = session.direct_url;
       this.attachDirectSubtitles();
       this.seekWhenReady(position);
-      video.addEventListener("loadedmetadata", () => this.applySubtitleChoice(), { once: true });
-      if (autoPlay) this.play();
+      video.addEventListener(
+        "loadedmetadata",
+        () => {
+          this.applySubtitleChoice();
+          this.setSeekInFlight(false);
+          if (!shouldAutoPlayNow()) this.events.onPhase({ kind: "playing" });
+        },
+        { once: true },
+      );
+      if (shouldAutoPlayNow()) this.play();
       return;
     }
 
     let url = session.master_playlist_url ?? session.playlist_url;
     if (!url) {
+      this.setSeekInFlight(false);
       this.events.onPhase({ kind: "failed", message: "The server sent no stream to play." });
       return;
     }
@@ -440,7 +484,8 @@ export class Playback {
       this.hls = hls;
       hls.on(Events.MANIFEST_PARSED, () => {
         this.applySubtitleChoice();
-        if (autoPlay) this.play();
+        if (shouldAutoPlayNow()) this.play();
+        else this.events.onPhase({ kind: "playing" });
       });
       hls.on(Events.SUBTITLE_TRACKS_UPDATED, () => {
         this.applySubtitleChoice();
@@ -460,6 +505,7 @@ export class Playback {
       hls.on(Events.FRAG_BUFFERED, (_event, data) => {
         if (data.frag.type === PlaylistLevelType.MAIN) {
           this.awaitingFirstBuffer = false;
+          this.setSeekInFlight(false);
           if (data.frag.sn === 0) {
             this.nudgeOverStartGap();
           }
@@ -472,9 +518,18 @@ export class Playback {
       // Safari and iPhone play HLS themselves, with their own full-screen controls.
       video.src = url;
       this.seekWhenReady(position);
-      video.addEventListener("loadedmetadata", () => this.applySubtitleChoice(), { once: true });
-      if (autoPlay) this.play();
+      video.addEventListener(
+        "loadedmetadata",
+        () => {
+          this.applySubtitleChoice();
+          this.setSeekInFlight(false);
+          if (!shouldAutoPlayNow()) this.events.onPhase({ kind: "playing" });
+        },
+        { once: true },
+      );
+      if (shouldAutoPlayNow()) this.play();
     } else {
+      this.setSeekInFlight(false);
       this.events.onPhase({ kind: "failed", message: "This browser cannot play streaming video." });
     }
   }
@@ -523,6 +578,7 @@ export class Playback {
       else void this.open(this.position());
       return;
     }
+    this.setSeekInFlight(false);
     this.events.onPhase({ kind: "failed", message: `Playback stopped (${data.details}).` });
   }
 
@@ -554,10 +610,14 @@ export class Playback {
   private async performRemuxSeek(target: number): Promise<void> {
     this.remuxSeekTimer = undefined;
     const current = this.session;
-    if (!current || !isRemux(current)) return;
+    if (!current || !isRemux(current)) {
+      this.setSeekInFlight(false);
+      return;
+    }
     const generation = this.generation;
     const seekSeq = ++this.remuxSeekSeq;
     const shouldPlay = this.remuxSeekWasPlaying;
+    this.setSeekInFlight(true);
     try {
       await api.seekSession(current.session_id, target, true);
       if (generation !== this.generation || seekSeq !== this.remuxSeekSeq || this.session !== current) return;
@@ -641,6 +701,8 @@ export class Playback {
     const now = Date.now();
     if (this.quality !== "auto") return;
     if (!current || current.decision === "DirectPlay" || this.adapting) return;
+    // A watch room's shared stream keeps one quality for everyone.
+    if (current.shared) return;
     if (now - this.startedAt < STALL_GRACE_MS || now - this.adaptedAt < ADAPT_COOLDOWN_MS) return;
     // A lower quality is a new stream, which the iPhone's own player cannot
     // follow. It buffers instead, and the stall is looked at again once it closes.
@@ -1041,12 +1103,18 @@ export class Playback {
 
   private readonly onPlaying = () => {
     window.clearTimeout(this.stallTimer);
+    this.setSeekInFlight(false);
     this.events.onPhase({ kind: "playing" });
   };
 
   private readonly onWaiting = () => this.watchForStall();
 
-  private readonly onCanPlay = () => window.clearTimeout(this.stallTimer);
+  private readonly onCanPlay = () => {
+    window.clearTimeout(this.stallTimer);
+    if (this.remuxSeekTimer === undefined && !this.awaitingFirstBuffer) {
+      this.setSeekInFlight(false);
+    }
+  };
 
   private readonly onPause = () => {
     this.pausedAt = Date.now();
@@ -1081,6 +1149,7 @@ export class Playback {
         window.clearTimeout(this.remuxSeekTimer);
         this.remuxSeekTimer = undefined;
         this.remuxSeekSeq += 1;
+        this.setSeekInFlight(false);
         this.hls.startLoad();
       }
       return;
@@ -1093,6 +1162,7 @@ export class Playback {
     window.clearTimeout(this.stallTimer);
     this.startedAt = Date.now();
     this.remuxSeekSeq += 1;
+    this.setSeekInFlight(true);
     window.clearTimeout(this.remuxSeekTimer);
     this.remuxSeekTimer = window.setTimeout(() => {
       void this.performRemuxSeek(target);

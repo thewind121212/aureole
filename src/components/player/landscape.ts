@@ -7,6 +7,8 @@ type NativeVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 const phone = isIPhone || /Android.+Mobile/i.test(navigator.userAgent);
 const hasWebKitPlayer = typeof (HTMLVideoElement.prototype as NativeVideo).webkitEnterFullscreen === "function";
 const nativePhone = phone && (hasWebKitPlayer || typeof HTMLVideoElement.prototype.requestFullscreen === "function");
+/** Full screen on this device is the phone's own player, where the page's controls don't show. */
+export const hasPhonePlayer = nativePhone;
 
 // Enter synchronously from the tap so WebKit keeps the user activation.
 // Stay on the same video element to retain position and subtitle selection.

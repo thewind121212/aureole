@@ -3,6 +3,9 @@ import { apiFetch } from "./http";
 import type {
   ActivityResponse,
   FilmSearch,
+  FriendRequestResult,
+  FriendsOverview,
+  JoinRoomResponse,
   AdminSessionResponse,
   CatalogStatusResponse,
   ExploreBecauseResponse,
@@ -25,6 +28,9 @@ import type {
   PersonDetailResponse,
   ProgressResponse,
   RescanResponse,
+  RoomListItem,
+  RoomNotifications,
+  RoomView,
   SeekSessionResponse,
   SessionResponse,
   ShowcaseTitle,
@@ -56,7 +62,10 @@ export const httpApi: AureoleApi = {
   listMovies: (signal) => apiFetch<MovieSummary[]>("/api/movies", { signal }),
   listTitles: (signal) => apiFetch<TitleSummary[]>("/api/titles", { signal }),
   getActivity: (signal) => apiFetch<ActivityResponse>("/api/activity", { signal }),
-  getTrailer: (titleId, signal) => apiFetch<TrailerResponse>(typeof titleId === "string" ? `/api/explore/trailer/${id(titleId)}` : `/api/titles/${titleId}/trailer`, { signal }),
+  getTrailer: (titleId, signal, all) => {
+    const base = typeof titleId === "string" ? `/api/explore/trailer/${id(titleId)}` : `/api/titles/${titleId}/trailer`;
+    return apiFetch<TrailerResponse>(all ? `${base}?all=true` : base, { signal });
+  },
   getPerson: (personId, signal) => apiFetch<PersonDetailResponse>(`/api/people/${id(personId)}`, { signal }),
   probeMovie: (movieId, signal) => apiFetch<MediaProbe>(`/api/movies/${id(movieId)}/probe`, { signal }),
   listSubtitles: (movieId, signal) =>
@@ -175,4 +184,36 @@ export const httpApi: AureoleApi = {
     apiFetch<{ deleted_files: number }>(`/api/movies/${id(movieId)}`, { method: "DELETE" }),
   deleteMovies: (ids) =>
     apiFetch<{ deleted_files: number }>("/api/movies/delete", { method: "POST", json: { ids } }),
+  listFriends: (signal) => apiFetch<FriendsOverview>("/api/friends", { signal }),
+  sendFriendRequest: (userId) =>
+    apiFetch<FriendRequestResult>("/api/friends/requests", { method: "POST", json: { user_id: userId } }),
+  acceptFriendRequest: (userId) =>
+    apiFetch<void>(`/api/friends/requests/${userId}/accept`, { method: "POST" }),
+  deleteFriend: (userId) => apiFetch<void>(`/api/friends/${userId}`, { method: "DELETE" }),
+  listRooms: (signal) => apiFetch<RoomListItem[]>("/api/rooms", { signal }),
+  createRoom: (request) => apiFetch<RoomView>("/api/rooms", { method: "POST", json: request }),
+  getRoom: (roomId, inviteCode, signal) => {
+    const suffix = inviteCode ? `?invite=${id(inviteCode)}` : "";
+    return apiFetch<RoomView>(`/api/rooms/${id(roomId)}${suffix}`, { signal });
+  },
+  updateRoom: (roomId, patch) =>
+    apiFetch<RoomView>(`/api/rooms/${id(roomId)}`, { method: "PATCH", json: patch }),
+  closeRoom: (roomId) => apiFetch<void>(`/api/rooms/${id(roomId)}`, { method: "DELETE" }),
+  leaveRoom: (roomId) => apiFetch<void>(`/api/rooms/${id(roomId)}/leave`, { method: "POST" }),
+  getNotifications: (signal) => apiFetch<RoomNotifications>("/api/notifications", { signal }),
+  joinRoom: (roomId, inviteCode) =>
+    apiFetch<JoinRoomResponse>(`/api/rooms/${id(roomId)}/join`, {
+      method: "POST",
+      json: inviteCode ? { invite_code: inviteCode } : {},
+    }),
+  inviteToRoom: (roomId, userIds) =>
+    apiFetch<void>(`/api/rooms/${id(roomId)}/invites`, { method: "POST", json: { user_ids: userIds } }),
+  acceptRoomRequest: (roomId, userId) =>
+    apiFetch<void>(`/api/rooms/${id(roomId)}/requests/${userId}/accept`, { method: "POST" }),
+  declineRoomRequest: (roomId, userId) =>
+    apiFetch<void>(`/api/rooms/${id(roomId)}/requests/${userId}/decline`, { method: "POST" }),
+  kickRoomMember: (roomId, userId) =>
+    apiFetch<void>(`/api/rooms/${id(roomId)}/members/${userId}/kick`, { method: "POST" }),
+  transferRoomHost: (roomId, userId) =>
+    apiFetch<RoomView>(`/api/rooms/${id(roomId)}/host`, { method: "POST", json: { user_id: userId } }),
 };

@@ -44,7 +44,7 @@ export function ExploreSpotlight({
   const entry = item && lookup(item);
   const title = entry?.title;
   const source =
-    title && (title.trailer_key || title.tmdb_id) ? title.id : item && Number(item.tmdb_id) > 0 ? item.slug : undefined;
+    title && (title.trailer_key || title.tmdb_id) ? title.id : item ? item.slug : undefined;
   const trailer = useHeroTrailer(compact || libraryLoading ? undefined : source, title?.trailer_key);
   useEffect(() => {
     if (

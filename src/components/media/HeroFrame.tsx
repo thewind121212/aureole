@@ -42,10 +42,9 @@ export function HeroFrame({ seed, title, poster, backdrop, trailer, mobile, chil
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return;
-        const visible = entry.isIntersecting && entry.intersectionRatio >= 0.2;
-        onViewportChange(visible, entry.boundingClientRect.top < 0);
+        onViewportChange(entry.isIntersecting, entry.boundingClientRect.bottom <= 0);
       },
-      { rootMargin: "-64px 0px 0px 0px", threshold: [0, 0.2] },
+      { threshold: 0 },
     );
     observer.observe(node);
     return () => observer.disconnect();

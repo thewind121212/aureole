@@ -1,0 +1,372 @@
+.page {
+  @include container;
+  padding-block: space(8) space(16);
+  display: grid;
+  gap: space(8);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: space(4);
+  padding-bottom: space(6);
+  border-bottom: 1px solid color("border");
+}
+
+.heading {
+  display: grid;
+  gap: space(2);
+}
+
+.eyebrow {
+  @include eyebrow("glow");
+}
+
+.title {
+  @include heading("2xl", 700);
+  margin: 0;
+}
+
+.subtitle {
+  @include muted("md");
+  margin: 0;
+  max-width: 58ch;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(3);
+}
+
+.idBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  padding: space(2) space(3);
+  border-radius: radius("pill");
+  border: 1px solid color("border-strong");
+  background: color("surface-raised");
+  font-size: font-size("xs");
+  color: color("text-muted");
+
+  strong {
+    color: color("text");
+    font-family: font("display");
+    font-size: font-size("sm");
+    letter-spacing: 0.02em;
+  }
+}
+
+.copyBtn {
+  @include reset-button;
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: space(1);
+  padding: space(1) space(2);
+  border-radius: radius("pill");
+  background: color("accent-soft");
+  color: color("text");
+  font-size: font-size("2xs");
+  font-weight: 600;
+  @include transition(background-color, color);
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  &:hover {
+    background: color("accent");
+    color: #fff;
+  }
+}
+
+.layout {
+  display: grid;
+  gap: space(8);
+  align-items: start;
+
+  @include respond("lg") {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  margin-bottom: space(4);
+}
+
+.sectionTitle {
+  @include heading("lg", 600);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+
+  svg {
+    width: 18px;
+    height: 18px;
+    color: color("glow");
+  }
+}
+
+.countPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 2px space(2);
+  border-radius: radius("pill");
+  background: color("surface-raised");
+  border: 1px solid color("border");
+  font-size: font-size("xs");
+  font-weight: 600;
+  color: color("text-muted");
+}
+
+.roomsGrid {
+  display: grid;
+  gap: space(5);
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.roomCard {
+  @include surface("surface", "xl");
+  @include glow-on-hover;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: shadow("card");
+}
+
+.roomArt {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: color("surface-raised");
+  overflow: hidden;
+}
+
+.roomImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.roomArtFallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 20% 20%, color("accent-soft"), transparent 60%),
+    color("surface-raised");
+  color: color("text-subtle");
+
+  svg {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+.roomArtOverlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(7, 8, 11, 0.9) 0%, rgba(7, 8, 11, 0.15) 55%, rgba(7, 8, 11, 0.45) 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: space(3);
+}
+
+.artTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+}
+
+.artChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(1);
+}
+
+.mediaCaption {
+  font-size: font-size("xs");
+  font-weight: 600;
+  color: color("text");
+  @include line-clamp(1);
+}
+
+.roomBody {
+  display: grid;
+  gap: space(3);
+  padding: space(4);
+  flex: 1 1 auto;
+}
+
+.roomName {
+  @include heading("md", 700);
+  margin: 0;
+  @include line-clamp(1);
+}
+
+.roomMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+  font-size: font-size("xs");
+  color: color("text-muted");
+}
+
+.roomActionError {
+  margin: 0 0 space(3);
+  color: color("danger");
+  font-size: font-size("sm");
+}
+
+.roomFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+  padding-top: space(2);
+  border-top: 1px solid color("border");
+  margin-top: auto;
+}
+
+.friendsPanel {
+  @include surface("surface", "xl");
+  padding: space(5);
+  display: grid;
+  gap: space(5);
+  box-shadow: shadow("card");
+}
+
+.addForm {
+  display: grid;
+  gap: space(2);
+}
+
+.addRow {
+  display: flex;
+  gap: space(2);
+}
+
+.idInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: space(2) space(3);
+  border-radius: radius("md");
+  border: 1px solid color("border-strong");
+  background: color("bg");
+  color: color("text");
+  font-size: font-size("sm");
+  font-family: font("body");
+  @include focus-ring(0px);
+
+  &:focus {
+    border-color: color("accent");
+  }
+}
+
+.feedbackOk {
+  margin: 0;
+  font-size: font-size("xs");
+  color: color("success");
+}
+
+.feedbackErr {
+  margin: 0;
+  font-size: font-size("xs");
+  color: color("danger");
+}
+
+.friendGroup {
+  display: grid;
+  gap: space(2);
+}
+
+.groupLabel {
+  font-size: font-size("2xs");
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: color("text-muted");
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.friendList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: space(2);
+}
+
+.friendRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+  padding: space(2) space(3);
+  border-radius: radius("lg");
+  border: 1px solid color("border");
+  background: color("surface-raised");
+}
+
+.friendInfo {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.friendName {
+  font-size: font-size("sm");
+  font-weight: 600;
+  color: color("text");
+  @include line-clamp(1);
+}
+
+.friendSub {
+  font-size: font-size("2xs");
+  color: color("text-muted");
+}
+
+.friendActions {
+  display: flex;
+  align-items: center;
+  gap: space(1);
+  flex-shrink: 0;
+}
+
+.emptyMuted {
+  margin: 0;
+  font-size: font-size("xs");
+  color: color("text-muted");
+  line-height: 1.45;
+}
+
+.skeletonGrid {
+  display: grid;
+  gap: space(5);
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.skeletonCard {
+  height: 280px;
+  border-radius: radius("xl");
+}

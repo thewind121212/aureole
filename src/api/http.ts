@@ -34,7 +34,7 @@ export function onAuthInterrupted(listener: AuthListener): () => void {
 }
 
 interface ApiRequest {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   json?: unknown;
   signal?: AbortSignal;
   keepalive?: boolean;

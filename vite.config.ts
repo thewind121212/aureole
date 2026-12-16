@@ -56,7 +56,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/api": toBackend,
+      "/api": { ...toBackend, ws: true },
       "/hls": toBackend,
       "/health": toBackend,
     },

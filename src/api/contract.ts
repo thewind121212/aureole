@@ -1,7 +1,11 @@
 import type {
   ActivityResponse,
+  CreateRoomRequest,
   FilmSearch,
   FilmFormat,
+  FriendRequestResult,
+  FriendsOverview,
+  JoinRoomResponse,
   AdaptRequest,
   AdminSessionResponse,
   CatalogStatusResponse,
@@ -28,6 +32,9 @@ import type {
   ProgressReport,
   ProgressResponse,
   RescanResponse,
+  RoomListItem,
+  RoomNotifications,
+  RoomView,
   SeekSessionResponse,
   SessionResponse,
   ShowcaseTitle,
@@ -40,6 +47,7 @@ import type {
   TitleSummary,
   TrailerResponse,
   TranslateJobSnapshot,
+  UpdateRoomRequest,
   UserId,
   UserResponse,
 } from "./types";
@@ -71,8 +79,8 @@ export interface AureoleApi {
   listTitles(signal?: AbortSignal): Promise<TitleSummary[]>;
   /** GET /api/activity: what HolyArrs is downloading, and the library's revision. */
   getActivity(signal?: AbortSignal): Promise<ActivityResponse>;
-  /** GET /api/titles/{id}/trailer */
-  getTrailer(titleId: number | string, signal?: AbortSignal): Promise<TrailerResponse>;
+  /** GET /api/titles/{id}/trailer (pass all=true for fullscreen alternate trailers) */
+  getTrailer(titleId: number | string, signal?: AbortSignal, all?: boolean): Promise<TrailerResponse>;
   /** GET /api/people/{id} */
   getPerson(personId: string, signal?: AbortSignal): Promise<PersonDetailResponse>;
   /** GET /api/movies/{id}/probe */
@@ -178,4 +186,38 @@ export interface AureoleApi {
   deleteMovie(movieId: MediaId): Promise<{ deleted_files: number }>;
   /** POST /api/movies/delete */
   deleteMovies(ids: MediaId[]): Promise<{ deleted_files: number }>;
+  /** GET /api/friends */
+  listFriends(signal?: AbortSignal): Promise<FriendsOverview>;
+  /** POST /api/friends/requests */
+  sendFriendRequest(userId: UserId): Promise<FriendRequestResult>;
+  /** POST /api/friends/requests/{user_id}/accept */
+  acceptFriendRequest(userId: UserId): Promise<void>;
+  /** DELETE /api/friends/{user_id} */
+  deleteFriend(userId: UserId): Promise<void>;
+  /** GET /api/rooms */
+  listRooms(signal?: AbortSignal): Promise<RoomListItem[]>;
+  /** POST /api/rooms (201) */
+  createRoom(request: CreateRoomRequest): Promise<RoomView>;
+  /** GET /api/rooms/{id} */
+  getRoom(roomId: string, inviteCode?: string | null, signal?: AbortSignal): Promise<RoomView>;
+  /** PATCH /api/rooms/{id} */
+  updateRoom(roomId: string, patch: UpdateRoomRequest): Promise<RoomView>;
+  /** DELETE /api/rooms/{id} (the host, or the super admin) */
+  closeRoom(roomId: string): Promise<void>;
+  /** POST /api/rooms/{id}/leave: a guest drops the room from their list. */
+  leaveRoom(roomId: string): Promise<void>;
+  /** GET /api/notifications: invites, friend requests and knocks waiting on the user. */
+  getNotifications(signal?: AbortSignal): Promise<RoomNotifications>;
+  /** POST /api/rooms/{id}/join */
+  joinRoom(roomId: string, inviteCode?: string | null): Promise<JoinRoomResponse>;
+  /** POST /api/rooms/{id}/invites */
+  inviteToRoom(roomId: string, userIds: UserId[]): Promise<void>;
+  /** POST /api/rooms/{id}/requests/{user_id}/accept */
+  acceptRoomRequest(roomId: string, userId: UserId): Promise<void>;
+  /** POST /api/rooms/{id}/requests/{user_id}/decline */
+  declineRoomRequest(roomId: string, userId: UserId): Promise<void>;
+  /** POST /api/rooms/{id}/members/{user_id}/kick */
+  kickRoomMember(roomId: string, userId: UserId): Promise<void>;
+  /** POST /api/rooms/{id}/host */
+  transferRoomHost(roomId: string, userId: UserId): Promise<RoomView>;
 }

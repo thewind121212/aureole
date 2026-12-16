@@ -204,7 +204,7 @@ export function ExploreDetailPage() {
   }, [expandedSeasonSlug, expandedSeason?.season_num, cachedEpisodes, episodesRetryTick]);
 
   const trailer = useHeroTrailer(
-    !loading && !error && data && Number(data.seed.tmdb_id) > 0 ? data.seed.slug : undefined,
+    !loading && !error && data ? data.seed.slug : undefined,
   );
   if (loading) {
     return <ExploreDetailSkeleton />;

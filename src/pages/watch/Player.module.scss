@@ -533,6 +533,40 @@
   }
 }
 
+.unmutePill {
+  @include reset-button;
+  @include focus-ring;
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  z-index: 8;
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  padding: space(2) space(4);
+  border-radius: radius("pill");
+  border: 1px solid color("accent");
+  background: rgba(16, 18, 26, 0.92);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font-size: font-size("xs");
+  font-weight: 600;
+  box-shadow: shadow("glow");
+  @include transition(background-color, transform);
+
+  svg {
+    width: 15px;
+    height: 15px;
+    color: color("glow");
+  }
+
+  &:hover {
+    background: color("accent");
+    transform: scale(1.03);
+  }
+}
+
 // ------------------------------------------------------------------ toast
 
 .toast {
@@ -1179,6 +1213,13 @@
   display: flex;
   align-items: center;
   gap: space(2);
+}
+
+.upNextWaiting {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: font-size("xs");
+  font-weight: 600;
 }
 
 .upNextCancel {

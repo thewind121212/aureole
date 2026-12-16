@@ -15,6 +15,9 @@ export const paths = {
   live: "/live",
   /** `channelId` is the channel's number, as LiveChannel.id. */
   liveChannel: (channelId: string) => `/live/${encodeURIComponent(channelId)}`,
+  rooms: "/rooms",
+  room: (roomId: string, invite?: string | null) =>
+    `/rooms/${encodeURIComponent(roomId)}${invite ? `?invite=${encodeURIComponent(invite)}` : ""}`,
   status: "/status",
   person: (id: string | null, name: string, from?: string) => {
     const params = new URLSearchParams({ name });

@@ -290,6 +290,12 @@ const labels: Record<string, string> = {
   Unavailable: "Không có sẵn",
   "Back to Recommended": "Về trang đề xuất",
   "Explore collection": "Xem bộ sưu tập",
+  Rooms: "Phòng xem",
+  "Watch Rooms": "Phòng xem chung",
+  "Watch together": "Xem cùng bạn bè",
+  "Create Room": "Tạo phòng",
+  Friends: "Bạn bè",
+  "Back to Rooms": "Về danh sách phòng",
 };
 const english = new Map<string, string>();
 for (const [en, vi] of Object.entries(labels)) {

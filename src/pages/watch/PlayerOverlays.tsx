@@ -47,6 +47,10 @@ interface PlayerOverlaysProps {
   next: LibraryItem | null;
   showUpNext: boolean;
   nextCountdown: number | null;
+  /** In a watch room without playback control: only the host starts the next one. */
+  nextLocked?: boolean;
+  /** A watch room's title finished and nothing follows it: who picks what's next. */
+  roomEnd?: "host" | "guest" | null;
   onTogglePlay: () => void;
   onSkip: (deltaSecs: number) => void;
   onSkipChapter: (chapter: ChapterResponse) => void;
@@ -80,6 +84,8 @@ export function PlayerOverlays({
   next,
   showUpNext,
   nextCountdown,
+  nextLocked = false,
+  roomEnd = null,
   onTogglePlay,
   onSkip,
   onSkipChapter,
@@ -331,13 +337,28 @@ export function PlayerOverlays({
               {next.episodeCode} · {next.name}
             </strong>
           </div>
-          <div className={styles.upNextActions}>
-            <Button size="sm" icon={Play} trailingIcon={SkipForward} onClick={onPlayNext}>
-              Play now
-            </Button>
-            <button type="button" className={styles.upNextCancel} onClick={onCancelNext}>
-              Cancel
-            </button>
+          {nextLocked ? (
+            <p className={styles.upNextWaiting}>Waiting for the host to start it</p>
+          ) : (
+            <div className={styles.upNextActions}>
+              <Button size="sm" icon={Play} trailingIcon={SkipForward} onClick={onPlayNext}>
+                Play now
+              </Button>
+              <button type="button" className={styles.upNextCancel} onClick={onCancelNext}>
+                Cancel
+              </button>
+            </div>
+          )}
+        </aside>
+      )}
+
+      {!next && roomEnd && !isError && (
+        <aside className={styles.upNext} aria-label="Finished" onClick={(e) => e.stopPropagation()}>
+          <div className={styles.upNextMeta}>
+            <span className={styles.upNextKicker}>Finished</span>
+            <strong className={styles.upNextName}>
+              {roomEnd === "host" ? "Pick what to watch next in the room panel" : "Waiting for the host to pick what's next"}
+            </strong>
           </div>
         </aside>
       )}
