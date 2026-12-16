@@ -429,3 +429,16 @@
   padding: space(4);
   @include muted("sm");
 }
+
+// A phone on its side: the player takes the full height under the navbar, as
+// wide as that height allows, instead of a small box with a strip of page below.
+@include sideways {
+  .stage {
+    padding: 0;
+  }
+
+  .frame {
+    max-width: calc((100dvh - var(--nav-bottom, var(--nav-height))) * 16 / 9);
+    border-radius: 0;
+  }
+}

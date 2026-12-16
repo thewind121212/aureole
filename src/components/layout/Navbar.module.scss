@@ -1,6 +1,8 @@
 .nav {
   position: sticky;
   top: 0;
+  // Opened from the home screen the page runs under the status bar.
+  padding-top: env(safe-area-inset-top);
   z-index: z("nav");
   background: color-mix(in srgb, #{color("bg-deep")} 84%, transparent);
   backdrop-filter: blur(14px) saturate(140%);
@@ -39,6 +41,38 @@
       min-height: 44px;
     }
   }
+}
+
+// Only in the home-screen app, which has no browser Back button.
+.backAction {
+  @include reset-button;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-right: calc(#{space(3)} * -0.5);
+  border-radius: 50%;
+  border: 1px solid color("border-strong");
+  background: color-mix(in srgb, #{color("surface-raised")} 72%, transparent);
+  color: color("text");
+  cursor: pointer;
+  touch-action: manipulation;
+  @include transition(border-color, background-color, transform);
+
+  &:active {
+    transform: scale(0.93);
+  }
+
+  &:hover {
+    border-color: color("accent");
+  }
+
+  &:focus-visible {
+    @include focus-ring(3px);
+  }
+
+  @include touch-target;
 }
 
 .links {
@@ -80,6 +114,11 @@
   &:hover {
     color: color("text");
   }
+
+  // Fits the slimmer sideways navbar and still leaves a 44px tap height.
+  @include sideways {
+    padding-block: space(4);
+  }
 }
 
 // The glowing bar under the current page, as in the design.
@@ -97,6 +136,10 @@
     box-shadow: 0 0 14px color("accent");
     transform-origin: center;
     @include enter(line-reveal, "base");
+
+    @include sideways {
+      bottom: space(2);
+    }
   }
 }
 
@@ -124,9 +167,6 @@
 }
 
 @include respond-below("md") {
-  .nav {
-    padding-top: env(safe-area-inset-top);
-  }
 
   .actions {
     gap: space(2);
@@ -242,6 +282,15 @@
 
     &:focus-visible {
       outline-offset: -3px;
+    }
+  }
+
+  @include sideways {
+    .tab {
+      flex-direction: row;
+      gap: 6px;
+      min-height: 44px;
+      padding-block: 0;
     }
   }
 

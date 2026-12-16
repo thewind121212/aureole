@@ -686,6 +686,7 @@ export function RoomWatchPage() {
                     type="submit"
                     size="sm"
                     variant="primary"
+                    className={styles.sendBtn}
                     icon={Send}
                     aria-label="Send message"
                     disabled={!chatInput.trim()}

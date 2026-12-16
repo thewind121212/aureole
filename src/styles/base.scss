@@ -9,6 +9,11 @@
   --tab-bar-height: 0px;
   --poster-columns: 2;
 
+  // Sideways a phone is only 375-440px tall: a slimmer navbar leaves more for the page.
+  @include sideways {
+    --nav-height: 52px;
+  }
+
   @media (min-width: 600px) {
     --poster-columns: 3;
   }

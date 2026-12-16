@@ -1,4 +1,4 @@
-import { Compass, Film, House, LayoutGrid, Library, Radio, Search, Tv, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Compass, Film, House, LayoutGrid, Library, Radio, Search, Tv, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { useCurrentUser } from "@/app/CurrentUser";
@@ -9,6 +9,27 @@ import { cx } from "@/lib/cx";
 import { AccountMenu } from "./AccountMenu";
 import { RoomAlertToast, useRoomAlerts } from "./RoomAlerts";
 import styles from "./Navbar.module.scss";
+
+/** Opened from the home screen: no browser bar, so no browser Back button either. */
+const homeScreenApp =
+  window.matchMedia("(display-mode: standalone)").matches ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+/** The tab pages, where Back has nowhere useful to go. Watch rooms have their own Back. */
+const tabRoots = new Set<string>([paths.home, paths.allMovie, paths.movies, paths.shows, paths.live, paths.rooms]);
+
+function BackButton() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  if (tabRoots.has(location.pathname) || /^\/rooms\/[^/]+/.test(location.pathname)) return null;
+  // Opened straight on this page there is no history: go home instead.
+  const goBack = () => (location.key === "default" ? navigate(paths.home) : navigate(-1));
+  return (
+    <button type="button" className={styles.backAction} aria-label="Back" onClick={goBack}>
+      <ArrowLeft aria-hidden size={18} />
+    </button>
+  );
+}
 
 const browse = [
   { to: paths.home, label: "Home", end: true, icon: House },
@@ -130,6 +151,7 @@ export function Navbar() {
       <header ref={headerRef} className={styles.nav}>
         <div className={styles.inner}>
           <div className={styles.brand}>
+            {homeScreenApp && <BackButton />}
             <Link to={paths.home} aria-label="Aureole home">
               <Logo />
             </Link>

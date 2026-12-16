@@ -299,3 +299,28 @@
   border-top: 1px solid color("border");
   background: rgba(0, 0, 0, 0.22);
 }
+
+// A phone on its side is ~375px tall: a tighter frame and header leave the
+// form itself room to scroll.
+@include sideways {
+  .backdrop {
+    padding: space(2) max(#{space(2)}, env(safe-area-inset-right)) space(2) max(#{space(2)}, env(safe-area-inset-left));
+  }
+
+  .dialog {
+    max-height: 100%;
+  }
+
+  .header {
+    padding: space(3) space(5);
+  }
+
+  .eyebrow,
+  .subtitle {
+    display: none;
+  }
+
+  .footer {
+    padding-block: space(2);
+  }
+}

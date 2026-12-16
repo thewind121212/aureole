@@ -797,10 +797,9 @@
 
 // ------------------------------------------------------------------ phone
 
-// On a phone the room fills the screen under the site header (the app's bottom
-// tab bar is hidden here): one compact row of room controls, the player, then
-// the chat filling the rest with its message box always in view.
-@include respond-below("md") {
+// One compact row of room controls, for a phone held either way: the title,
+// the host badge, a sync dot, and icon-only actions with 44px tap areas.
+@mixin compact-top-bar {
   .page {
     height: calc(100dvh - var(--nav-bottom, var(--nav-height)));
     min-height: 0;
@@ -863,19 +862,6 @@
     right: -4px;
   }
 
-  .workspace {
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  // Panel hidden: the player sits centred on black in the free space.
-  .workspaceFull {
-    grid-template-rows: minmax(0, 1fr);
-
-    .stageColumn {
-      justify-content: center;
-    }
-  }
-
   .sidebar {
     height: auto;
     min-height: 0;
@@ -896,5 +882,88 @@
 
   .chatForm {
     padding-bottom: calc(#{space(3)} + env(safe-area-inset-bottom));
+  }
+}
+
+// Upright, the room fills the screen under the site header (the app's bottom
+// tab bar is hidden here): the player, then the chat filling the rest with its
+// message box always in view.
+@include respond-below("md") {
+  @include compact-top-bar;
+
+  .workspace {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  // Panel hidden: the player sits centred on black in the free space.
+  .workspaceFull {
+    grid-template-rows: minmax(0, 1fr);
+
+    .stageColumn {
+      justify-content: center;
+    }
+  }
+}
+
+// Sideways, the chat moves beside the player so both stay on screen, and the
+// page keeps clear of the notch or Dynamic Island on either side.
+@include sideways {
+  @include compact-top-bar;
+
+  .page {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+
+  .topBar {
+    padding-block: space(1);
+  }
+
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) clamp(240px, 34vw, 320px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .workspaceFull {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stageColumn {
+    justify-content: center;
+    min-height: 0;
+  }
+
+  // The player fills the column; the video keeps its shape inside it.
+  .playerFrame {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    margin-block: 0;
+    aspect-ratio: auto;
+  }
+
+  .sidebar {
+    border-top: 0;
+    border-left: 1px solid color("border");
+  }
+
+  .chatForm {
+    padding: space(2);
+    padding-bottom: calc(#{space(2)} + env(safe-area-inset-bottom));
+  }
+
+  // The side column is narrow: the message box gets the width, Send keeps its icon.
+  .sendBtn {
+    flex: none;
+    width: 44px;
+    padding: 0;
+
+    > span {
+      @include visually-hidden;
+    }
+  }
+
+  .reactionBar {
+    gap: 0;
+    padding-inline: space(1);
   }
 }
