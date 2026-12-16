@@ -159,9 +159,3 @@ export function notificationItems(n: RoomNotifications): NotificationItem[] {
     })),
   ];
 }
-
-/** Items that appeared since `seen` (none on the first check, so a reload never toasts). */
-export function newNotifications(seen: ReadonlySet<string> | null, items: NotificationItem[]): NotificationItem[] {
-  if (seen === null) return [];
-  return items.filter((item) => !seen.has(item.key));
-}

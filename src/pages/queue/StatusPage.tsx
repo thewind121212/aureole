@@ -491,7 +491,8 @@ function SearchHistory() {
               <span>{format === "tv" ? (vi ? "Phim bộ" : "TV") : format === "movie" ? (vi ? "Phim lẻ" : "Movies") : (vi ? "Tất cả" : "All")} · {label}</span>
             </Link>
             {job.unread && <Badge tone="accent">{vi ? "Mới" : "New"}</Badge>}
-            {!pending(job) && <Button variant="ghost" size="sm" icon={X} aria-label={vi ? "Xóa khỏi lịch sử" : "Remove from history"} onClick={() => dismiss(job)} />}
+            <Button variant="ghost" size="sm" icon={X} onClick={() => dismiss(job)}
+              aria-label={pending(job) ? (vi ? "Hủy tìm" : "Cancel search") : (vi ? "Xóa khỏi lịch sử" : "Remove from history")} />
           </div>
         );
       })}

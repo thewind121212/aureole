@@ -1,10 +1,7 @@
 import { createContext, use, useCallback, useEffect, useEffectEvent, useState, type ReactNode } from "react";
-import { Link, useLocation } from "react-router";
-import { CheckCircle2, CircleAlert, X } from "lucide-react";
+import { useLocation } from "react-router";
 import { api, type FilmFormat, type FilmSearch } from "@/api";
-import { useLanguage } from "./Language";
 import { paths } from "./paths";
-import styles from "./FilmSearches.module.scss";
 
 type Job = {
   prompt: string;
@@ -92,9 +89,7 @@ function Worker({ job, update }: { job: Job; update: (data: FilmSearch) => void 
 export function FilmSearchProvider({ children, owner }: { children: ReactNode; owner: number }) {
   const storage = "aureole.filmsearch." + owner;
   const [jobs, setJobs] = useState<Job[]>(() => load(storage));
-  const [toast, setToast] = useState<number>();
   const location = useLocation();
-  const vi = useLanguage().language === "vi";
   const viewing = location.pathname + location.search === paths.tasteSearch && location.state?.owner === owner
     ? filmKey(location.state.prompt, location.state.format ?? "any") : null;
 
@@ -123,8 +118,8 @@ export function FilmSearchProvider({ children, owner }: { children: ReactNode; o
 
   function update(job: Job, result: FilmSearch) {
     const unread = result.status !== "pending" && viewing !== filmKey(job.prompt, job.format);
+    // The bell (components/layout/NotificationBell) shows and toasts unread results.
     setJobs(prev => prev.map(j => j === job ? { ...j, result, unread } : j));
-    if (unread) setToast(job.started);
   }
 
   useEffect(() => {
@@ -134,33 +129,11 @@ export function FilmSearchProvider({ children, owner }: { children: ReactNode; o
       : prev);
   }, [viewing]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(undefined), 12000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
-  const notice = jobs.find(j => j.started === toast && j.unread);
-  const ready = notice?.result?.status === "ready";
-  const watching = location.pathname.startsWith("/watch/") || location.pathname.startsWith("/live/");
   return (
     <Context value={{ jobs, owner, start, dismiss }}>
       {children}
       {jobs.filter(pending).map(job =>
         <Worker key={filmKey(job.prompt, job.format)} job={job} update={data => update(job, data)} />
-      )}
-      {notice && !watching && (
-        <aside className={styles.toast} role="status">
-          {ready ? <CheckCircle2 aria-hidden /> : <CircleAlert aria-hidden />}
-          <Link to={paths.tasteSearch} state={{ owner, prompt: notice.prompt, format: notice.format }}>
-            <strong>{ready ? (vi ? "Gợi ý đã sẵn sàng" : "Your picks are ready") : (vi ? "Chưa lấy được gợi ý" : "Search failed")}</strong>
-            <span>{notice.prompt}</span>
-            <b>{ready ? (vi ? "Xem kết quả" : "View results") : (vi ? "Xem chi tiết" : "View details")} →</b>
-          </Link>
-          <button type="button" onClick={() => setToast(undefined)} aria-label={vi ? "Đóng thông báo" : "Dismiss notification"}>
-            <X aria-hidden />
-          </button>
-        </aside>
       )}
     </Context>
   );

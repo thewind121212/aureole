@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { RotateCw } from "lucide-react";
-import { useActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { showCard } from "@/components/media/cardModels";
 import { ContinueCard } from "@/components/media/ContinueCard";
@@ -14,7 +13,6 @@ import { Button } from "@/components/ui/Button";
 import { useSearchLibrary } from "@/pages/search/SearchLibrary";
 import { pickFeatured } from "./featured";
 import { FeatureBanner } from "./sections/FeatureBanner";
-import { ChapterScanBanner } from "./sections/ChapterScanBanner";
 import { ExplorePage } from "../explore/ExplorePage";
 import styles from "./HomePage.module.scss";
 
@@ -23,7 +21,6 @@ export function HomePage() {
   const { isSuperAdmin, user } = useCurrentUser();
   const vi = useLanguage().language === "vi";
   const [saved] = useState(() => favorites(user?.id));
-  const activity = useActivity();
   const [forgetting, setForgetting] = useState<string | null>(null);
   const [forgetFailed, setForgetFailed] = useState<string | null>(null);
 
@@ -91,7 +88,6 @@ export function HomePage() {
               {saved.map(({ key, card }) => <MediaCard key={key} data={card} size="lg" />)}
             </MediaRail>
           )}
-          <ChapterScanBanner scan={activity?.chapter_scan} />
         </>
       }
       afterRecommended={

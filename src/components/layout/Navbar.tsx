@@ -7,7 +7,8 @@ import { paths } from "@/app/paths";
 import { Logo } from "@/components/brand/Logo";
 import { cx } from "@/lib/cx";
 import { AccountMenu } from "./AccountMenu";
-import { RoomAlertToast, useRoomAlerts } from "./RoomAlerts";
+import { NotificationBell } from "./NotificationBell";
+import { useRoomAlerts } from "./RoomAlerts";
 import styles from "./Navbar.module.scss";
 
 /** Opened from the home screen: no browser bar, so no browser Back button either. */
@@ -98,16 +99,17 @@ export function Navbar() {
   const { user } = useCurrentUser();
   const { pathname } = useLocation();
   const alerts = useRoomAlerts(Boolean(user));
-  const alertCount = alerts.count > 9 ? "9+" : alerts.count;
+  const waiting = alerts.items.length;
+  const alertCount = waiting > 9 ? "9+" : waiting;
   const desktopBadge =
-    alerts.count > 0 ? (
-      <span className={styles.badge} aria-label={`${alerts.count} waiting`} data-testid="rooms-badge">
+    waiting > 0 ? (
+      <span className={styles.badge} aria-label={`${waiting} waiting`} data-testid="rooms-badge">
         {alertCount}
       </span>
     ) : null;
   const mobileBadge =
-    alerts.count > 0 ? (
-      <span className={styles.tabBadge} aria-label={`${alerts.count} waiting`}>
+    waiting > 0 ? (
+      <span className={styles.tabBadge} aria-label={`${waiting} waiting`}>
         {alertCount}
       </span>
     ) : null;
@@ -173,6 +175,7 @@ export function Navbar() {
 
           <div className={styles.actions}>
             <MobileSearchButton />
+            {user && <NotificationBell user={user} rooms={alerts} />}
             {user && <AccountMenu user={user} />}
           </div>
         </div>
@@ -184,7 +187,6 @@ export function Navbar() {
         <MobileTab to={paths.live} label="Live TV" icon={Radio} active={onLive} />
         <MobileTab to={paths.movies} label="Library" icon={Library} active={onLibrary} />
       </nav>
-      {alerts.fresh && <RoomAlertToast key={alerts.fresh.key} item={alerts.fresh} onDismiss={alerts.dismiss} />}
     </>
   );
 }

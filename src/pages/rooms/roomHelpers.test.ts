@@ -12,7 +12,6 @@ import {
   isNearBottom,
   isSystemPause,
   markFullscreenHintShown,
-  newNotifications,
   notificationItems,
   shouldShowFullscreenHint,
 } from "./roomHelpers.ts";
@@ -124,15 +123,5 @@ describe("notifications (#14)", () => {
     );
     assert.equal(new Set(items.map((i) => i.key)).size, 3);
     assert.equal(items[0]!.roomId, "r1");
-  });
-
-  it("toasts only what appeared since the last check, never the first load", () => {
-    const items = notificationItems(sample);
-    assert.deepEqual(newNotifications(null, items), []);
-    const seen = new Set(items.slice(0, 1).map((i) => i.key));
-    assert.deepEqual(
-      newNotifications(seen, items).map((i) => i.kind),
-      ["friend", "knock"],
-    );
   });
 });

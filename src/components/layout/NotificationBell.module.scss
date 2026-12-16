@@ -1,0 +1,500 @@
+.root {
+  position: relative;
+}
+
+// Matches the other round header buttons (search, Back).
+.bell {
+  @include reset-button;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid color("border-strong");
+  background: color-mix(in srgb, #{color("surface-raised")} 72%, transparent);
+  color: color("text-muted");
+  cursor: pointer;
+  touch-action: manipulation;
+  @include transition(color, background-color, border-color, box-shadow, transform);
+
+  &:active {
+    transform: scale(0.93);
+  }
+
+  &:hover,
+  &[aria-expanded="true"] {
+    color: color("text");
+    border-color: color("accent");
+    background: color-mix(in srgb, #{color("accent")} 18%, #{color("surface-raised")});
+    box-shadow: 0 0 12px color-mix(in srgb, #{color("accent")} 35%, transparent);
+  }
+
+  &:focus-visible {
+    @include focus-ring(3px);
+  }
+
+  @include touch-target;
+
+  // Work is running: a thin arc circles the bell. Without motion it is a still ring.
+  &[data-running]::before {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    border-top-color: color("glow");
+    border-right-color: color-mix(in srgb, #{color("glow")} 35%, transparent);
+    animation: var(--kf-spin) 1.4s linear infinite;
+    pointer-events: none;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      border-color: color-mix(in srgb, #{color("glow")} 55%, transparent);
+    }
+  }
+}
+
+.count {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 4px;
+  border-radius: radius("pill");
+  box-shadow: 0 0 0 2px color("bg-deep");
+  background: color("danger");
+  color: #fff;
+  font: 700 11px/18px font("body");
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+
+// ------------------------------------------------------------------ panel
+
+.panel {
+  @include surface("surface-raised", "lg");
+  position: absolute;
+  z-index: z("overlay");
+  top: calc(100% + #{space(3)});
+  right: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(400px, calc(100vw - #{space(8)}));
+  max-height: min(640px, calc(100dvh - var(--nav-bottom, 64px) - #{space(6)}));
+  box-shadow: shadow("raised");
+  overflow: hidden;
+  transform-origin: top right;
+  @include enter(pop-in, "fast", 0ms, $ease-spring);
+
+  // A phone: the full width under the header, above the tab bar.
+  @include respond-below("md") {
+    position: fixed;
+    top: calc(var(--nav-bottom, 64px) + #{space(2)});
+    left: max(#{space(2)}, env(safe-area-inset-left));
+    right: max(#{space(2)}, env(safe-area-inset-right));
+    width: auto;
+    max-height: calc(100dvh - var(--nav-bottom, 64px) - var(--tab-bar-height, 0px) - #{space(4)});
+    transform-origin: top center;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding: space(3) space(3) space(3) space(4);
+  border-bottom: 1px solid color("border");
+
+  h2 {
+    font-family: font("display");
+    font-size: font-size("md");
+    font-weight: 600;
+  }
+}
+
+.clear {
+  @include reset-button;
+  display: inline-flex;
+  align-items: center;
+  gap: space(1);
+  min-height: 32px;
+  padding-inline: space(2);
+  border-radius: radius("md");
+  color: color("text-muted");
+  font-size: font-size("xs");
+  @include transition(color, background-color);
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    color: color("text");
+    background: color("surface-hover");
+  }
+
+  @include focus-ring(-2px);
+  @include touch-target;
+}
+
+.body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: space(2);
+}
+
+.list {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: space(1);
+  padding: space(8) space(4);
+  text-align: center;
+
+  svg {
+    width: 28px;
+    height: 28px;
+    margin-bottom: space(2);
+    color: color("success");
+  }
+
+  strong {
+    font-weight: 600;
+  }
+
+  span {
+    @include muted("sm");
+    max-width: 28ch;
+  }
+}
+
+// Shared by notices, running jobs and the toast.
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: radius("md");
+  background: color("accent-soft");
+  color: color("accent");
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+.picks,
+.scan {
+  background: color("glow-soft");
+  color: color("glow");
+}
+
+.subtitles,
+.download {
+  background: color-mix(in srgb, #{color("success")} 14%, transparent);
+  color: color("success");
+}
+
+.failed {
+  background: color-mix(in srgb, #{color("danger")} 14%, transparent);
+  color: color("danger");
+}
+
+.text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    overflow: hidden;
+    font-size: font-size("sm");
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span {
+    @include muted("xs");
+    @include line-clamp(2);
+    overflow-wrap: anywhere;
+  }
+}
+
+// A row: the link, then its remove button when it has one.
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.remove {
+  @include reset-button;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: space(1);
+  border-radius: radius("md");
+  color: color("text-subtle");
+  @include transition(color, background-color);
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    color: color("danger");
+    background: color("surface-hover");
+  }
+
+  @include focus-ring(-2px);
+  @include touch-target;
+}
+
+.notice,
+.job {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: space(3);
+  min-height: 52px;
+  padding: space(2) space(3);
+  border-radius: radius("md");
+  color: inherit;
+  text-decoration: none;
+  @include transition(background-color);
+
+  &:hover {
+    background: color("surface-hover");
+  }
+
+  @include focus-ring(-2px);
+}
+
+.notice.new {
+  background: color-mix(in srgb, #{color("accent")} 8%, transparent);
+
+  &:hover {
+    background: color-mix(in srgb, #{color("accent")} 14%, #{color("surface-hover")});
+  }
+}
+
+.action {
+  color: color("accent");
+  font-size: font-size("xs");
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dot {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: color("accent");
+  box-shadow: 0 0 8px color("accent");
+}
+
+.srOnly {
+  @include visually-hidden;
+}
+
+.running {
+  margin-top: space(2);
+  padding-top: space(2);
+  border-top: 1px solid color("border");
+
+  &:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: space(2);
+    padding: space(2) space(3) space(1);
+    @include eyebrow("glow");
+
+    span {
+      min-width: 18px;
+      padding-inline: 5px;
+      border-radius: radius("pill");
+      background: color("glow-soft");
+      font: 700 10px/16px font("body");
+      text-align: center;
+    }
+  }
+}
+
+.job {
+  grid-template-rows: auto auto;
+  row-gap: space(2);
+
+  .icon {
+    grid-row: span 2;
+    align-self: start;
+  }
+}
+
+.percent {
+  color: color("text-muted");
+  font-size: font-size("xs");
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  grid-column: 2 / -1;
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  border-radius: radius("pill");
+  background: color("border");
+
+  > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: gradient("accent");
+    @include transition(width);
+  }
+}
+
+.indeterminate > span {
+  width: 35%;
+  animation: notice-sweep 1.3s $ease-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    width: 100%;
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
+@keyframes notice-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.paused {
+  .icon {
+    background: color-mix(in srgb, #{color("warning")} 14%, transparent);
+    color: color("warning");
+  }
+
+  .track > span {
+    background: color("warning");
+  }
+}
+
+.more {
+  display: block;
+  padding: space(2) space(3);
+  border-radius: radius("md");
+  color: color("text-muted");
+  font-size: font-size("xs");
+  text-decoration: none;
+
+  &:hover {
+    color: color("text");
+  }
+
+  @include focus-ring(-2px);
+}
+
+.footer {
+  display: block;
+  padding: space(3) space(4);
+  border-top: 1px solid color("border");
+  color: color("accent");
+  font-size: font-size("sm");
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  @include transition(background-color);
+
+  &:hover {
+    background: color("surface-hover");
+  }
+
+  @include focus-ring(-2px);
+}
+
+// ------------------------------------------------------------------ toast
+
+.toast {
+  @include surface("surface-raised", "lg");
+  position: fixed;
+  z-index: z("overlay");
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(16px + max(var(--tab-bar-height, 0px), env(safe-area-inset-bottom)));
+  width: min(380px, calc(100% - 32px));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: space(3);
+  padding: space(4);
+  box-shadow: shadow("raised");
+  @include enter(fade-up, "fast");
+
+  a {
+    display: grid;
+    gap: space(1);
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  strong {
+    font-size: font-size("sm");
+    font-weight: 600;
+  }
+
+  span:not(.icon) {
+    @include muted("sm");
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  b {
+    font-size: font-size("sm");
+    color: color("accent");
+  }
+
+  button {
+    @include reset-button;
+    padding: space(2);
+    margin: -8px;
+    color: color("text-muted");
+
+    svg {
+      width: 18px;
+    }
+
+    @include focus-ring(0);
+  }
+}

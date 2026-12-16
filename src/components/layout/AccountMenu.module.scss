@@ -101,27 +101,3 @@
   color: color("danger");
   font-size: font-size("sm");
 }
-
-.count {
-  margin-left: auto;
-  border-radius: radius("pill");
-  padding: space(1) space(2);
-  background: color("accent");
-  color: color("text-inverse");
-  font-size: font-size("xs");
-}
-
-.avatarCount {
-  position: absolute;
-  top: -6px;
-  right: -7px;
-  min-width: 19px;
-  padding-inline: 4px;
-  border-radius: radius("pill");
-  box-shadow: 0 0 0 2px color("bg-deep");
-  background: color("accent");
-  color: color("text-inverse");
-  font: 700 11px/19px font("body");
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
