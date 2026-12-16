@@ -25,7 +25,7 @@ export interface SeekFlash {
 interface PlayerOverlaysProps {
   title: string;
   subtitle: string | null;
-  backTo: string;
+  backTo: string | null;
   phase: Phase;
   paused: boolean;
   buffering: boolean;
@@ -52,7 +52,8 @@ interface PlayerOverlaysProps {
   /** A watch room's title finished and nothing follows it: who picks what's next. */
   roomEnd?: "host" | "guest" | null;
   onTogglePlay: () => void;
-  onSkip: (deltaSecs: number) => void;
+  /** Left out for a room member who only watches: the ±10 s buttons go too. */
+  onSkip?: (deltaSecs: number) => void;
   onSkipChapter: (chapter: ChapterResponse) => void;
   onStartOver: () => void;
   onRetry: () => void;
@@ -101,20 +102,25 @@ export function PlayerOverlays({
     (opt) => opt.minSourceHeight === 0 || sourceHeight === 0 || sourceHeight >= opt.minSourceHeight,
   );
   const selectedOpt = availableOptions.find((opt) => opt.value === quality);
+  // If a higher quality (e.g. 1080p) was saved in preferences than this source supports (e.g. 720p),
+  // fall back to "original" for the menu checkmark and show the actual source resolution.
+  const effectiveQuality = selectedOpt ? quality : "original";
   const triggerLabel =
     quality === "auto" || quality === -1
       ? resolution
         ? `Auto · ${resolution.label}`
         : "Auto"
-      : (selectedOpt?.shortLabel ?? "Auto");
+      : (selectedOpt?.shortLabel ?? resolution?.label ?? "Original");
 
   return (
     <>
       <header className={styles.topHud} onClick={(e) => e.stopPropagation()}>
         <div className={styles.topLeft}>
-          <Link to={backTo} className={styles.back} aria-label="Back">
-            <ArrowLeft aria-hidden />
-          </Link>
+          {backTo && (
+            <Link to={backTo} className={styles.back} aria-label="Back">
+              <ArrowLeft aria-hidden />
+            </Link>
+          )}
           <div className={styles.heading}>
             <p className={styles.title}>{title}</p>
             {subtitle && <span className={styles.badge}>{subtitle}</span>}
@@ -157,7 +163,7 @@ export function PlayerOverlays({
                 >
                   <div className={styles.qualityList} role="menu" aria-label="Streaming quality">
                     {availableOptions.map((opt) => {
-                      const active = opt.value === quality;
+                      const active = opt.value === effectiveQuality;
                       return (
                         <button
                           key={opt.value}
@@ -187,7 +193,7 @@ export function PlayerOverlays({
                   </div>
                   <div className={styles.qualityList}>
                     {availableOptions.map((opt) => {
-                      const active = opt.value === quality;
+                      const active = opt.value === effectiveQuality;
                       return (
                         <button
                           key={opt.value}
@@ -242,15 +248,17 @@ export function PlayerOverlays({
         </div>
       ) : !isError ? (
         <div className={styles.centerControls} onClick={(e) => e.stopPropagation()}>
-          <button type="button" className={styles.fabSm} aria-label="Rewind 10 seconds" onClick={() => onSkip(-10)}>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-              <path d="M3 3v5h5" />
-              <text x="12" y="15" textAnchor="middle" fill="currentColor" stroke="none" fontSize="7.5" fontWeight="700">
-                10
-              </text>
-            </svg>
-          </button>
+          {onSkip && (
+            <button type="button" className={styles.fabSm} aria-label="Rewind 10 seconds" onClick={() => onSkip(-10)}>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5" />
+                <text x="12" y="15" textAnchor="middle" fill="currentColor" stroke="none" fontSize="7.5" fontWeight="700">
+                  10
+                </text>
+              </svg>
+            </button>
+          )}
 
           <button type="button" className={styles.fab} aria-label={paused ? "Play" : "Pause"} onClick={onTogglePlay}>
             {paused ? (
@@ -265,15 +273,17 @@ export function PlayerOverlays({
             )}
           </button>
 
-          <button type="button" className={styles.fabSm} aria-label="Forward 10 seconds" onClick={() => onSkip(10)}>
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
-              <path d="M21 3v5h-5" />
-              <text x="12" y="15" textAnchor="middle" fill="currentColor" stroke="none" fontSize="7.5" fontWeight="700">
-                10
-              </text>
-            </svg>
-          </button>
+          {onSkip && (
+            <button type="button" className={styles.fabSm} aria-label="Forward 10 seconds" onClick={() => onSkip(10)}>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+                <path d="M21 3v5h-5" />
+                <text x="12" y="15" textAnchor="middle" fill="currentColor" stroke="none" fontSize="7.5" fontWeight="700">
+                  10
+                </text>
+              </svg>
+            </button>
+          )}
         </div>
       ) : null}
 
@@ -298,9 +308,11 @@ export function PlayerOverlays({
               <Button icon={RotateCw} onClick={onRetry}>
                 Try again
               </Button>
-              <ButtonLink to={backTo} variant="secondary">
-                Back
-              </ButtonLink>
+              {backTo && (
+                <ButtonLink to={backTo} variant="secondary">
+                  Back
+                </ButtonLink>
+              )}
             </div>
           </div>
         </div>

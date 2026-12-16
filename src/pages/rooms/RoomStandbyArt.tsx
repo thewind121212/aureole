@@ -16,7 +16,6 @@ export function RoomStandbyArt({ compact = false, className }: RoomStandbyArtPro
   const haloGrad = `standby-halo-${rawId}`;
   const beamGrad = `standby-beam-${rawId}`;
   const screenGrad = `standby-screen-${rawId}`;
-  const floorGrad = `standby-floor-${rawId}`;
 
   return (
     <div
@@ -46,19 +45,10 @@ export function RoomStandbyArt({ compact = false, className }: RoomStandbyArtPro
             <stop offset="58%" stopColor="#121422" />
             <stop offset="100%" stopColor="#0a0c14" />
           </radialGradient>
-
-          <radialGradient id={floorGrad} cx="50%" cy="0%" r="70%">
-            <stop offset="0%" stopColor="#9565f8" stopOpacity="0.28" />
-            <stop offset="45%" stopColor="#55e6ff" stopOpacity="0.1" />
-            <stop offset="100%" stopColor="#07080b" stopOpacity="0" />
-          </radialGradient>
         </defs>
 
         {/* Projector light cone */}
         <polygon points="320,0 110,270 530,270" fill={`url(#${beamGrad})`} />
-
-        {/* Ambient stage reflection */}
-        <ellipse cx="320" cy="316" rx="250" ry="38" fill={`url(#${floorGrad})`} />
 
         {/* Widescreen theater frame */}
         <rect
@@ -124,18 +114,6 @@ export function RoomStandbyArt({ compact = false, className }: RoomStandbyArtPro
             <circle cx="452" cy="116" r="1.4" />
             <circle cx="218" cy="208" r="1.2" />
             <circle cx="428" cy="198" r="1.8" />
-          </g>
-        )}
-
-        {/* Theater seating silhouettes along the bottom edge */}
-        {!compact && (
-          <g fill="#08090e" stroke="#232634" strokeWidth="1" opacity="0.88">
-            <rect x="136" y="308" width="52" height="36" rx="12" />
-            <rect x="198" y="304" width="56" height="40" rx="13" />
-            <rect x="264" y="300" width="52" height="44" rx="13" />
-            <rect x="324" y="300" width="52" height="44" rx="13" />
-            <rect x="386" y="304" width="56" height="40" rx="13" />
-            <rect x="452" y="308" width="52" height="36" rx="12" />
           </g>
         )}
       </svg>

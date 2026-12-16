@@ -22,7 +22,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
   api,
   ROOM_REACTION_EMOJIS,
@@ -36,6 +36,7 @@ import { useLanguage } from "@/app/Language";
 import { paths } from "@/app/paths";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { Notice } from "@/components/feedback/Notice";
+import { fullScreenOnlyBrowser, stayedInApp } from "@/components/player/inAppBrowser";
 import { useExpandedPlayer } from "@/components/player/landscape";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -43,14 +44,24 @@ import { useLibrary } from "@/hooks/useLibrary";
 import { cx } from "@/lib/cx";
 import { episodeAfter, episodeBefore, showKey } from "@/lib/library";
 import { Player, type RoomSyncBridge } from "@/pages/watch/Player";
+import { OpenInSafari } from "./OpenInSafari";
+import { useRoomGuest } from "./RoomGuest";
 import { RoomMediaPicker } from "./RoomMediaPicker";
 import { RoomStandbyArt } from "./RoomStandbyArt";
 import { isNearBottom } from "./roomHelpers";
 import { projectTargetPosition } from "./syncEngine";
+import { useRoomMediaItem } from "./useRoomMediaItem";
 import { useWatchRoom } from "./useWatchRoom";
 import styles from "./RoomWatchPage.module.scss";
 
 type SidebarTab = "chat" | "people" | "room";
+
+const NO_PROGRESS = new Map();
+
+/** Link guests (no account) have negative ids. */
+function isLinkGuest(userId: UserId): boolean {
+  return userId < 0;
+}
 
 function formatShortTime(ms: number): string {
   try {
@@ -66,13 +77,17 @@ export function RoomWatchPage() {
   const inviteCode = searchParams.get("invite");
   const navigate = useNavigate();
   const { user } = useCurrentUser();
+  const guest = useRoomGuest();
+  const isGuest = guest !== null;
+  const myId = user?.id ?? guest?.userId ?? null;
   const vi = useLanguage().language === "vi";
-  const { status: libraryStatus, error: libraryError, reload: reloadLibrary, library } = useLibrary({ playback: true });
+  const { status: libraryStatus, error: libraryError, reload: reloadLibrary, library } = useLibrary({ playback: true, enabled: !isGuest });
 
   const watch = useWatchRoom({
     roomId,
-    inviteCode,
-    currentUserId: user?.id ?? null,
+    // A guest's knock already carried the code.
+    inviteCode: isGuest ? null : inviteCode,
+    currentUserId: myId,
   });
 
   const frameRef = useRef<HTMLDivElement>(null);
@@ -80,8 +95,21 @@ export function RoomWatchPage() {
   /** Whether the reader is at the newest messages; reading back, new ones don't yank them down. */
   const chatAtBottomRef = useRef(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  /** Toggled at least once: on a phone the panel springs up only when asked, not on load. */
+  const [sidebarToggled, setSidebarToggled] = useState(false);
+  const toggleSidebar = useCallback(() => {
+    setSidebarOpen((open) => !open);
+    setSidebarToggled(true);
+  }, []);
+  /** The newest message the panel was open for; the chat button counts the ones after it. */
+  const [seenMessageId, setSeenMessageId] = useState(0);
   const [tab, setTab] = useState<SidebarTab>("chat");
   const [expanded, setExpanded] = useExpandedPlayer();
+  // Inside Zalo nothing plays until the viewer picks Safari or Zalo: Zalo forces full screen.
+  const [askSafari, setAskSafari] = useState(() => fullScreenOnlyBrowser && !stayedInApp());
+  // Room settings are the host's; a guest from the link only chats.
+  const tabs: SidebarTab[] = isGuest ? ["chat"] : watch.isHost ? ["chat", "people", "room"] : ["chat", "people"];
+  const shownTab: SidebarTab = tabs.includes(tab) ? tab : "chat";
   const retriedMediaRef = useRef<Set<string>>(new Set());
   const [retriedMediaId, setRetriedMediaId] = useState<string | null>(null);
 
@@ -107,10 +135,12 @@ export function RoomWatchPage() {
 
   const activeMediaId = watch.playback?.media_id ?? watch.room?.media_id ?? "";
 
-  const currentItem = useMemo(
+  const libraryItem = useMemo(
     () => libraryItems.find((item) => item.id === activeMediaId) ?? null,
     [libraryItems, activeMediaId],
   );
+  const guestMedia = useRoomMediaItem(roomId, activeMediaId, isGuest && watch.status === "admitted");
+  const currentItem = isGuest ? guestMedia.item : libraryItem;
 
   useEffect(() => {
     if ((watch.status === "admitted" || watch.status === "waiting") && inviteCode && roomId) {
@@ -120,6 +150,7 @@ export function RoomWatchPage() {
 
   useEffect(() => {
     if (
+      !isGuest &&
       libraryStatus === "success" &&
       activeMediaId &&
       !currentItem &&
@@ -129,23 +160,28 @@ export function RoomWatchPage() {
       setRetriedMediaId(activeMediaId);
       reloadLibrary();
     }
-  }, [libraryStatus, activeMediaId, currentItem, reloadLibrary]);
+  }, [isGuest, libraryStatus, activeMediaId, currentItem, reloadLibrary]);
 
   useEffect(() => {
     setSelectedMediaId(activeMediaId);
   }, [activeMediaId]);
 
   useEffect(() => {
-    if (tab !== "chat") return;
+    if (shownTab !== "chat") return;
     const log = chatLogRef.current;
     if (!log) return;
     const newest = watch.messages[watch.messages.length - 1];
     // Scroll the log itself, never the page: on a phone that would pull the player away.
-    if (chatAtBottomRef.current || newest?.user_id === user?.id) {
+    if (chatAtBottomRef.current || newest?.user_id === myId) {
       log.scrollTop = log.scrollHeight;
       chatAtBottomRef.current = true;
     }
-  }, [watch.messages, tab, user?.id]);
+  }, [watch.messages, shownTab, myId]);
+
+  const newestMessageId = watch.messages.at(-1)?.id ?? 0;
+  useEffect(() => {
+    if (sidebarOpen) setSeenMessageId(newestMessageId);
+  }, [sidebarOpen, newestMessageId]);
 
   // A line the server never got goes back into the box instead of vanishing.
   const unsentChat = watch.unsentChat;
@@ -157,7 +193,7 @@ export function RoomWatchPage() {
   }, [unsentChat, pushNotice]);
 
   useEffect(() => {
-    if (!watch.isHost || tab !== "room") return;
+    if (!watch.isHost || tab !== "room" || isGuest) return;
     const controller = new AbortController();
     api
       .listFriends(controller.signal)
@@ -166,7 +202,7 @@ export function RoomWatchPage() {
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [watch.isHost, tab]);
+  }, [watch.isHost, tab, isGuest]);
 
   const initialStartSecs = useMemo(() => {
     if (!watch.playback) return watch.room?.position_secs ?? 0;
@@ -195,9 +231,11 @@ export function RoomWatchPage() {
       onEnded: watch.sendEnded,
       onRequestMediaChange: (mediaId) => watch.sendChangeMedia(mediaId, 0),
       onSyncStatusChange: watch.setSyncStatus,
+      guest: isGuest,
     }),
     [
       roomId,
+      isGuest,
       watch.canControl,
       watch.isSyncLeader,
       watch.playback,
@@ -354,9 +392,11 @@ export function RoomWatchPage() {
               ? "The host isn't in the room right now. You'll get in as soon as they let you in."
               : "Waiting for host to accept your request… You will enter the theater automatically once admitted."}
           </p>
-          <ButtonLink to={paths.rooms} variant="secondary" icon={ArrowLeft}>
+          {!isGuest && (
+            <ButtonLink to={paths.rooms} variant="secondary" icon={ArrowLeft}>
             Back to Rooms
           </ButtonLink>
+          )}
         </div>
       </section>
     );
@@ -406,9 +446,11 @@ export function RoomWatchPage() {
           kind={info.kind}
           title={info.title}
           action={
-            <ButtonLink to={paths.rooms} variant="secondary" icon={ArrowLeft}>
+            isGuest ? undefined : (
+              <ButtonLink to={paths.rooms} variant="secondary" icon={ArrowLeft}>
               Back to Rooms
             </ButtonLink>
+            )
           }
         >
           {info.body}
@@ -421,42 +463,39 @@ export function RoomWatchPage() {
   const visibilityLabel = room?.visibility === "public"
     ? (vi ? "Công khai" : "Public")
     : (vi ? "Chỉ người được mời" : "Invite only");
-  const key = currentItem ? showKey(currentItem) : null;
+  const key = currentItem && !isGuest ? showKey(currentItem) : null;
   const show = key && library ? (library.shows.find((s) => s.key === key) ?? null) : null;
-  const prev = currentItem && library ? episodeBefore(library.items, currentItem) : null;
-  const next = currentItem && library ? episodeAfter(library.items, currentItem) : null;
-  const saved = currentItem && library ? library.progressById.get(currentItem.id) : undefined;
+  const prev = currentItem && library && !isGuest ? episodeBefore(library.items, currentItem) : null;
+  const next = currentItem && library && !isGuest ? episodeAfter(library.items, currentItem) : null;
+  const saved = currentItem && library && !isGuest ? library.progressById.get(currentItem.id) : undefined;
 
-  const syncLabel = watch.reconnecting
-    ? "Reconnecting…"
-    : watch.syncStatus === "seeking"
-      ? "Syncing…"
-      : watch.syncStatus === "catching_up"
-        ? "Catching up…"
-        : watch.rttMs !== null
-          ? `Synced · ${watch.rttMs}ms`
-          : "Synced";
+  // The host's round trip to the room, once a ping has come back; the dot's colour tells
+  // the rest (catching up, seeking, reconnecting). Members just watch.
+  const pingMs = watch.isHost ? watch.rttMs : null;
+
+  const awayCount =
+    (sidebarOpen ? 0 : watch.messages.filter((m) => m.id > seenMessageId && m.user_id !== myId).length) +
+    (watch.isHost ? watch.pendingRequests.length : 0);
 
   const memberIds = new Set(watch.members.map((m) => m.user_id));
   const invitableFriends = friends.filter((f) => !memberIds.has(f.user_id));
 
   return (
     <div className={styles.page}>
-      <header className={styles.topBar}>
-        <div className={styles.topLeft}>
-          <Link to={paths.rooms} className={styles.backLink} aria-label="Back to rooms">
-            <ArrowLeft aria-hidden />
-          </Link>
-          <div className={styles.roomHeading}>
-            <h1 className={styles.roomTitle}>{room?.name ?? "Watch Room"}</h1>
-            {watch.isHost && (
-              <Badge tone="accent" icon={Crown}>
-                Host
-              </Badge>
-            )}
-          </div>
+
+      <header className={styles.roomBar}>
+        <div className={styles.roomHeading}>
+          <h1 className={styles.roomTitle}>{room?.name ?? "Watch Room"}</h1>
+          {watch.isHost && (
+            <span className={styles.hostMark} title={vi ? "Bạn là chủ phòng" : "You're the host"}>
+              <Crown aria-hidden />
+              <span className="visually-hidden">Host</span>
+            </span>
+          )}
+        </div>
+        {pingMs !== null && (
           <span
-            className={styles.syncPill}
+            className={styles.syncChip}
             data-sync-status={watch.reconnecting ? "reconnecting" : watch.syncStatus}
             aria-live="polite"
           >
@@ -468,41 +507,31 @@ export function RoomWatchPage() {
               )}
               aria-hidden
             />
-            <span className={styles.syncText}>{syncLabel}</span>
+            <span>{pingMs}ms</span>
           </span>
-          <span className={styles.viewerPill} aria-label={`${watch.members.length} watching`}>
-            <Users aria-hidden />
-            {watch.members.length} watching
-          </span>
-        </div>
-
-        <div className={styles.topRight}>
-          {room?.invite_code && (
-            <Button
-              size="sm"
-              variant="secondary"
-              className={styles.topAction}
-              icon={copiedInvite ? Check : Link2}
-              aria-label="Copy invite link"
-              onClick={() => void handleCopyInvite()}
-            >
-              {copiedInvite ? "Copied link" : "Copy invite"}
-            </Button>
-          )}
+        )}
+        {room?.invite_code && (
           <button
             type="button"
-            className={styles.sidebarToggle}
-            aria-label="Toggle room sidebar"
-            aria-expanded={sidebarOpen}
-            onClick={() => setSidebarOpen((open) => !open)}
+            className={cx(styles.roundAction, copiedInvite && styles.roundActionDone)}
+            aria-label="Copy invite link"
+            title={copiedInvite ? (vi ? "Đã sao chép" : "Copied link") : vi ? "Sao chép lời mời" : "Copy invite"}
+            onClick={() => void handleCopyInvite()}
           >
-            {sidebarOpen ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
-            <span className={styles.toggleText}>{sidebarOpen ? "Hide panel" : "Show panel"}</span>
-            {!sidebarOpen && watch.isHost && watch.pendingRequests.length > 0 && (
-              <span className={styles.pendingDot}>{watch.pendingRequests.length}</span>
-            )}
+            {copiedInvite ? <Check aria-hidden /> : <Link2 aria-hidden />}
           </button>
-        </div>
+        )}
+        <button
+          type="button"
+          className={styles.roundAction}
+          aria-label="Toggle room sidebar"
+          aria-expanded={sidebarOpen}
+          title={sidebarOpen ? (vi ? "Ẩn bảng" : "Hide panel") : vi ? "Hiện bảng" : "Show panel"}
+          onClick={toggleSidebar}
+        >
+          {sidebarOpen ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
+          {awayCount > 0 && <span className={styles.pendingDot}>{awayCount > 99 ? "99+" : awayCount}</span>}
+        </button>
       </header>
 
       {!watch.hostPresent && (
@@ -518,21 +547,23 @@ export function RoomWatchPage() {
       <div className={cx(styles.workspace, !sidebarOpen && styles.workspaceFull)}>
         <div className={styles.stageColumn}>
           <div ref={frameRef} className={cx(styles.playerFrame, expanded && styles.playerFrameExpanded)}>
-            {currentItem && library ? (
+            {currentItem && (library || isGuest) && askSafari ? (
+              <OpenInSafari compact onStay={() => setAskSafari(false)} />
+            ) : currentItem && (library || isGuest) ? (
               <Player
                 key={currentItem.id}
                 item={currentItem}
                 show={show}
-                progressById={library.progressById}
+                progressById={isGuest ? NO_PROGRESS : (library?.progressById ?? NO_PROGRESS)}
                 startSecs={initialStartSecs}
                 savedAudioTrack={saved?.audio_track ?? null}
                 savedSubtitleTrack={saved?.subtitle_track ?? null}
                 prev={prev}
                 next={next}
-                backTo={paths.rooms}
+                backTo={isGuest ? null : paths.rooms}
                 frameRef={frameRef}
                 theater={false}
-                onToggleTheater={() => setSidebarOpen((open) => !open)}
+                onToggleTheater={toggleSidebar}
                 expanded={expanded}
                 onExpandedChange={setExpanded}
                 roomSync={roomSync}
@@ -574,6 +605,33 @@ export function RoomWatchPage() {
                     )}
                   </div>
                 </div>
+              </div>
+            ) : isGuest ? (
+              <div className={styles.missingMedia}>
+                {guestMedia.status === "error" ? (
+                  <Notice
+                    kind="error"
+                    title={vi ? "Không tải được phim" : "Could not load the title"}
+                    action={
+                      <Button size="sm" variant="secondary" onClick={guestMedia.reload}>
+                        {vi ? "Thử lại" : "Retry"}
+                      </Button>
+                    }
+                  >
+                    {guestMedia.error.message}
+                  </Notice>
+                ) : guestMedia.status === "success" ? (
+                  <Notice
+                    kind="empty"
+                    title={vi ? "Phim này không còn trên máy chủ" : "This title is no longer on the server"}
+                  >
+                    {vi ? "Chờ chủ phòng chọn phim khác." : "Wait for the host to pick another title."}
+                  </Notice>
+                ) : (
+                  <Notice title={vi ? "Đang tải phim…" : "Loading the title…"}>
+                    {vi ? "Đang chuẩn bị trình phát cho phòng này." : "Getting the player ready for this room."}
+                  </Notice>
+                )}
               </div>
             ) : libraryError ? (
               <div className={styles.missingMedia}>
@@ -632,410 +690,436 @@ export function RoomWatchPage() {
           </div>
         </div>
 
-        {sidebarOpen && (
-          <aside className={styles.sidebar} aria-label="Room sidebar">
+        {/* Stays mounted when hidden, so it can spring out as it springs in. */}
+        <aside
+          className={cx(styles.sidebar, !sidebarOpen && styles.sidebarClosed, sidebarToggled && styles.sidebarToggled)}
+          aria-label="Room sidebar"
+          inert={!sidebarOpen}
+          data-testid="room-sidebar"
+        >
+          {tabs.length > 1 && (
             <div className={styles.tabBar} role="tablist" aria-label="Room sections">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "chat"}
-                aria-label="Chat"
-                className={cx(styles.tabBtn, tab === "chat" && styles.tabBtnActive)}
-                onClick={() => setTab("chat")}
-              >
-                <MessageSquare aria-hidden />
-                <span>Chat</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "people"}
-                aria-label="People"
-                className={cx(styles.tabBtn, tab === "people" && styles.tabBtnActive)}
-                onClick={() => setTab("people")}
-              >
-                <Users aria-hidden />
-                <span>People</span>
-                <span className={styles.tabCount}>{watch.members.length}</span>
-                {watch.isHost && watch.pendingRequests.length > 0 && (
-                  <span className={styles.pendingDot} data-testid="pending-requests-badge">
-                    {watch.pendingRequests.length}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "room"}
-                className={cx(styles.tabBtn, tab === "room" && styles.tabBtnActive)}
-                onClick={() => setTab("room")}
-              >
-                <Settings aria-hidden />
-                <span>{vi ? "Phòng" : "Room"}</span>
-              </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={shownTab === "chat"}
+              aria-label="Chat"
+              className={cx(styles.tabBtn, shownTab === "chat" && styles.tabBtnActive)}
+              onClick={() => setTab("chat")}
+            >
+              <MessageSquare aria-hidden />
+              <span>Chat</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={shownTab === "people"}
+              aria-label="People"
+              className={cx(styles.tabBtn, shownTab === "people" && styles.tabBtnActive)}
+              onClick={() => setTab("people")}
+            >
+              <Users aria-hidden />
+              <span>People</span>
+              <span className={styles.tabCount}>{watch.members.length}</span>
+              {watch.isHost && watch.pendingRequests.length > 0 && (
+                <span className={styles.pendingDot} data-testid="pending-requests-badge">
+                  {watch.pendingRequests.length}
+                </span>
+              )}
+            </button>
+              {tabs.includes("room") && (
+                <button
+              type="button"
+              role="tab"
+              aria-selected={shownTab === "room"}
+              className={cx(styles.tabBtn, shownTab === "room" && styles.tabBtnActive)}
+              onClick={() => setTab("room")}
+            >
+              <Settings aria-hidden />
+              <span>{vi ? "Phòng" : "Room"}</span>
+            </button>
+              )}
             </div>
+          )}
 
-            {tab === "chat" && (
-              <div className={styles.panelBody} role="tabpanel" aria-label="Chat">
-                <div
-                  ref={chatLogRef}
-                  className={styles.chatLog}
-                  role="log"
-                  aria-live="polite"
-                  aria-label="Chat messages"
-                  onScroll={(e) => {
-                    chatAtBottomRef.current = isNearBottom(e.currentTarget);
-                  }}
-                >
-                  {watch.messages.length === 0 ? (
-                    <p className={styles.chatEmpty}>
-                      No messages yet. Say hi or send a reaction below!
-                    </p>
-                  ) : (
-                    watch.messages.map((msg) => {
-                      const own = msg.user_id === user?.id;
-                      return (
-                        <div key={msg.id} className={cx(styles.chatMsg, own && styles.chatMsgOwn)}>
-                          <div className={styles.chatMeta}>
-                            <span className={styles.chatAuthor}>{msg.username}</span>
-                            <span className={styles.chatTime}>{formatShortTime(msg.sent_at_ms)}</span>
-                          </div>
-                          <p className={styles.chatText}>{msg.text}</p>
+          {shownTab === "chat" && (
+            <div className={styles.panelBody} role="tabpanel" aria-label="Chat">
+              <div
+                ref={chatLogRef}
+                className={styles.chatLog}
+                role="log"
+                aria-live="polite"
+                aria-label="Chat messages"
+                onScroll={(e) => {
+                  chatAtBottomRef.current = isNearBottom(e.currentTarget);
+                }}
+              >
+                {watch.messages.length === 0 ? (
+                  <p className={styles.chatEmpty}>
+                    No messages yet. Say hi or send a reaction below!
+                  </p>
+                ) : (
+                  watch.messages.map((msg) => {
+                    const own = msg.user_id === myId;
+                    return (
+                      <div
+                        key={msg.id}
+                        className={cx(
+                          styles.chatMsg,
+                          own && styles.chatMsgOwn,
+                          watch.messageJustArrived(msg.id) && styles.chatMsgPop,
+                        )}
+                      >
+                        <div className={styles.chatMeta}>
+                          <span className={styles.chatAuthor}>{msg.username}</span>
+                          {isLinkGuest(msg.user_id) && (
+                            <span className={styles.guestTag}>{vi ? "khách" : "guest"}</span>
+                          )}
+                          <span className={styles.chatTime}>{formatShortTime(msg.sent_at_ms)}</span>
                         </div>
-                      );
-                    })
-                  )}
-                </div>
-
-                <div className={styles.reactionBar} role="group" aria-label="Quick reactions">
-                  {ROOM_REACTION_EMOJIS.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      className={styles.reactionBtn}
-                      aria-label={`React ${emoji}`}
-                      onClick={() => watch.sendReaction(emoji)}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-
-                <form className={styles.chatForm} onSubmit={handleSendChat}>
-                  <input
-                    type="text"
-                    className={styles.chatInput}
-                    value={chatInput}
-                    maxLength={500}
-                    placeholder="Send a message…"
-                    aria-label="Chat message"
-                    onChange={(e) => setChatInput(e.target.value)}
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    variant="primary"
-                    className={styles.sendBtn}
-                    icon={Send}
-                    aria-label="Send message"
-                    disabled={!chatInput.trim()}
-                  >
-                    Send
-                  </Button>
-                </form>
-              </div>
-            )}
-
-            {tab === "people" && (
-              <div className={styles.scrollPanel} role="tabpanel" aria-label="People">
-                {watch.isHost && watch.pendingRequests.length > 0 && (
-                  <section className={styles.sideSection} aria-label="Join requests">
-                    <div className={styles.sideLabel}>
-                      <span>Join Requests</span>
-                      <Badge tone="warning">{watch.pendingRequests.length}</Badge>
-                    </div>
-                    <ul className={styles.memberList}>
-                      {watch.pendingRequests.map((req) => (
-                        <li key={req.user_id} className={styles.memberRow}>
-                          <div className={styles.memberIdentity}>
-                            <span className={styles.memberName}>{req.username}</span>
-                          </div>
-                          <div className={styles.memberActions}>
-                            <Button
-                              size="sm"
-                              variant="primary"
-                              icon={Check}
-                              disabled={busyAction}
-                              aria-label={`Accept ${req.username}`}
-                              onClick={() => void handleAcceptRequest(req.user_id)}
-                            >
-                              Accept
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              icon={X}
-                              disabled={busyAction}
-                              aria-label={`Decline ${req.username}`}
-                              onClick={() => void handleDeclineRequest(req.user_id)}
-                            >
-                              Decline
-                            </Button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
+                        <p className={styles.chatText}>{msg.text}</p>
+                      </div>
+                    );
+                  })
                 )}
+              </div>
 
-                <section className={styles.sideSection} aria-label="Participants">
+              <div className={styles.reactionBar} role="group" aria-label="Quick reactions">
+                {ROOM_REACTION_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    className={styles.reactionBtn}
+                    aria-label={`React ${emoji}`}
+                    onClick={() => watch.sendReaction(emoji)}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+
+              <form className={styles.chatForm} onSubmit={handleSendChat}>
+                <input
+                  type="text"
+                  className={styles.chatInput}
+                  value={chatInput}
+                  maxLength={500}
+                  placeholder="Send a message…"
+                  aria-label="Chat message"
+                  onChange={(e) => setChatInput(e.target.value)}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="primary"
+                  className={styles.sendBtn}
+                  icon={Send}
+                  aria-label="Send message"
+                  disabled={!chatInput.trim()}
+                >
+                  Send
+                </Button>
+              </form>
+            </div>
+          )}
+
+          {shownTab === "people" && (
+            <div className={styles.scrollPanel} role="tabpanel" aria-label="People">
+              {watch.isHost && watch.pendingRequests.length > 0 && (
+                <section className={styles.sideSection} aria-label="Join requests">
                   <div className={styles.sideLabel}>
-                    <span>Connected</span>
-                    <span>{watch.members.length}</span>
+                    <span>Join Requests</span>
+                    <Badge tone="warning">{watch.pendingRequests.length}</Badge>
                   </div>
                   <ul className={styles.memberList}>
-                    {watch.members.map((member) => (
-                      <li key={member.user_id} className={styles.memberRow}>
+                    {watch.pendingRequests.map((req) => (
+                      <li key={req.user_id} className={styles.memberRow}>
                         <div className={styles.memberIdentity}>
-                          <span className={styles.onlineDot} aria-hidden />
-                          <span className={styles.memberName}>
-                            {member.username}
-                            {member.user_id === user?.id ? " (you)" : ""}
-                          </span>
-                          {member.is_host && (
-                            <Badge tone="accent" icon={Crown}>
-                              Host
-                            </Badge>
+                          <span className={styles.memberName}>{req.username}</span>
+                          {isLinkGuest(req.user_id) && (
+                            <span className={styles.guestTag}>{vi ? "khách" : "guest"}</span>
                           )}
                         </div>
                         <div className={styles.memberActions}>
-                          <span
-                            className={styles.voiceSlot}
-                            title={member.voice.joined ? (member.voice.muted ? "Voice muted" : "Voice active") : "Voice off"}
-                            aria-label="Voice status"
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            icon={Check}
+                            disabled={busyAction}
+                            aria-label={`Accept ${req.username}`}
+                            onClick={() => void handleAcceptRequest(req.user_id)}
                           >
-                            <MicOff aria-hidden />
-                          </span>
-                          {watch.isHost && !member.is_host && (
-                            <>
-                              <button
-                                type="button"
-                                className={styles.miniIconBtn}
-                                title={`Make ${member.username} host`}
-                                aria-label={`Make ${member.username} host`}
-                                disabled={busyAction}
-                                onClick={() => void handleTransferHost(member.user_id)}
-                              >
-                                <Crown aria-hidden />
-                              </button>
-                              <button
-                                type="button"
-                                className={cx(styles.miniIconBtn, styles.miniDangerBtn)}
-                                title={`Kick ${member.username}`}
-                                aria-label={`Kick ${member.username}`}
-                                disabled={busyAction}
-                                onClick={() => void handleKickMember(member.user_id)}
-                              >
-                                <UserMinus aria-hidden />
-                              </button>
-                            </>
-                          )}
+                            Accept
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            icon={X}
+                            disabled={busyAction}
+                            aria-label={`Decline ${req.username}`}
+                            onClick={() => void handleDeclineRequest(req.user_id)}
+                          >
+                            Decline
+                          </Button>
                         </div>
                       </li>
                     ))}
                   </ul>
                 </section>
-              </div>
-            )}
+              )}
 
-            {tab === "room" && room && (
-              <div className={styles.scrollPanel} role="tabpanel" aria-label={vi ? "Tùy chọn phòng" : "Room controls"}>
-                {(Boolean(room.invite_code) || room.visibility === "public") && (
-                  <section className={styles.sideSection}>
-                    <span className={styles.sideLabel}>{vi ? "Liên kết mời" : "Invite link"}</span>
-                    <div className={styles.settingCard}>
+              <section className={styles.sideSection} aria-label="Participants">
+                <div className={styles.sideLabel}>
+                  <span>Connected</span>
+                  <span>{watch.members.length}</span>
+                </div>
+                <ul className={styles.memberList}>
+                  {watch.members.map((member) => (
+                    <li key={member.user_id} className={styles.memberRow}>
+                      <div className={styles.memberIdentity}>
+                        <span className={styles.onlineDot} aria-hidden />
+                        <span className={styles.memberName}>
+                          {member.username}
+                          {member.user_id === myId ? " (you)" : ""}
+                        </span>
+                        {isLinkGuest(member.user_id) && (
+                          <span className={styles.guestTag}>{vi ? "khách" : "guest"}</span>
+                        )}
+                        {member.is_host && (
+                          <Badge tone="accent" icon={Crown}>
+                            Host
+                          </Badge>
+                        )}
+                      </div>
+                      <div className={styles.memberActions}>
+                        <span
+                          className={styles.voiceSlot}
+                          title={member.voice.joined ? (member.voice.muted ? "Voice muted" : "Voice active") : "Voice off"}
+                          aria-label="Voice status"
+                        >
+                          <MicOff aria-hidden />
+                        </span>
+                        {watch.isHost && !member.is_host && (
+                          <>
+                            {!isLinkGuest(member.user_id) && (
+                              <button
+                              type="button"
+                              className={styles.miniIconBtn}
+                              title={`Make ${member.username} host`}
+                              aria-label={`Make ${member.username} host`}
+                              disabled={busyAction}
+                              onClick={() => void handleTransferHost(member.user_id)}
+                            >
+                              <Crown aria-hidden />
+                            </button>
+                            )}
+                            <button
+                              type="button"
+                              className={cx(styles.miniIconBtn, styles.miniDangerBtn)}
+                              title={`Kick ${member.username}`}
+                              aria-label={`Kick ${member.username}`}
+                              disabled={busyAction}
+                              onClick={() => void handleKickMember(member.user_id)}
+                            >
+                              <UserMinus aria-hidden />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          )}
+
+          {shownTab === "room" && room && (
+            <div className={styles.scrollPanel} role="tabpanel" aria-label={vi ? "Tùy chọn phòng" : "Room controls"}>
+              {(Boolean(room.invite_code) || room.visibility === "public") && (
+                <section className={styles.sideSection}>
+                  <span className={styles.sideLabel}>{vi ? "Liên kết mời" : "Invite link"}</span>
+                  <div className={styles.settingCard}>
+                    <p className={styles.mutedText}>
+                      {vi ? "Gửi liên kết cho bạn bè trên máy chủ để họ tham gia trực tiếp." : "Share this link with friends on the server to let them join directly."}
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={copiedInvite ? Check : Copy}
+                      onClick={() => void handleCopyInvite()}
+                      aria-label={vi ? "Sao chép liên kết mời vào phòng" : "Copy room invite link"}
+                    >
+                      {copiedInvite ? (vi ? "Đã sao chép!" : "Invite link copied!") : (vi ? "Sao chép liên kết" : "Copy Invite Link")}
+                    </Button>
+                  </div>
+                </section>
+              )}
+
+              {watch.isHost && (
+                <section className={styles.sideSection}>
+                  <span className={styles.sideLabel}>{vi ? "Mời bạn bè" : "Invite friends"}</span>
+                  <div className={styles.settingCard}>
+                    {invitableFriends.length > 0 ? (
+                      <ul className={styles.memberList}>
+                        {invitableFriends.map((friend) => (
+                          <li key={friend.user_id} className={styles.memberRow}>
+                            <span className={styles.memberName}>
+                              {friend.username} (#{friend.user_id})
+                            </span>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              icon={UserPlus}
+                              disabled={busyAction}
+                              aria-label={vi ? `Mời ${friend.username} vào phòng` : `Invite ${friend.username} to room`}
+                              onClick={() => void handleInviteUserIds([friend.user_id])}
+                            >
+                              {vi ? "Mời" : "Invite"}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
                       <p className={styles.mutedText}>
-                        {vi ? "Gửi liên kết cho bạn bè trên máy chủ để họ tham gia trực tiếp." : "Share this link with friends on the server to let them join directly."}
+                        {vi ? "Không còn bạn bè nào để mời." : "All your accepted friends are already here or none added yet."}
                       </p>
+                    )}
+
+                    <form className={styles.inlineRow} onSubmit={(e) => void handleInviteByIdSubmit(e)}>
+                      <input
+                        type="number"
+                        min={1}
+                        step={1}
+                        className={styles.chatInput}
+                        value={inviteIdInput}
+                        onChange={(e) => setInviteIdInput(e.target.value)}
+                        placeholder={vi ? "ID người dùng" : "User ID"}
+                        aria-label={vi ? "Mời bằng ID người dùng" : "Invite user by ID"}
+                        disabled={busyAction}
+                      />
+                      <Button type="submit" size="sm" variant="primary" disabled={busyAction}>
+                        {vi ? "Mời" : "Invite"}
+                      </Button>
+                    </form>
+                  </div>
+                </section>
+              )}
+
+              <section className={styles.sideSection}>
+                <span className={styles.sideLabel}>{vi ? "Cài đặt phòng" : "Room settings"}</span>
+                <div className={styles.settingCard}>
+                  <div className={styles.settingRow}>
+                    <span>{vi ? "Quyền truy cập" : "Visibility"}</span>
+                    {watch.isHost ? (
                       <Button
                         size="sm"
                         variant="secondary"
-                        icon={copiedInvite ? Check : Copy}
-                        onClick={() => void handleCopyInvite()}
-                        aria-label={vi ? "Sao chép liên kết mời vào phòng" : "Copy room invite link"}
+                        icon={room.visibility === "public" ? Globe : Lock}
+                        disabled={busyAction}
+                        aria-label={vi ? "Đổi quyền truy cập phòng" : "Toggle room visibility"}
+                        onClick={() =>
+                          void handlePatchSettings({
+                            visibility: room.visibility === "public" ? "invite" : "public",
+                          })
+                        }
                       >
-                        {copiedInvite ? (vi ? "Đã sao chép!" : "Invite link copied!") : (vi ? "Sao chép liên kết" : "Copy Invite Link")}
+                        {visibilityLabel}
                       </Button>
-                    </div>
-                  </section>
-                )}
+                    ) : (
+                      <Badge tone={room.visibility === "public" ? "glow" : "accent"}>
+                        {visibilityLabel}
+                      </Badge>
+                    )}
+                  </div>
 
-                {watch.isHost && (
-                  <section className={styles.sideSection}>
-                    <span className={styles.sideLabel}>{vi ? "Mời bạn bè" : "Invite friends"}</span>
-                    <div className={styles.settingCard}>
-                      {invitableFriends.length > 0 ? (
-                        <ul className={styles.memberList}>
-                          {invitableFriends.map((friend) => (
-                            <li key={friend.user_id} className={styles.memberRow}>
-                              <span className={styles.memberName}>
-                                {friend.username} (#{friend.user_id})
-                              </span>
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                icon={UserPlus}
-                                disabled={busyAction}
-                                aria-label={vi ? `Mời ${friend.username} vào phòng` : `Invite ${friend.username} to room`}
-                                onClick={() => void handleInviteUserIds([friend.user_id])}
-                              >
-                                {vi ? "Mời" : "Invite"}
-                              </Button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className={styles.mutedText}>
-                          {vi ? "Không còn bạn bè nào để mời." : "All your accepted friends are already here or none added yet."}
-                        </p>
-                      )}
+                  <label className={styles.settingRow}>
+                    <span>{vi ? "Cho phép mọi người điều khiển" : "Anyone can control playback"}</span>
+                    <input
+                      type="checkbox"
+                      checked={room.allow_guest_control}
+                      disabled={!watch.isHost || busyAction}
+                      onChange={(e) =>
+                        void handlePatchSettings({ allow_guest_control: e.target.checked })
+                      }
+                    />
+                  </label>
+                </div>
+              </section>
 
-                      <form className={styles.inlineRow} onSubmit={(e) => void handleInviteByIdSubmit(e)}>
-                        <input
-                          type="number"
-                          min={1}
-                          step={1}
-                          className={styles.chatInput}
-                          value={inviteIdInput}
-                          onChange={(e) => setInviteIdInput(e.target.value)}
-                          placeholder={vi ? "ID người dùng" : "User ID"}
-                          aria-label={vi ? "Mời bằng ID người dùng" : "Invite user by ID"}
-                          disabled={busyAction}
-                        />
-                        <Button type="submit" size="sm" variant="primary" disabled={busyAction}>
-                          {vi ? "Mời" : "Invite"}
-                        </Button>
-                      </form>
-                    </div>
-                  </section>
-                )}
-
+              {watch.canControl && libraryItems.length > 0 && (
                 <section className={styles.sideSection}>
-                  <span className={styles.sideLabel}>{vi ? "Cài đặt phòng" : "Room settings"}</span>
+                  <span className={styles.sideLabel}>{vi ? "Đổi phim hoặc tập phim" : "Switch movie or episode"}</span>
                   <div className={styles.settingCard}>
-                    <div className={styles.settingRow}>
-                      <span>{vi ? "Quyền truy cập" : "Visibility"}</span>
-                      {watch.isHost ? (
+                    <RoomMediaPicker
+                      items={libraryItems}
+                      selected={selectedItem}
+                      progressById={library?.progressById}
+                      onChange={setSelectedMediaId}
+                      onClear={() => {
+                        setSelectedMediaId("");
+                        if (activeMediaId) watch.sendChangeMedia("", 0);
+                      }}
+                    />
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={Film}
+                      disabled={!selectedItem || selectedMediaId === activeMediaId}
+                      onClick={() => watch.sendChangeMedia(selectedMediaId, 0)}
+                    >
+                      {vi ? "Chuyển sang phim đã chọn" : "Switch title"}
+                    </Button>
+                  </div>
+                </section>
+              )}
+
+              {roomActionMsg && (
+                <p className={roomActionMsg.ok ? styles.feedbackOk : styles.feedbackErr} role="status">
+                  {roomActionMsg.text}
+                </p>
+              )}
+
+              {watch.isHost && (
+                <section className={styles.sideSection}>
+                  {!confirmClose ? (
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      icon={Trash2}
+                      disabled={busyAction}
+                      onClick={() => setConfirmClose(true)}
+                    >
+                      {vi ? "Đóng phòng" : "Close Room"}
+                    </Button>
+                  ) : (
+                    <div className={styles.confirmBox} role="alertdialog" aria-label={vi ? "Xác nhận đóng phòng" : "Confirm close room"}>
+                      <span>{vi ? "Đóng phòng ngay cho tất cả mọi người?" : "Close this room for everyone right now?"}</span>
+                      <div className={styles.inlineRow}>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          icon={Trash2}
+                          disabled={busyAction}
+                          onClick={() => void handleCloseRoom()}
+                        >
+                          {vi ? "Đóng phòng" : "Confirm close"}
+                        </Button>
                         <Button
                           size="sm"
                           variant="secondary"
-                          icon={room.visibility === "public" ? Globe : Lock}
                           disabled={busyAction}
-                          aria-label={vi ? "Đổi quyền truy cập phòng" : "Toggle room visibility"}
-                          onClick={() =>
-                            void handlePatchSettings({
-                              visibility: room.visibility === "public" ? "invite" : "public",
-                            })
-                          }
+                          onClick={() => setConfirmClose(false)}
                         >
-                          {visibilityLabel}
+                          Cancel
                         </Button>
-                      ) : (
-                        <Badge tone={room.visibility === "public" ? "glow" : "accent"}>
-                          {visibilityLabel}
-                        </Badge>
-                      )}
-                    </div>
-
-                    <label className={styles.settingRow}>
-                      <span>{vi ? "Cho phép mọi người điều khiển" : "Anyone can control playback"}</span>
-                      <input
-                        type="checkbox"
-                        checked={room.allow_guest_control}
-                        disabled={!watch.isHost || busyAction}
-                        onChange={(e) =>
-                          void handlePatchSettings({ allow_guest_control: e.target.checked })
-                        }
-                      />
-                    </label>
-                  </div>
-                </section>
-
-                {watch.canControl && libraryItems.length > 0 && (
-                  <section className={styles.sideSection}>
-                    <span className={styles.sideLabel}>{vi ? "Đổi phim hoặc tập phim" : "Switch movie or episode"}</span>
-                    <div className={styles.settingCard}>
-                      <RoomMediaPicker
-                        items={libraryItems}
-                        selected={selectedItem}
-                        progressById={library?.progressById}
-                        onChange={setSelectedMediaId}
-                        onClear={() => {
-                          setSelectedMediaId("");
-                          if (activeMediaId) watch.sendChangeMedia("", 0);
-                        }}
-                      />
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={Film}
-                        disabled={!selectedItem || selectedMediaId === activeMediaId}
-                        onClick={() => watch.sendChangeMedia(selectedMediaId, 0)}
-                      >
-                        {vi ? "Chuyển sang phim đã chọn" : "Switch title"}
-                      </Button>
-                    </div>
-                  </section>
-                )}
-
-                {roomActionMsg && (
-                  <p className={roomActionMsg.ok ? styles.feedbackOk : styles.feedbackErr} role="status">
-                    {roomActionMsg.text}
-                  </p>
-                )}
-
-                {watch.isHost && (
-                  <section className={styles.sideSection}>
-                    {!confirmClose ? (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        icon={Trash2}
-                        disabled={busyAction}
-                        onClick={() => setConfirmClose(true)}
-                      >
-                        {vi ? "Đóng phòng" : "Close Room"}
-                      </Button>
-                    ) : (
-                      <div className={styles.confirmBox} role="alertdialog" aria-label={vi ? "Xác nhận đóng phòng" : "Confirm close room"}>
-                        <span>{vi ? "Đóng phòng ngay cho tất cả mọi người?" : "Close this room for everyone right now?"}</span>
-                        <div className={styles.inlineRow}>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            icon={Trash2}
-                            disabled={busyAction}
-                            onClick={() => void handleCloseRoom()}
-                          >
-                            {vi ? "Đóng phòng" : "Confirm close"}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={busyAction}
-                            onClick={() => setConfirmClose(false)}
-                          >
-                            Cancel
-                          </Button>
-                        </div>
                       </div>
-                    )}
-                  </section>
-                )}
-              </div>
-            )}
-          </aside>
-        )}
+                    </div>
+                  )}
+                </section>
+              )}
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

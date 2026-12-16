@@ -28,7 +28,10 @@ import type {
   PersonDetailResponse,
   ProgressResponse,
   RescanResponse,
+  RoomGuestJoinResponse,
+  RoomGuestPreview,
   RoomListItem,
+  RoomMediaResponse,
   RoomNotifications,
   RoomView,
   SeekSessionResponse,
@@ -206,6 +209,16 @@ export const httpApi: AureoleApi = {
       method: "POST",
       json: inviteCode ? { invite_code: inviteCode } : {},
     }),
+  roomGuestPreview: (roomId, inviteCode, signal) => {
+    const suffix = inviteCode ? `?invite=${id(inviteCode)}` : "";
+    return apiFetch<RoomGuestPreview>(`/api/rooms/${id(roomId)}/guest${suffix}`, { signal });
+  },
+  joinRoomAsGuest: (roomId, name, inviteCode) =>
+    apiFetch<RoomGuestJoinResponse>(`/api/rooms/${id(roomId)}/guest`, {
+      method: "POST",
+      json: inviteCode ? { name, invite_code: inviteCode } : { name },
+    }),
+  roomMedia: (roomId, signal) => apiFetch<RoomMediaResponse>(`/api/rooms/${id(roomId)}/media`, { signal }),
   inviteToRoom: (roomId, userIds) =>
     apiFetch<void>(`/api/rooms/${id(roomId)}/invites`, { method: "POST", json: { user_ids: userIds } }),
   acceptRoomRequest: (roomId, userId) =>

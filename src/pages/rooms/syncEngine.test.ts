@@ -6,7 +6,10 @@ import {
   projectTargetPosition,
   SEEK_COOLDOWN_MS,
   SEEK_IN_FLIGHT_TIMEOUT_MS,
+  STEADY_CONFIRM_MS,
+  STEADY_SEEK_COOLDOWN_MS,
   SyncController,
+  type SyncDecision,
   type SyncPlaybackState,
 } from "./syncEngine.ts";
 
@@ -103,48 +106,48 @@ describe("computeLeadCompensatedTarget", () => {
 });
 
 describe("SyncController drift tiers & hysteresis", () => {
-  it("does nothing inside <0.5s micro-drift deadzone", () => {
+  it("does nothing inside <0.25s micro-drift deadzone", () => {
     const estimator = new ClockOffsetEstimator();
     estimator.recordSample(10_000, 10_010, 10_020); // offset 0, rtt 20ms
     const ctrl = new SyncController();
     ctrl.reset(makeState({ position_secs: 100, updated_at_ms: 10_000 }));
 
     const decision = ctrl.evaluateDrift(
-      { currentTime: 99.65, paused: false, readyState: 4, playbackRate: 1, duration: 3600 },
+      { currentTime: 99.82, paused: false, readyState: 4, playbackRate: 1, duration: 3600 },
       10_000,
       estimator,
     );
     assert.equal(decision.action, "none");
   });
 
-  it("nudges rate to 1.04/0.96 for 0.8s drift, 1.08/0.92 for 1.8s drift, and restores 1.0 at <0.2s", () => {
+  it("nudges rate to 1.05/0.95 for 0.6s drift, 1.12/0.88 for 1.8s unbuffered drift, and restores 1.0 at <0.08s", () => {
     const estimator = new ClockOffsetEstimator();
     estimator.recordSample(10_000, 10_010, 10_020); // offset 0
     const ctrl = new SyncController();
     ctrl.reset(makeState({ position_secs: 100, updated_at_ms: 10_000 }));
 
-    // Behind by 0.8s -> 1.04x
+    // Behind by 0.6s -> 1.05x
     const behindGentle = ctrl.evaluateDrift(
-      { currentTime: 99.2, paused: false, readyState: 4, playbackRate: 1, duration: 3600 },
+      { currentTime: 99.4, paused: false, readyState: 4, playbackRate: 1, duration: 3600 },
       10_000,
       estimator,
     );
     assert.equal(behindGentle.action, "rate");
-    assert.equal(behindGentle.playbackRate, 1.04);
+    assert.equal(behindGentle.playbackRate, 1.05);
     assert.equal(ctrl.getIsRateAdjusting(), true);
 
-    // Still at 0.35s drift (between 0.2s hysteresis and 0.5s deadzone) -> keeps catching up!
+    // Still at 0.15s drift (between 0.08s hysteresis and 0.25s deadzone) -> keeps catching up!
     const hysteresisHold = ctrl.evaluateDrift(
-      { currentTime: 99.65, paused: false, readyState: 4, playbackRate: 1.04, duration: 3600 },
+      { currentTime: 99.85, paused: false, readyState: 4, playbackRate: 1.05, duration: 3600 },
       10_000,
       estimator,
     );
     assert.equal(hysteresisHold.action, "none");
     assert.equal(ctrl.getIsRateAdjusting(), true);
 
-    // Caught up to 0.15s (< 0.2s) -> restores 1.0x!
+    // Caught up to 0.05s (< 0.08s) -> restores 1.0x!
     const restored = ctrl.evaluateDrift(
-      { currentTime: 99.85, paused: false, readyState: 4, playbackRate: 1.04, duration: 3600 },
+      { currentTime: 99.95, paused: false, readyState: 4, playbackRate: 1.05, duration: 3600 },
       10_000,
       estimator,
     );
@@ -152,32 +155,56 @@ describe("SyncController drift tiers & hysteresis", () => {
     assert.equal(restored.playbackRate, 1);
     assert.equal(ctrl.getIsRateAdjusting(), false);
 
-    // Ahead by 0.8s -> 0.96x
+    // Ahead by 0.6s -> 0.95x
     const aheadGentle = ctrl.evaluateDrift(
-      { currentTime: 100.8, paused: false, readyState: 4, playbackRate: 1, duration: 3600 },
+      { currentTime: 100.6, paused: false, readyState: 4, playbackRate: 1, duration: 3600 },
       10_000,
       estimator,
     );
     assert.equal(aheadGentle.action, "rate");
-    assert.equal(aheadGentle.playbackRate, 0.96);
+    assert.equal(aheadGentle.playbackRate, 0.95);
 
-    // Behind by 1.8s -> 1.08x
+    // Behind by 1.8s (unbuffered) -> 1.12x
     const behindFast = ctrl.evaluateDrift(
-      { currentTime: 98.2, paused: false, readyState: 4, playbackRate: 0.96, duration: 3600 },
+      { currentTime: 98.2, paused: false, readyState: 4, playbackRate: 0.95, duration: 3600 },
       10_000,
       estimator,
     );
     assert.equal(behindFast.action, "rate");
-    assert.equal(behindFast.playbackRate, 1.08);
+    assert.equal(behindFast.playbackRate, 1.12);
 
-    // Ahead by 1.8s -> 0.92x
+    // Ahead by 1.8s (unbuffered) -> 0.88x
     const aheadFast = ctrl.evaluateDrift(
-      { currentTime: 101.8, paused: false, readyState: 4, playbackRate: 1.08, duration: 3600 },
+      { currentTime: 101.8, paused: false, readyState: 4, playbackRate: 1.12, duration: 3600 },
       10_000,
       estimator,
     );
     assert.equal(aheadFast.action, "rate");
-    assert.equal(aheadFast.playbackRate, 0.92);
+    assert.equal(aheadFast.playbackRate, 0.88);
+  });
+
+  it("snaps immediately inside MSE buffer for >1.0s drift when target is already buffered with headroom", () => {
+    const estimator = new ClockOffsetEstimator();
+    estimator.recordSample(10_000, 10_010, 10_020); // offset 0, rtt 20ms -> lead 0.01s
+    const ctrl = new SyncController();
+    ctrl.reset(makeState({ position_secs: 100, updated_at_ms: 10_000 }));
+
+    // 1.6s behind, and [95..110] is already in MSE RAM -> instant seek instead of 14s rate crawl!
+    const snap = ctrl.evaluateDrift(
+      {
+        currentTime: 98.4,
+        paused: false,
+        readyState: 4,
+        playbackRate: 1,
+        duration: 3600,
+        bufferedRanges: [[95, 110]],
+      },
+      10_000,
+      estimator,
+    );
+    assert.equal(snap.action, "seek");
+    assert.equal(snap.reason, "buffered_drift_seek");
+    assert.ok(Math.abs((snap.targetSecs ?? 0) - 100.01) < 0.01);
   });
 
   it("hard-seeks with RTT lead compensation for >2.5s drift and enforces 2500ms seek cooldown", () => {
@@ -577,3 +604,165 @@ describe("movie-night journeys", () => {
   });
 });
 
+
+describe("steady sync (iPhone Safari: never touch the speed)", () => {
+  const playing = (currentTime: number, playbackRate = 1) => ({
+    currentTime,
+    paused: false,
+    readyState: 4,
+    playbackRate,
+    duration: 3600,
+    bufferedRanges: [[90, 130]] as Array<[number, number]>,
+  });
+
+  it("leaves sub-second drift alone and jumps once a 1.8s drift has lasted 1.5s", () => {
+    const estimator = new ClockOffsetEstimator();
+    estimator.recordSample(10_000, 10_010, 10_020); // offset 0, rtt 20ms -> lead 0.01s
+    const ctrl = new SyncController({ steady: true });
+    ctrl.reset(makeState({ position_secs: 100, updated_at_ms: 10_000 }));
+
+    // 0.6s behind: the default controller would play at 1.05x. Steady leaves it.
+    assert.equal(ctrl.evaluateDrift(playing(99.4), 10_000, estimator).action, "none");
+
+    // 1.8s behind (1.12x by default, a buffered snap too): steady waits for it to last.
+    const t0 = 20_000;
+    const at = (ms: number) => playing(100 + (ms - 10_000) / 1000 - 1.8);
+    const early = ctrl.evaluateDrift(at(t0), t0, estimator);
+    assert.equal(early.action, "none");
+    assert.equal(early.reason, "drift_confirming");
+    assert.equal(ctrl.evaluateDrift(at(t0 + 1_000), t0 + 1_000, estimator).action, "none");
+    const jump = ctrl.evaluateDrift(at(t0 + STEADY_CONFIRM_MS), t0 + STEADY_CONFIRM_MS, estimator);
+    assert.equal(jump.action, "seek");
+    assert.equal(jump.reason, "steady_drift_seek");
+    assert.equal(jump.playbackRate, 1);
+    assert.ok(Math.abs((jump.targetSecs ?? 0) - (100 + (t0 + STEADY_CONFIRM_MS - 10_000) / 1000 + 0.01)) < 0.001);
+  });
+
+  it("puts a leftover catch-up speed back to the room's and never sets another", () => {
+    const estimator = new ClockOffsetEstimator();
+    estimator.recordSample(10_000, 10_010, 10_020);
+    const ctrl = new SyncController({ steady: true });
+    ctrl.reset(makeState({ position_secs: 100, updated_at_ms: 10_000 }));
+    const restore = ctrl.evaluateDrift(playing(98.2, 1.12), 10_000, estimator);
+    assert.equal(restore.action, "rate");
+    assert.equal(restore.playbackRate, 1);
+    for (const drift of [0.3, 0.6, 0.9, 1.2, 1.8, 2.4, -0.6, -1.8, 5]) {
+      const d = ctrl.evaluateDrift(playing(100 - drift), 10_000, estimator);
+      assert.notEqual(d.action, "rate", `drift ${drift}s must not change the speed`);
+    }
+  });
+
+  it("ignores a reading that crosses the tolerance for under 1.5s", () => {
+    const estimator = new ClockOffsetEstimator();
+    estimator.recordSample(10_000, 10_010, 10_020);
+    const ctrl = new SyncController({ steady: true });
+    ctrl.reset(makeState({ position_secs: 100, updated_at_ms: 10_000 }));
+    const pos = (ms: number, off: number) => playing(100 + (ms - 10_000) / 1000 - off);
+    for (let ms = 10_000; ms < 20_000; ms += 500) {
+      // Every third reading spikes to 1.1s behind, the others sit at 0.2s.
+      const off = (ms / 500) % 3 === 0 ? 1.1 : 0.2;
+      const d = ctrl.evaluateDrift(pos(ms, off), ms, estimator);
+      assert.equal(d.action, "none", `spike at ${ms}ms must not jump`);
+    }
+  });
+
+  it("jumps at most once per 8s, counted from when the last jump landed, and aims ahead by its lag", () => {
+    const estimator = new ClockOffsetEstimator();
+    estimator.recordSample(10_000, 10_010, 10_020);
+    const ctrl = new SyncController({ steady: true });
+    ctrl.reset(makeState({ position_secs: 100, updated_at_ms: 10_000 }));
+    const behind = (ms: number, off: number) => playing(100 + (ms - 10_000) / 1000 - off);
+
+    ctrl.evaluateDrift(behind(10_000, 2), 10_000, estimator);
+    const first = ctrl.evaluateDrift(behind(11_500, 2), 11_500, estimator);
+    assert.equal(first.action, "seek");
+    ctrl.markSeekStart(11_500);
+    ctrl.markSeekComplete(12_100); // this phone's jump took 0.6s
+
+    // Landed 0.9s behind (it played on while decoding): still past tolerance, but cooling down.
+    for (let ms = 12_500; ms < 12_100 + STEADY_SEEK_COOLDOWN_MS; ms += 500) {
+      assert.equal(ctrl.evaluateDrift(behind(ms, 0.9), ms, estimator).action, "none", `${ms}ms`);
+    }
+    const second = ctrl.evaluateDrift(behind(20_100, 0.9), 20_100, estimator);
+    assert.equal(second.action, "seek");
+    // Aims 0.6s (the measured lag) + 0.01s (RTT lead) past the room's position.
+    assert.ok(Math.abs((second.targetSecs ?? 0) - (100 + 10.1 + 0.61)) < 0.001, String(second.targetSecs));
+  });
+
+  it("still follows a host's seek right away", () => {
+    const estimator = new ClockOffsetEstimator();
+    estimator.recordSample(10_000, 10_010, 10_020);
+    const ctrl = new SyncController({ steady: true });
+    ctrl.reset(makeState({ position_secs: 100, updated_at_ms: 10_000, seq: 1 }));
+    const d = ctrl.onServerSync(
+      makeState({ position_secs: 600, updated_at_ms: 10_000, seq: 2 }),
+      "seek",
+      10_000,
+      estimator,
+      playing(100),
+    );
+    assert.equal(d.action, "seek");
+    assert.ok(Math.abs((d.targetSecs ?? 0) - 600.01) < 0.001);
+  });
+
+  /**
+   * Ten minutes on a phone: readings jitter by up to ±0.35s, the phone's clock runs 0.3% slow,
+   * a jump takes 0.5s during which it does not advance, and it plays at whatever speed it is told.
+   */
+  function simulatePhone(ctrl: SyncController) {
+    const estimator = new ClockOffsetEstimator();
+    estimator.recordSample(10_000, 10_010, 10_020);
+    ctrl.reset(makeState({ position_secs: 100, updated_at_ms: 10_000 }));
+    let seed = 7;
+    const noise = () => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return (seed / 2_147_483_648 - 0.5) * 0.7;
+    };
+    let pos = 100;
+    let rate = 1;
+    let seekingUntil = -1;
+    let seekTarget = 0;
+    let rateChanges = 0;
+    let seeks = 0;
+    let worst = 0;
+    for (let ms = 10_000; ms <= 610_000; ms += 500) {
+      if (seekingUntil >= 0 && ms >= seekingUntil) {
+        pos = seekTarget;
+        seekingUntil = -1;
+        ctrl.markSeekComplete(ms);
+      } else if (seekingUntil < 0) {
+        pos += 0.5 * 0.997 * rate;
+      }
+      const room = 100 + (ms - 10_000) / 1000;
+      if (ms > 70_000) worst = Math.max(worst, Math.abs(room - pos));
+      if (seekingUntil >= 0) continue;
+      const d: SyncDecision = ctrl.evaluateDrift(
+        { currentTime: pos + noise(), paused: false, readyState: 4, playbackRate: rate, duration: 3600, bufferedRanges: [[pos - 10, pos + 15]] },
+        ms,
+        estimator,
+      );
+      if (d.playbackRate !== undefined && Math.abs(d.playbackRate - rate) > 0.001) {
+        rate = d.playbackRate;
+        rateChanges += 1;
+      }
+      if (d.action === "seek" && d.targetSecs !== undefined) {
+        seeks += 1;
+        seekTarget = d.targetSecs;
+        seekingUntil = ms + 500;
+        ctrl.markSeekStart(ms);
+      }
+    }
+    return { rateChanges, seeks, worst };
+  }
+
+  it("keeps a jittery, slow-clocked phone in sync for 10 minutes without one speed change", () => {
+    const steady = simulatePhone(new SyncController({ steady: true }));
+    assert.equal(steady.rateChanges, 0);
+    assert.ok(steady.seeks >= 1 && steady.seeks <= 4, `seeks: ${steady.seeks}`);
+    assert.ok(steady.worst < 1.2, `worst drift after the first minute: ${steady.worst.toFixed(2)}s`);
+
+    // The default controller, on the same phone, keeps switching speed: what stuttered.
+    const nudging = simulatePhone(new SyncController());
+    assert.ok(nudging.rateChanges > 40, `default speed changes: ${nudging.rateChanges}`);
+  });
+});

@@ -26,6 +26,8 @@ export interface VideoSnapshot {
   seeking?: boolean;
   /** The video played to its end. Calling play() on it would restart it from 0:00. */
   ended?: boolean;
+  /** Buffered `[startSecs, endSecs]` intervals on the true movie timeline, enabling instant MSE in-buffer snaps. */
+  bufferedRanges?: ReadonlyArray<readonly [number, number]>;
 }
 
 export interface EvaluateDriftOptions {
@@ -46,12 +48,13 @@ export interface SyncDecision {
 
 export const NTP_WINDOW_SIZE = 7;
 export const NTP_MAX_RTT_MS = 10_000;
-export const DRIFT_DEADZONE_SECS = 0.5;
-export const DRIFT_RESTORE_SECS = 0.2;
-export const DRIFT_GENTLE_MAX_SECS = 1.2;
+export const DRIFT_DEADZONE_SECS = 0.25;
+export const DRIFT_RESTORE_SECS = 0.08;
+export const DRIFT_GENTLE_MAX_SECS = 0.9;
+export const DRIFT_BUFFERED_SEEK_SECS = 1.0;
 export const DRIFT_HARD_SEEK_SECS = 2.5;
-export const RATE_GENTLE_DELTA = 0.04;
-export const RATE_FAST_DELTA = 0.08;
+export const RATE_GENTLE_DELTA = 0.05;
+export const RATE_FAST_DELTA = 0.12;
 export const SEEK_COOLDOWN_MS = 2_500;
 export const SEEK_IN_FLIGHT_TIMEOUT_MS = 12_000;
 export const MAX_RTT_LEAD_SECS = 0.35;
@@ -59,12 +62,31 @@ export const DEFAULT_REMOTE_SUPPRESS_MS = 700;
 /** A host this far off the room clock (a stall, the lock screen, a slow seek) follows it like a guest. */
 export const HOST_DIVERGE_SECS = 1.5;
 /**
- * ...until it is back within this, and plays: then it is the room's clock again. Same as
- * the guests' dead zone, so its next heartbeat moves the room too little to nudge anyone.
+ * ...until it is back within this, and plays: then it is the room's clock again.
  */
-export const HOST_RELEASE_SECS = DRIFT_DEADZONE_SECS;
+export const HOST_RELEASE_SECS = 0.45;
 export const HAVE_METADATA = 1;
 export const HAVE_FUTURE_DATA = 3;
+
+/**
+ * Steady sync (iPhone Safari): drift this small is left alone. That player hiccups on every
+ * playback-speed change, so it never catches up by speeding up and only jumps, rarely.
+ */
+export const STEADY_TOLERANCE_SECS = 0.8;
+/** ...and only once the drift has lasted this long, so a jittery reading never jumps it. */
+export const STEADY_CONFIRM_MS = 1_500;
+/** At most one corrective jump per this long, counted from when the last jump landed. */
+export const STEADY_SEEK_COOLDOWN_MS = 8_000;
+/** A jump lands this much later than asked, at most: the room plays on while it decodes. */
+export const STEADY_MAX_SEEK_LAG_SECS = 1;
+
+export interface SyncControllerOptions {
+  /**
+   * Never change the playback speed to follow the room; fix lasting drift with one jump.
+   * For players that stutter on speed changes (iPhone Safari).
+   */
+  steady?: boolean;
+}
 
 interface NtpSample {
   rttMs: number;
@@ -198,6 +220,19 @@ function normalizeRate(rate: number): number {
   return Number.isFinite(rate) && rate > 0 ? rate : 1;
 }
 
+function isBufferedWithHeadroom(
+  ranges: ReadonlyArray<readonly [number, number]> | undefined,
+  targetSecs: number,
+): boolean {
+  if (!ranges) return false;
+  for (const [start, end] of ranges) {
+    if (targetSecs >= start - 0.1 && targetSecs + 0.35 <= end) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Deterministic playback sync state machine for a single Watch Room session.
  *
@@ -207,8 +242,20 @@ function normalizeRate(rate: number): number {
  * - Hard seeks (>2.5s drift) with RTT lead compensation and 2.5s seek cooldown
  * - HLS buffering protection (`readyState < 3` never loops on drift seeks/rate nudges)
  * - Remote action echo suppression window so applied server events never re-emit
+ * - Steady mode (iPhone Safari): no speed changes at all; drift that lasts 1.5s past 0.8s
+ *   gets one jump, aimed ahead by how long this device's jumps take, at most every 8s
  */
 export class SyncController {
+  private readonly steady: boolean;
+  /** When the current over-tolerance drift was first seen (steady mode). */
+  private steadyDriftSinceMs: number | null = null;
+  /** How long this device's recent seeks took, in seconds (steady mode aims this far ahead). */
+  private seekLagSecs = 0;
+
+  constructor(options: SyncControllerOptions = {}) {
+    this.steady = options.steady === true;
+  }
+
   private authoritative: SyncPlaybackState | null = null;
   private lastAppliedSeq = 0;
   private lastSeekAtMs = -Infinity;
@@ -227,6 +274,11 @@ export class SyncController {
     this.isRateAdjusting = false;
     this.hostCatchingUp = false;
     this.suppressEmitUntilMs = 0;
+    this.steadyDriftSinceMs = null;
+  }
+
+  isSteady(): boolean {
+    return this.steady;
   }
 
   /**
@@ -277,6 +329,13 @@ export class SyncController {
 
   markSeekComplete(clientNowMs: number): void {
     if (!Number.isFinite(clientNowMs)) return;
+    if (this.seekInFlight && Number.isFinite(this.seekStartedAtMs)) {
+      const tookSecs = (clientNowMs - this.seekStartedAtMs) / 1000;
+      if (tookSecs >= 0 && tookSecs < SEEK_IN_FLIGHT_TIMEOUT_MS / 1000) {
+        const sample = Math.min(tookSecs, STEADY_MAX_SEEK_LAG_SECS);
+        this.seekLagSecs = this.seekLagSecs > 0 ? (this.seekLagSecs + sample) / 2 : sample;
+      }
+    }
     this.seekInFlight = false;
     this.seekStartedAtMs = -Infinity;
     this.lastSeekAtMs = clientNowMs;
@@ -413,6 +472,47 @@ export class SyncController {
     return this.evaluateDrift(video, clientNowMs, estimator, reason);
   }
 
+  /**
+   * A follower on a player that stutters on speed changes: it plays at the room's speed,
+   * always. Drift past the tolerance that lasts gets one jump, aimed ahead by how long this
+   * device's jumps take, so it lands on the room instead of behind it.
+   */
+  private followSteadily(
+    video: VideoSnapshot,
+    drift: number,
+    targetSecs: number,
+    clientNowMs: number,
+    estimator: ClockOffsetEstimator,
+    baseRate: number,
+    driftSinceMs: number | null,
+  ): SyncDecision {
+    this.isRateAdjusting = false;
+    if (Math.abs(video.playbackRate - baseRate) > 0.001) {
+      return { action: "rate", playbackRate: baseRate, paused: false, driftSecs: drift, reason: "rate_restore" };
+    }
+    if (Math.abs(drift) <= STEADY_TOLERANCE_SECS) {
+      return { action: "none", driftSecs: drift };
+    }
+    const since = driftSinceMs ?? clientNowMs;
+    this.steadyDriftSinceMs = since;
+    if (clientNowMs - since < STEADY_CONFIRM_MS) {
+      return { action: "none", driftSecs: drift, reason: "drift_confirming" };
+    }
+    if (clientNowMs - this.lastSeekAtMs < STEADY_SEEK_COOLDOWN_MS) {
+      return { action: "none", driftSecs: drift, reason: "seek_cooldown" };
+    }
+    this.steadyDriftSinceMs = null;
+    this.lastSeekAtMs = clientNowMs;
+    return {
+      action: "seek",
+      targetSecs: computeLeadCompensatedTarget(targetSecs + this.seekLagSecs, estimator.rttMs(), video.duration),
+      paused: false,
+      playbackRate: baseRate,
+      driftSecs: drift,
+      reason: "steady_drift_seek",
+    };
+  }
+
   evaluateDrift(
     video: VideoSnapshot,
     clientNowMs: number,
@@ -432,6 +532,9 @@ export class SyncController {
     const drift = targetSecs - video.currentTime;
     const absDrift = Math.abs(drift);
     const wantsHostRole = options?.isHost === true;
+    // Only an unbroken run of steady follow checks keeps the drift clock going.
+    const steadyDriftSinceMs = this.steadyDriftSinceMs;
+    this.steadyDriftSinceMs = null;
 
     // Safety valve: auto-clear stuck seek-in-flight (e.g. missed seeked event) after 12s.
     if (this.seekInFlight && clientNowMs - this.seekStartedAtMs > SEEK_IN_FLIGHT_TIMEOUT_MS) {
@@ -564,11 +667,14 @@ export class SyncController {
     // 3. Video is ready (readyState >= 3) and paused while authoritative is PLAYING.
     if (video.paused) {
       this.isRateAdjusting = false;
-      if (!isHost && absDrift > DRIFT_HARD_SEEK_SECS) {
+      const compensated = computeLeadCompensatedTarget(targetSecs, estimator.rttMs(), video.duration);
+      const canSnapInBuffer = isBufferedWithHeadroom(video.bufferedRanges, compensated);
+      const snapAbove = this.steady ? STEADY_TOLERANCE_SECS : DRIFT_DEADZONE_SECS;
+      if (!isHost && (absDrift > DRIFT_HARD_SEEK_SECS || (canSnapInBuffer && absDrift > snapAbove))) {
         this.lastSeekAtMs = clientNowMs;
         return {
           action: "play",
-          targetSecs: computeLeadCompensatedTarget(targetSecs, estimator.rttMs(), video.duration),
+          targetSecs: compensated,
           paused: false,
           playbackRate: baseRate,
           needsSeek: true,
@@ -602,6 +708,9 @@ export class SyncController {
       }
       return { action: "none", driftSecs: drift };
     }
+    if (this.steady) {
+      return this.followSteadily(video, drift, targetSecs, clientNowMs, estimator, baseRate, steadyDriftSinceMs);
+    }
     if (absDrift < DRIFT_DEADZONE_SECS) {
       if (this.isRateAdjusting && absDrift < DRIFT_RESTORE_SECS) {
         this.isRateAdjusting = false;
@@ -626,6 +735,23 @@ export class SyncController {
     }
 
     if (absDrift <= DRIFT_HARD_SEEK_SECS) {
+      const compensated = computeLeadCompensatedTarget(targetSecs, estimator.rttMs(), video.duration);
+      if (
+        absDrift > DRIFT_BUFFERED_SEEK_SECS &&
+        clientNowMs - this.lastSeekAtMs >= SEEK_COOLDOWN_MS &&
+        isBufferedWithHeadroom(video.bufferedRanges, compensated)
+      ) {
+        this.lastSeekAtMs = clientNowMs;
+        this.isRateAdjusting = false;
+        return {
+          action: "seek",
+          targetSecs: compensated,
+          paused: false,
+          playbackRate: baseRate,
+          driftSecs: drift,
+          reason: "buffered_drift_seek",
+        };
+      }
       const delta = absDrift <= DRIFT_GENTLE_MAX_SECS ? RATE_GENTLE_DELTA : RATE_FAST_DELTA;
       const nextRate = Number((baseRate * (drift > 0 ? 1 + delta : 1 - delta)).toFixed(4));
       this.isRateAdjusting = true;

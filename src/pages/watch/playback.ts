@@ -43,8 +43,12 @@ export interface PlaybackOptions {
   getLiveAutoPlay?: () => boolean;
   /** Optional notification when an async remux/HLS seek starts or completes. */
   onSeekInFlightChange?: (seeking: boolean) => void;
-  /** In a watch room: members on the same title share one transcode. */
+  /** Optional notification right after the first media buffer is ready and aligned to live time. */
+  onFirstBufferReady?: () => void;
+  /** In a watch room: authorizes independent per-member streams for the room's active title. */
   roomId?: string;
+  /** A watch room's link guest has no account: save no progress or subtitle timing. */
+  readOnly?: boolean;
 }
 
 export interface PlaybackEvents {
@@ -125,6 +129,7 @@ export class Playback {
    */
   private hlsCueLead: (number | undefined)[] = [];
   private hlsCueCc = 0;
+  private hlsVideoCc = 0;
   private subOffsetMs = 0;
   private subSaving = false;
   private subNotice: string | null = null;
@@ -299,6 +304,7 @@ export class Playback {
     const current = this.session;
     if (!current || trackId === this.audioTrack) return;
     const position = this.position();
+    this.setSeekInFlight(true);
     try {
       const updated = await api.switchAudio(current.session_id, trackId, position);
       // Only the start answer carries direct_url, so keep it.
@@ -307,6 +313,7 @@ export class Playback {
       this.events.onSession(this.session);
       this.attach(this.session, position, true);
     } catch (error) {
+      this.setSeekInFlight(false);
       if (error instanceof ApiError && error.status === 404) {
         // The session was dropped while paused: a new one starts with this track.
         this.audioTrack = trackId;
@@ -352,6 +359,8 @@ export class Playback {
     this.applyCueShift();
     this.emitSubtitles();
     window.clearTimeout(this.subSaveTimer);
+    // A guest's nudge moves only their own subtitles.
+    if (this.options.readOnly) return;
     const trackId = track.track_id;
     this.subSaveTimer = window.setTimeout(() => {
       void this.saveSubtitleOffset(trackId, clamped, false);
@@ -360,8 +369,92 @@ export class Playback {
 
   // ---------------------------------------------------------------- session
 
+  /**
+   * `hls.js` shifts `SourceBuffer.timestampOffset = -lead` (`lead = decodeTime - playlistSlot`),
+   * so `<video>.currentTime` equals `movieTime - lead`. On DirectStreamRemux MKVs with 5-10 s
+   * keyframes, `lead` can be -4 s..+6 s while a Transcode/DirectPlay viewer has `lead ≈ 0 s`.
+   * Converting through `lead` keeps every viewer, chapter, progress report and Watch Room clock
+   * on the exact same true movie timeline.
+   */
+  timelineLead(): number {
+    if (!this.hls) return 0;
+    const lead = this.hlsCueLead[this.hlsVideoCc];
+    return typeof lead === "number" && Number.isFinite(lead) ? lead : 0;
+  }
+
+  currentMovieTime(): number {
+    if (this.awaitingFirstBuffer) return this.attachedAtPos;
+    const raw = this.video.currentTime;
+    if (!Number.isFinite(raw)) return 0;
+    return Math.max(0, raw + this.timelineLead());
+  }
+
+  toVideoTime(movieSecs: number): number {
+    if (!Number.isFinite(movieSecs)) return 0;
+    return Math.max(0, movieSecs - this.timelineLead());
+  }
+
+  isMovieTimeBuffered(movieSecs: number): boolean {
+    return this.isBuffered(this.toVideoTime(movieSecs));
+  }
+
+  bufferedMovieRanges(): Array<[number, number]> {
+    const { buffered } = this.video;
+    const lead = this.timelineLead();
+    const ranges: Array<[number, number]> = [];
+    for (let i = 0; i < buffered.length; i += 1) {
+      const start = Math.max(0, buffered.start(i) + lead);
+      const end = Math.max(start, buffered.end(i) + lead);
+      if (end > start) ranges.push([start, end]);
+    }
+    return ranges;
+  }
+
+  seekToMovieTime(movieSecs: number, immediate = false): void {
+    const clampedMovie = Number.isFinite(movieSecs) ? Math.max(0, movieSecs) : 0;
+    const videoTarget = this.toVideoTime(clampedMovie);
+    if (!this.hls || !isRemux(this.session)) {
+      this.video.currentTime = videoTarget;
+      return;
+    }
+    if (this.isBuffered(videoTarget)) {
+      if (this.remuxSeekTimer !== undefined) {
+        window.clearTimeout(this.remuxSeekTimer);
+        this.remuxSeekTimer = undefined;
+        this.remuxSeekSeq += 1;
+        this.setSeekInFlight(false);
+        this.hls.startLoad();
+      }
+      this.setVideoTimeInternally(videoTarget);
+      return;
+    }
+    if (this.remuxSeekTimer === undefined) {
+      this.remuxSeekWasPlaying = this.options.getLiveAutoPlay
+        ? this.options.getLiveAutoPlay()
+        : !this.video.paused;
+    }
+    // Stop hls.js BEFORE moving video.currentTime so it never fetches a drifted VOD
+    // segment index that restarts FFmpeg a second time right before performRemuxSeek.
+    this.hls.stopLoad();
+    window.clearTimeout(this.stallTimer);
+    this.startedAt = Date.now();
+    this.attachedAtPos = clampedMovie;
+    this.remuxSeekSeq += 1;
+    this.setSeekInFlight(true);
+    this.setVideoTimeInternally(videoTarget);
+    window.clearTimeout(this.remuxSeekTimer);
+    if (immediate) {
+      this.remuxSeekTimer = undefined;
+      void this.performRemuxSeek(clampedMovie);
+    } else {
+      this.remuxSeekTimer = window.setTimeout(() => {
+        void this.performRemuxSeek(clampedMovie);
+      }, REMUX_SEEK_DEBOUNCE_MS);
+    }
+  }
+
   private position(): number {
-    const time = this.video.currentTime;
+    const time = this.currentMovieTime();
     return Number.isFinite(time) && time > 0 ? time : this.options.startSecs;
   }
 
@@ -373,6 +466,7 @@ export class Playback {
 
   private async open(position: number): Promise<void> {
     const generation = ++this.generation;
+    this.setSeekInFlight(true);
     this.events.onPhase({ kind: "starting" });
     await this.stopSession(false);
     const bps = await measureBandwidth();
@@ -441,6 +535,7 @@ export class Playback {
     this.awaitingFirstBuffer = true;
     this.hlsCueLead = [];
     this.hlsCueCc = 0;
+    this.hlsVideoCc = 0;
     // Fresh playlists and DirectPlay tracks serve cues at the latest saved offset.
     for (const track of this.subtitles) this.loadedOffsets.set(track.track_id, track.offset_ms);
     const { video } = this;
@@ -454,12 +549,15 @@ export class Playback {
     if (session.decision === "DirectPlay" && session.direct_url) {
       video.src = session.direct_url;
       this.attachDirectSubtitles();
-      this.seekWhenReady(position);
       video.addEventListener(
         "loadedmetadata",
         () => {
+          const targetPos = this.options.getLiveStartSecs ? this.options.getLiveStartSecs() : position;
+          if (targetPos > 0) this.setVideoTimeInternally(targetPos);
+          this.awaitingFirstBuffer = false;
           this.applySubtitleChoice();
           this.setSeekInFlight(false);
+          this.options.onFirstBufferReady?.();
           if (!shouldAutoPlayNow()) this.events.onPhase({ kind: "playing" });
         },
         { once: true },
@@ -493,8 +591,12 @@ export class Playback {
       });
       hls.on(Events.INIT_PTS_FOUND, (_event, data) => {
         if (data.id !== PlaylistLevelType.MAIN) return;
+        this.hlsVideoCc = data.frag.cc;
         this.hlsCueLead = data.timestampOffsets.map((offset) => (offset ? offset.baseTime / offset.timescale : undefined));
         this.applyCueShift();
+      });
+      hls.on(Events.FRAG_CHANGED, (_event, data) => {
+        this.hlsVideoCc = data.frag.cc;
       });
       hls.on(Events.SUBTITLE_FRAG_PROCESSED, (_event, data) => {
         this.hlsCueCc = data.frag.cc;
@@ -504,10 +606,26 @@ export class Playback {
       hls.on(Events.FRAG_LOADED, (_event, data) => this.onFragLoaded(data));
       hls.on(Events.FRAG_BUFFERED, (_event, data) => {
         if (data.frag.type === PlaylistLevelType.MAIN) {
-          this.awaitingFirstBuffer = false;
+          this.hlsVideoCc = data.frag.cc;
+          const firstBuffer = this.awaitingFirstBuffer;
+          if (firstBuffer) {
+            // Re-evaluate live Watch Room position AFTER FFmpeg startup + first segment download,
+            // and apply `-lead` so DirectStreamRemux and Transcode viewers land on the exact frame.
+            const targetMoviePos = this.options.getLiveStartSecs
+              ? this.options.getLiveStartSecs()
+              : this.attachedAtPos;
+            this.awaitingFirstBuffer = false;
+            const targetVideoPos = this.toVideoTime(targetMoviePos);
+            if (Math.abs(this.video.currentTime - targetVideoPos) > 0.05) {
+              this.setVideoTimeInternally(targetVideoPos);
+            }
+          }
           this.setSeekInFlight(false);
           if (data.frag.sn === 0) {
             this.nudgeOverStartGap();
+          }
+          if (firstBuffer) {
+            this.options.onFirstBufferReady?.();
           }
         }
       });
@@ -517,12 +635,15 @@ export class Playback {
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
       // Safari and iPhone play HLS themselves, with their own full-screen controls.
       video.src = url;
-      this.seekWhenReady(position);
       video.addEventListener(
         "loadedmetadata",
         () => {
+          const targetPos = this.options.getLiveStartSecs ? this.options.getLiveStartSecs() : position;
+          if (targetPos > 0) this.setVideoTimeInternally(targetPos);
+          this.awaitingFirstBuffer = false;
           this.applySubtitleChoice();
           this.setSeekInFlight(false);
+          this.options.onFirstBufferReady?.();
           if (!shouldAutoPlayNow()) this.events.onPhase({ kind: "playing" });
         },
         { once: true },
@@ -532,17 +653,6 @@ export class Playback {
       this.setSeekInFlight(false);
       this.events.onPhase({ kind: "failed", message: "This browser cannot play streaming video." });
     }
-  }
-
-  private seekWhenReady(position: number): void {
-    if (position <= 0) return;
-    this.video.addEventListener(
-      "loadedmetadata",
-      () => {
-        this.video.currentTime = position;
-      },
-      { once: true },
-    );
   }
 
   private play(): void {
@@ -734,7 +844,8 @@ export class Playback {
       this.session = { ...updated, direct_url: current.direct_url };
       this.events.onSession(this.session);
       // The old stream may have advanced while the server switched quality.
-      const resumeAt = this.video.currentTime;
+      const resumeAt = this.currentMovieTime();
+      this.setSeekInFlight(true);
       this.attach(this.session, Number.isFinite(resumeAt) && resumeAt >= 0 ? resumeAt : position, true);
     } catch {
       // The stall goes on and a later one tries again; a dropped session recovers through the error path.
@@ -1078,7 +1189,7 @@ export class Playback {
 
   private report(): ProgressReport | null {
     const duration = this.video.duration;
-    const position = this.video.currentTime;
+    const position = this.currentMovieTime();
     if (!Number.isFinite(duration) || duration <= 0 || !(position > 0)) return null;
     return {
       position_secs: Math.min(position, duration),
@@ -1089,6 +1200,7 @@ export class Playback {
   }
 
   private save(keepalive = false): void {
+    if (this.options.readOnly) return;
     const report = this.report();
     if (!report) return;
     void api
@@ -1154,18 +1266,22 @@ export class Playback {
       }
       return;
     }
+    const movieTarget = Math.max(0, target + this.timelineLead());
     if (this.remuxSeekTimer === undefined) {
-      this.remuxSeekWasPlaying = !this.video.paused;
+      this.remuxSeekWasPlaying = this.options.getLiveAutoPlay
+        ? this.options.getLiveAutoPlay()
+        : !this.video.paused;
     }
-    // Stop hls.js from requesting stale/drifted segment numbers while we restart FFmpeg at `target`.
+    // Stop hls.js from requesting stale/drifted segment numbers while we restart FFmpeg at `movieTarget`.
     this.hls.stopLoad();
     window.clearTimeout(this.stallTimer);
     this.startedAt = Date.now();
+    this.attachedAtPos = movieTarget;
     this.remuxSeekSeq += 1;
     this.setSeekInFlight(true);
     window.clearTimeout(this.remuxSeekTimer);
     this.remuxSeekTimer = window.setTimeout(() => {
-      void this.performRemuxSeek(target);
+      void this.performRemuxSeek(movieTarget);
     }, REMUX_SEEK_DEBOUNCE_MS);
   };
 

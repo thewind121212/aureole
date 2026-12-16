@@ -87,11 +87,26 @@ export function streamPlayback(
       hls = player;
       player.on(Events.MANIFEST_PARSED, () => {
         const options = player.levels.map((level, value) => {
-          const label = level.height ? level.height + "p" : "Stream " + (value + 1);
-          return { value, label, shortLabel: label, detail: Math.round(level.bitrate / 1000) + " kbps" };
+          const lines =
+            level.width && level.height
+              ? Math.max(level.height, Math.round((level.width * 9) / 16))
+              : level.height;
+          const label = lines
+            ? lines >= 2000
+              ? "4K"
+              : lines >= 1000
+                ? "1080p"
+                : lines >= 680
+                  ? "720p"
+                  : lines >= 460
+                    ? "480p"
+                    : `${lines}p`
+            : "Stream " + (value + 1);
+          const detail = level.bitrate > 0 ? Math.round(level.bitrate / 1000) + " kbps" : "Adaptive HLS";
+          return { value, label, shortLabel: label, detail };
         });
         levels([automatic, ...options.reverse()]);
-        if (selected >= 0 && selected < options.length) player.nextLevel = selected;
+        if (selected >= 0 && selected < player.levels.length) player.currentLevel = selected;
       });
       player.on(Events.ERROR, (_, error) => {
         if (error.fatal) fail();
@@ -116,7 +131,7 @@ export function streamPlayback(
     dispose,
     select(level: number) {
       selected = level;
-      if (hls) hls.nextLevel = level;
+      if (hls) hls.currentLevel = level;
     },
     retry() {
       dispose();

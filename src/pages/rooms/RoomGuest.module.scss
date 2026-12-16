@@ -1,0 +1,175 @@
+// A link guest's page: the brand alone in the bar, no navigation, bell or account.
+.header {
+  position: sticky;
+  top: 0;
+  z-index: z("nav");
+  display: grid;
+  place-items: center;
+  min-height: var(--nav-height);
+  padding-top: env(safe-area-inset-top);
+  background: color-mix(in srgb, #{color("bg-deep")} 84%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  border-bottom: 1px solid color("border");
+  box-shadow: shadow("nav");
+}
+
+.logo {
+  user-select: none;
+}
+
+.main {
+  min-height: calc(100dvh - var(--nav-height));
+  background: color("bg-deep");
+}
+
+.notice {
+  @include container;
+  padding-block: space(12);
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: calc(100dvh - var(--nav-height));
+  padding: space(6);
+  overflow: hidden;
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  opacity: 0.55;
+}
+
+.card {
+  @include enter(fade-up);
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  padding: space(8);
+  border-radius: radius("xl");
+  border: 1px solid color("border-strong");
+  background: rgba(20, 21, 28, 0.88);
+  backdrop-filter: blur(16px);
+  box-shadow: shadow("raised");
+  display: grid;
+  gap: space(4);
+  text-align: center;
+
+  @include respond-below("sm") {
+    padding: space(6) space(5);
+  }
+}
+
+.eyebrow {
+  @include eyebrow;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: space(2);
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.title {
+  @include heading("xl", 700);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.host {
+  @include muted("md");
+  margin: calc(#{space(2)} * -1) 0 0;
+
+  strong {
+    color: color("text");
+    font-weight: 600;
+  }
+}
+
+.field {
+  display: grid;
+  gap: space(2);
+  text-align: left;
+}
+
+.label {
+  @include muted("sm");
+  font-weight: 600;
+}
+
+.inputWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  svg {
+    position: absolute;
+    left: space(3);
+    width: 18px;
+    height: 18px;
+    color: color("text-subtle");
+    pointer-events: none;
+  }
+}
+
+.input {
+  width: 100%;
+  min-height: 46px;
+  padding: space(2) space(3) space(2) space(10);
+  border-radius: radius("md");
+  border: 1px solid color("border-strong");
+  background: color("surface");
+  color: color("text");
+  font-family: font("body");
+  // Below 16px, iOS zooms the whole page into the field on focus.
+  font-size: 16px;
+  @include focus-ring(0px);
+  @include transition(border-color);
+
+  &:focus {
+    border-color: color("accent");
+  }
+}
+
+.error {
+  margin: 0;
+  color: color("danger");
+  font-size: font-size("sm");
+}
+
+.hint {
+  @include muted("sm");
+  margin: 0;
+  line-height: 1.5;
+}
+
+.signIn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: space(2);
+  justify-self: center;
+  color: color("text-muted");
+  font-size: font-size("sm");
+  text-decoration: none;
+  border-radius: radius("md");
+  @include transition(color);
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    color: color("glow");
+  }
+
+  &:focus-visible {
+    @include focus-ring(3px);
+  }
+}

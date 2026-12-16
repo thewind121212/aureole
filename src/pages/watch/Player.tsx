@@ -71,6 +71,8 @@ export interface RoomSyncBridge {
   onRequestMediaChange?(mediaId: MediaId): void;
   onControlDenied?(): void;
   onSyncStatusChange?(status: "synced" | "catching_up" | "seeking"): void;
+  /** A guest from the room's link, without an account: nothing is saved for them. */
+  guest?: boolean;
 }
 
 export interface PlayerProps {
@@ -83,7 +85,8 @@ export interface PlayerProps {
   savedSubtitleTrack: number | null;
   prev: LibraryItem | null;
   next: LibraryItem | null;
-  backTo: string;
+  /** Where the Back arrow goes; `null` hides it (a room guest has nowhere else to go). */
+  backTo: string | null;
   /**
    * The box around the player that goes fullscreen. It outlives the player,
    * so the next episode starts in fullscreen when this one ended there.
@@ -109,15 +112,21 @@ export interface PlayerProps {
   roomSync?: RoomSyncBridge;
 }
 
-function videoSnapshot(video: HTMLVideoElement, remuxSeeking: boolean): VideoSnapshot {
+function currentMovieTime(video: HTMLVideoElement, playback: Playback | null): number {
+  if (playback) return playback.currentMovieTime();
+  return Number.isFinite(video.currentTime) ? video.currentTime : 0;
+}
+
+function videoSnapshot(video: HTMLVideoElement, remuxSeeking: boolean, playback: Playback | null): VideoSnapshot {
   return {
-    currentTime: Number.isFinite(video.currentTime) ? video.currentTime : 0,
+    currentTime: currentMovieTime(video, playback),
     paused: video.paused,
     readyState: video.readyState,
     playbackRate: video.playbackRate,
     duration: Number.isFinite(video.duration) && video.duration > 0 ? video.duration : undefined,
     seeking: video.seeking || remuxSeeking,
     ended: video.ended,
+    bufferedRanges: playback ? playback.bufferedMovieRanges() : undefined,
   };
 }
 
@@ -130,6 +139,9 @@ function localStore(): Storage | null {
 }
 
 const HUD_IDLE_MS = 2_800;
+/** A wait this short (starting, a room catching up, a nearby seek) keeps the centre buttons;
+ * swapping them for the spinner and back read as the buttons flashing and jumping. */
+const BUSY_RING_DELAY_MS = 400;
 const RESUME_BANNER_MS = 5_000;
 const UP_NEXT_LEAD_SECS = 15;
 /** How long a pop-up waits, fading, after the mouse leaves it. */
@@ -208,6 +220,9 @@ export function Player({
 }: PlayerProps) {
   const roomSyncRef = useRef(roomSync);
   roomSyncRef.current = roomSync;
+  // A room member who only watches: no resume badge, no ±10s and no episode list,
+  // which would only answer "only the host can do that".
+  const roomViewer = Boolean(roomSync && !roomSync.canControl);
   const remuxSeekingRef = useRef(false);
   const [roomToast, setRoomToast] = useState<string | null>(null);
   const [autoplayMutedNotice, setAutoplayMutedNotice] = useState(false);
@@ -266,6 +281,7 @@ export function Player({
 
   const [paused, setPaused] = useState(true);
   const [buffering, setBuffering] = useState(false);
+  const [bufferingShown, setBufferingShown] = useState(false);
   const [hasFrame, setHasFrame] = useState(false);
   const [currentTime, setCurrentTime] = useState(startSecs);
   const [duration, setDuration] = useState(0);
@@ -312,6 +328,8 @@ export function Player({
     side: "center",
     chained: false,
   });
+  /** What last pressed on the player: a phone's double tap also arrives as a dblclick. */
+  const lastPointerType = useRef("mouse");
 
   const chapters = session?.chapters ?? EMPTY_CHAPTERS;
   const activeSkippable = useMemo(() => {
@@ -454,7 +472,7 @@ export function Player({
    */
   const joinRoomPlayback = useCallback((video: HTMLVideoElement, rs: RoomSyncBridge) => {
     const decision = rs.syncController.evaluateDrift(
-      videoSnapshot(video, remuxSeekingRef.current),
+      videoSnapshot(video, remuxSeekingRef.current, playbackRef.current),
       Date.now(),
       rs.clockEstimator,
       "drift",
@@ -484,10 +502,11 @@ export function Player({
     }
     bumpHud();
     // Play on a finished video starts it over, for the room too.
+    const liveMoviePos = currentMovieTime(video, playbackRef.current);
     const pos = video.ended
       ? 0
-      : Number.isFinite(video.currentTime)
-        ? video.currentTime
+      : Number.isFinite(liveMoviePos)
+        ? liveMoviePos
         : stateRef.current.currentTime;
     if (video.paused) {
       clearCountdown();
@@ -589,7 +608,11 @@ export function Player({
       const target = Math.min(max, Math.max(0, secs));
       snapshotFrame();
       setHasFrame(true);
-      video.currentTime = target;
+      if (playbackRef.current) {
+        playbackRef.current.seekToMovieTime(target, !emitRoom);
+      } else {
+        video.currentTime = target;
+      }
       setCurrentTime(target);
       clearCountdown();
       if (stateRef.current.duration > 0 && stateRef.current.duration - target > UP_NEXT_LEAD_SECS + 3) {
@@ -615,11 +638,12 @@ export function Player({
       }
       const max = stateRef.current.duration > 0 ? stateRef.current.duration : Math.max(stateRef.current.currentTime + delta, 0);
       const alreadyPending = pendingSkipTarget.current !== null;
+      const liveMoviePos = currentMovieTime(video, playbackRef.current);
       const base =
         pendingSkipTarget.current !== null
           ? pendingSkipTarget.current
-          : Number.isFinite(video.currentTime) && video.currentTime > 0
-            ? video.currentTime
+          : Number.isFinite(liveMoviePos) && liveMoviePos > 0
+            ? liveMoviePos
             : stateRef.current.currentTime;
       const target = Math.min(max, Math.max(0, base + delta));
 
@@ -639,7 +663,10 @@ export function Player({
 
       // Instant local seek on desktop when already buffered and not mid-seek;
       // on iPhone (native AVPlayer) or unbuffered/mid-seek, coalesce rapid taps into one commit.
-      const instantLocal = !isIPhone && !alreadyPending && !video.seeking && isTimeBuffered(video, target);
+      const targetBuffered = playbackRef.current
+        ? playbackRef.current.isMovieTimeBuffered(target)
+        : isTimeBuffered(video, target);
+      const instantLocal = !isIPhone && !alreadyPending && !video.seeking && targetBuffered;
       if (instantLocal) {
         const preservedDelta = pendingSkipDelta.current;
         seekTo(target);
@@ -872,6 +899,7 @@ export function Player({
         quality: initialPrefs.quality,
         autoPlay: roomAutoPlay,
         roomId: roomSyncRef.current?.roomId,
+        readOnly: Boolean(roomSyncRef.current?.guest),
         getLiveStartSecs: inRoom
           ? () => {
               const rs = roomSyncRef.current;
@@ -901,6 +929,22 @@ export function Player({
               }
             }
           : undefined,
+        onFirstBufferReady: () => {
+          const current = videoRef.current;
+          const pb = playbackRef.current;
+          if (!current) return;
+          setCurrentTime(currentMovieTime(current, pb));
+          const rs = roomSyncRef.current;
+          if (!rs?.playback || rs.playback.media_id !== item.id) return;
+          const decision = rs.syncController.evaluateDrift(
+            videoSnapshot(current, remuxSeekingRef.current, pb),
+            Date.now(),
+            rs.clockEstimator,
+            "drift",
+            { isHost: rs.isHost },
+          );
+          applyRoomDecisionRef.current(decision);
+        },
       },
       {
         onPhase: (nextPhase) => {
@@ -965,7 +1009,7 @@ export function Player({
         if (
           decision.targetSecs !== undefined &&
           video.readyState >= HTMLMediaElement.HAVE_METADATA &&
-          Math.abs(video.currentTime - decision.targetSecs) > 0.5
+          Math.abs(currentMovieTime(video, playbackRef.current) - decision.targetSecs) > 0.25
         ) {
           rs.syncController.markSeekStart(now);
           applySeekTo(decision.targetSecs, false);
@@ -1018,7 +1062,8 @@ export function Player({
 
       if (decision.action === "rate" && decision.playbackRate !== undefined) {
         video.playbackRate = decision.playbackRate;
-        setPlaybackRateState(decision.playbackRate);
+        // A catch-up nudge is the room's doing, not a speed anyone picked: show the room's.
+        setPlaybackRateState(rs.syncController.getAuthoritative()?.playback_rate ?? 1);
         rs.onSyncStatusChange?.(rs.syncController.getIsRateAdjusting() ? "catching_up" : "synced");
       }
     },
@@ -1048,7 +1093,7 @@ export function Player({
       rs.lastSyncReason ?? "sync",
       Date.now(),
       rs.clockEstimator,
-      videoSnapshot(video, remuxSeekingRef.current),
+      videoSnapshot(video, remuxSeekingRef.current, playbackRef.current),
     );
     applyRoomDecision(decision);
   }, [hasRoomSync, roomPlaybackSeq, roomPlaybackMediaId, roomPlaybackUpdatedAt, item.id, applyRoomDecision]);
@@ -1062,14 +1107,14 @@ export function Player({
       if (rs.playback.media_id !== item.id) return;
       if (stateRef.current.scrubbing || pendingSkipTarget.current !== null) return;
       const decision = rs.syncController.evaluateDrift(
-        videoSnapshot(video, remuxSeekingRef.current),
+        videoSnapshot(video, remuxSeekingRef.current, playbackRef.current),
         Date.now(),
         rs.clockEstimator,
         "drift",
         { isHost: rs.isHost },
       );
       applyRoomDecision(decision);
-    }, 1_000);
+    }, 500);
     return () => window.clearInterval(timer);
   }, [hasRoomSync, item.id, applyRoomDecision]);
 
@@ -1087,7 +1132,7 @@ export function Player({
       // heartbeat would drag every guest back to where this video got stuck.
       if (rs.syncController.isHostCatchingUp() || rs.syncController.isSeekInFlight()) return;
       rs.onHostHeartbeat({
-        positionSecs: video.currentTime,
+        positionSecs: currentMovieTime(video, playbackRef.current),
         mediaId: item.id,
         seenSeq: rs.syncController.getLastAppliedSeq(),
         durationSecs: Number.isFinite(video.duration) && video.duration > 0 ? video.duration : undefined,
@@ -1110,7 +1155,7 @@ export function Player({
         if (!rs?.playback || !current || rs.playback.media_id !== item.id) return;
         applyRoomDecision(
           rs.syncController.evaluateDrift(
-            videoSnapshot(current, remuxSeekingRef.current),
+            videoSnapshot(current, remuxSeekingRef.current, playbackRef.current),
             Date.now(),
             rs.clockEstimator,
             "drift",
@@ -1135,7 +1180,32 @@ export function Player({
     return () => window.clearTimeout(timer);
   }, [resumedAtSecs]);
 
-  // Fullscreen, PiP support, keyboard shortcuts, and timer cleanup.
+  useEffect(() => {
+    if (!buffering) {
+      setBufferingShown(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setBufferingShown(true), BUSY_RING_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [buffering]);
+
+  // Timers stop only when the player goes away. The effect below runs again whenever a parent
+  // hands in a new callback (a watch room re-renders on every update); stopping them there left
+  // the ±10 s bubble on screen, the controls up for good and a pending skip dropped.
+  useEffect(
+    () => () => {
+      window.clearTimeout(hudTimer.current);
+      window.clearTimeout(flashTimer.current);
+      window.clearTimeout(tapTimer.current);
+      window.clearTimeout(skipCommitTimer.current);
+      pendingSkipTarget.current = null;
+      pendingSkipDelta.current = 0;
+      clearCountdown();
+    },
+    [clearCountdown],
+  );
+
+  // Fullscreen, PiP support and keyboard shortcuts.
   useEffect(() => {
     setNativePip(typeof document !== "undefined" && Boolean(document.pictureInPictureEnabled));
     const onFs = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -1212,7 +1282,7 @@ export function Player({
           break;
         case "e":
         case "E":
-          if (show) {
+          if (show && !(roomSyncRef.current && !roomSyncRef.current.canControl)) {
             e.preventDefault();
             setActiveMenu((prevMenu) => (prevMenu === "episodes" ? "none" : "episodes"));
             bumpHud();
@@ -1277,13 +1347,6 @@ export function Player({
     return () => {
       document.removeEventListener("fullscreenchange", onFs);
       window.removeEventListener("keydown", onKeyDown);
-      window.clearTimeout(hudTimer.current);
-      window.clearTimeout(flashTimer.current);
-      window.clearTimeout(tapTimer.current);
-      window.clearTimeout(skipCommitTimer.current);
-      pendingSkipTarget.current = null;
-      pendingSkipDelta.current = 0;
-      clearCountdown();
     };
   }, [
     bumpHud,
@@ -1399,6 +1462,13 @@ export function Player({
   }, []);
 
   const syncBuffer = () => {
+    const pb = playbackRef.current;
+    if (pb) {
+      const ranges = pb.bufferedMovieRanges();
+      const last = ranges[ranges.length - 1];
+      if (last) setBufferedEnd(last[1]);
+      return;
+    }
     const video = videoRef.current;
     if (!video?.buffered || video.buffered.length === 0) return;
     setBufferedEnd(video.buffered.end(video.buffered.length - 1));
@@ -1443,9 +1513,12 @@ export function Player({
   };
 
   const handleStageDoubleClick = (e: MouseEvent<HTMLDivElement>) => {
+    // A double tap on a phone skips 10 s; only a mouse double-click means full screen.
+    if (lastPointerType.current !== "mouse") return;
     if ((e.target as HTMLElement)?.closest("button, a, input, [role='menu'], [role='slider']")) return;
     void toggleFullscreen();
   };
+
 
   // Picking an episode asks first: the list closes and a card with the
   // episode's picture waits for a yes.
@@ -1523,7 +1596,6 @@ export function Player({
       (roomSync?.lastSyncReason === "ended" ||
         (roomPlayback.duration_secs != null && roomPlayback.position_secs >= roomPlayback.duration_secs - 1.5)),
   );
-  const sharedStream = Boolean(session?.shared);
   const showUpNext =
     Boolean(next) &&
     !nextDismissed &&
@@ -1545,6 +1617,9 @@ export function Player({
           (episodesRowOpen || asking) && styles.centerCovered,
         )}
         onPointerMove={bumpHud}
+        onPointerDownCapture={(e) => {
+          lastPointerType.current = e.pointerType;
+        }}
         onMouseLeave={() => {
           if (!paused && !scrubbing && activeMenu === "none" && !subtitles.dirty) setHudVisible(false);
         }}
@@ -1573,6 +1648,18 @@ export function Player({
             setPaused(false);
             syncResolution();
             clearFreezeFrame();
+            const rs = roomSyncRef.current;
+            const video = videoRef.current;
+            if (rs?.playback && video && rs.playback.media_id === item.id) {
+              const decision = rs.syncController.evaluateDrift(
+                videoSnapshot(video, remuxSeekingRef.current, playbackRef.current),
+                Date.now(),
+                rs.clockEstimator,
+                "drift",
+                { isHost: rs.isHost },
+              );
+              applyRoomDecisionRef.current(decision);
+            }
           }}
           onCanPlay={() => {
             setBuffering(false);
@@ -1590,11 +1677,12 @@ export function Player({
             if (
               rs &&
               rs.canControl &&
+              !remuxSeekingRef.current &&
               !rs.syncController.shouldSuppressLocalEmit(Date.now()) &&
               rs.syncController.getAuthoritative()?.paused === true
             ) {
               const video = videoRef.current;
-              const pos = video && Number.isFinite(video.currentTime) ? video.currentTime : stateRef.current.currentTime;
+              const pos = video ? currentMovieTime(video, playbackRef.current) : stateRef.current.currentTime;
               rs.onLocalPlay(pos);
             }
           }}
@@ -1606,13 +1694,14 @@ export function Player({
             if (
               rs &&
               rs.canControl &&
+              !remuxSeekingRef.current &&
               !video?.ended &&
               // The lock screen or a hidden tab paused it: the room plays on.
               !isSystemPause(document.hidden, Date.now() - visibleSinceRef.current) &&
               !rs.syncController.shouldSuppressLocalEmit(Date.now()) &&
               rs.syncController.getAuthoritative()?.paused === false
             ) {
-              const pos = video && Number.isFinite(video.currentTime) ? video.currentTime : stateRef.current.currentTime;
+              const pos = video ? currentMovieTime(video, playbackRef.current) : stateRef.current.currentTime;
               rs.onLocalPause(pos);
             }
           }}
@@ -1633,14 +1722,14 @@ export function Player({
             const video = videoRef.current;
             if (!video) return;
             if (!scrubbing && pendingSkipTarget.current === null && video.readyState > 0) {
-              setCurrentTime(video.currentTime);
+              setCurrentTime(currentMovieTime(video, playbackRef.current));
             }
             syncBuffer();
           }}
           onSeeked={() => {
             const video = videoRef.current;
             if (!video) return;
-            setCurrentTime(video.currentTime);
+            setCurrentTime(currentMovieTime(video, playbackRef.current));
             if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) setBuffering(false);
             clearFreezeFrame();
             const rs = roomSyncRef.current;
@@ -1655,7 +1744,9 @@ export function Player({
             const video = videoRef.current;
             if (rs) {
               // The room stops at the end for everyone; the host picks what's next.
-              if (rs.playback?.media_id === item.id && video) rs.onEnded?.(item.id, video.currentTime);
+              if (rs.playback?.media_id === item.id && video) {
+                rs.onEnded?.(item.id, currentMovieTime(video, playbackRef.current));
+              }
               return;
             }
             if (!stateRef.current.mini) startAutoNextCountdown();
@@ -1712,20 +1803,16 @@ export function Player({
             backTo={backTo}
             phase={phase}
             paused={paused}
-            buffering={buffering}
-            savedAtSecs={savedAtSecs}
+            buffering={bufferingShown}
+            savedAtSecs={roomViewer ? 0 : savedAtSecs}
             resolution={resolution}
             sourceHeight={session?.source_height ?? 0}
-            streamBadge={item.explore ? "RoPhim" : sharedStream ? "Shared room stream" : describeStream(session)}
+            streamBadge={item.explore ? "RoPhim" : describeStream(session)}
             streamLevels={item.explore ? levels : undefined}
             quality={item.explore ? level : quality}
             qualityOpen={activeMenu === "quality"}
             onToggleQuality={() => {
               bumpHud();
-              if (sharedStream) {
-                showRoomToast("The room shares one stream, so its quality is the same for everyone.", 4_000);
-                return;
-              }
               setActiveMenu((prevMenu) => (prevMenu === "quality" ? "none" : "quality"));
             }}
             onSelectQuality={(value) => {
@@ -1746,7 +1833,7 @@ export function Player({
             nextLocked={Boolean(roomSync && !roomSync.canControl)}
             roomEnd={roomFinished && !next ? (roomSync?.canControl ? "host" : "guest") : null}
             onTogglePlay={togglePlay}
-            onSkip={skipBy}
+            onSkip={roomViewer ? undefined : skipBy}
             onSkipChapter={skipChapter}
             onStartOver={() => {
               setResumedAtSecs(0);
@@ -1789,12 +1876,13 @@ export function Player({
             fillMode={fillMode}
             fullscreen={fullscreen || (expanded && (isIPhone || !videoOnlyFullscreen))}
             pipSupported={pipSupported}
-            audioTracks={sharedStream ? [] : audioTracks}
+            audioTracks={audioTracks}
             audioTrack={audioTrack}
             chapters={chapters}
             subtitles={subtitles}
             subtitleStyle={subtitleStyle}
-            hasEpisodes={Boolean(show)}
+            hasEpisodes={Boolean(show) && !roomViewer}
+            showSkip={!roomViewer}
             panel={
               episodesRowOpen &&
               show && (

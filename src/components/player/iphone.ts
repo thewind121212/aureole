@@ -5,6 +5,12 @@ export const isIPhone = /iPhone|iPod/.test(navigator.userAgent + navigator.platf
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1 &&
     Math.min(screen.width, screen.height) <= 540);
 
+/**
+ * iPhone Safari has no MediaSource: it plays through ManagedMediaSource or its own player,
+ * and both hiccup on every playback-speed change. Watch Rooms keep its speed alone.
+ */
+export const stutterOnRateChange = isIPhone || typeof window.MediaSource === "undefined";
+
 export function useIPhoneBackground(onHide: () => void) {
   const hide = useEffectEvent(onHide);
   useEffect(() => {

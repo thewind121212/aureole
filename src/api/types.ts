@@ -913,6 +913,38 @@ export interface JoinRoomResponse {
   status: "approved" | "pending";
 }
 
+/** Who this browser is in one watch room, after joining from its link without an account. */
+export interface RoomGuestIdentity {
+  /** Negative: a link guest never shares an id with an account. */
+  user_id: UserId;
+  name: string;
+  access_state: RoomAccessState;
+}
+
+/** GET /api/rooms/{id}/guest: what a room's link opens, for a visitor who is not signed in. */
+export interface RoomGuestPreview {
+  id: string;
+  name: string;
+  host_name: string;
+  visibility: RoomVisibility;
+  /** Invite-only and no valid code: the name and host stay hidden. */
+  requires_invite: boolean;
+  guest: RoomGuestIdentity | null;
+}
+
+/** POST /api/rooms/{id}/guest */
+export interface RoomGuestJoinResponse {
+  user_id: UserId;
+  name: string;
+  status: "approved" | "pending";
+}
+
+/** GET /api/rooms/{id}/media: the title the room plays, for a member without the library list. */
+export interface RoomMediaResponse {
+  movie: MovieSummary | null;
+  title: TitleSummary | null;
+}
+
 export interface RoomSnapshot {
   room: RoomView;
   playback: RoomPlaybackState;

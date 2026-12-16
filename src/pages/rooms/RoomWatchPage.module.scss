@@ -1,3 +1,5 @@
+$room-bar-height: 52px;
+
 .page {
   display: flex;
   flex-direction: column;
@@ -5,61 +7,79 @@
   background: color("bg-deep");
 }
 
-.topBar {
+// The room's name and status, at the top of the panel.
+// One slim, quiet bar over the room: its name, a crown for the host, the sync dot,
+// invite and the panel toggle.
+.roomBar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: space(3);
-  padding: space(3) space(4);
+  gap: space(2);
+  height: $room-bar-height;
+  padding-inline: space(4) space(3);
   border-bottom: 1px solid color("border");
-  background: color("surface");
+  background: color("bg-deep");
 
   @include respond("md") {
-    padding-inline: space(6);
+    padding-inline: space(6) space(4);
   }
 }
 
-.topLeft,
-.topRight {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: space(3);
-  min-width: 0;
-}
-
-.backLink {
+.roundAction {
+  @include reset-button;
   @include focus-ring;
+  position: relative;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: radius("pill");
-  border: 1px solid color("border-strong");
-  background: color("surface-raised");
-  color: color("text");
-  @include transition(border-color, background-color);
+  color: color("text-muted");
+  @include transition(color, background-color);
 
   svg {
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
   }
 
   &:hover {
-    border-color: color("accent");
     background: color("surface-hover");
+    color: color("text");
   }
 
   @include touch-target;
 }
 
+.roundActionDone,
+.roundActionDone:hover {
+  color: color("success");
+}
+
+// Messages (and, for the host, knocks) that came while the panel was hidden.
+.roundAction .pendingDot {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+}
+
 .roomHeading {
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   gap: space(2);
   min-width: 0;
+}
+
+.hostMark {
+  flex: none;
+  display: inline-flex;
+  color: color("accent");
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
 }
 
 .roomTitle {
@@ -68,17 +88,17 @@
   @include line-clamp(1);
 }
 
-.syncPill {
+// The host's link to the room: a dot and the round trip, nothing more.
+.syncChip {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: space(2);
-  padding: space(1) space(3);
-  border-radius: radius("pill");
-  border: 1px solid color("border-strong");
-  background: color("surface-raised");
+  gap: 6px;
+  padding-inline: space(1);
   font-size: font-size("xs");
   font-weight: 600;
-  color: color("text");
+  font-variant-numeric: tabular-nums;
+  color: color("text-muted");
   white-space: nowrap;
 }
 
@@ -98,56 +118,6 @@
 .syncDotSeek {
   background: color("glow");
   box-shadow: 0 0 8px color("glow");
-}
-
-.viewerPill {
-  display: inline-flex;
-  align-items: center;
-  gap: space(1);
-  padding: space(1) space(3);
-  border-radius: radius("pill");
-  border: 1px solid color("border");
-  background: color("bg");
-  font-size: font-size("xs");
-  color: color("text-muted");
-  white-space: nowrap;
-
-  svg {
-    width: 14px;
-    height: 14px;
-    color: color("glow");
-  }
-}
-
-.sidebarToggle {
-  @include reset-button;
-  @include focus-ring;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: space(2);
-  padding: space(2) space(3);
-  border-radius: radius("md");
-  border: 1px solid color("border-strong");
-  background: color("surface-raised");
-  color: color("text");
-  font-size: font-size("xs");
-  font-weight: 600;
-  @include transition(border-color, background-color);
-
-  svg {
-    width: 15px;
-    height: 15px;
-  }
-
-  &:hover {
-    border-color: color("accent");
-    background: color("surface-hover");
-  }
-
-  @include touch {
-    min-height: 44px;
-  }
 }
 
 .pendingDot {
@@ -172,12 +142,20 @@
 
   @include respond("lg") {
     grid-template-columns: minmax(0, 1fr) 340px;
+    // The panel slides in and out like Tavarian's chat: its column springs open or shut.
+    overflow-x: clip;
+    transition: grid-template-columns $spring-panel-duration $ease-spring;
+    transition: grid-template-columns $spring-panel-duration $spring-panel;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   }
 }
 
 .workspaceFull {
   @include respond("lg") {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 0px;
   }
 }
 
@@ -201,7 +179,7 @@
     flex: 1 1 auto;
     aspect-ratio: auto;
     min-height: 520px;
-    max-height: calc(100dvh - 124px);
+    max-height: calc(100dvh - var(--nav-height) - #{$room-bar-height});
   }
 
   &:fullscreen {
@@ -429,8 +407,44 @@
   @include respond("lg") {
     border-top: 0;
     border-left: 1px solid color("border");
-    height: calc(100dvh - 124px);
+    height: calc(100dvh - var(--nav-height) - #{$room-bar-height});
     min-height: 520px;
+    // Keeps its width while its column springs, so it slides rather than squeezes.
+    min-width: 340px;
+  }
+}
+
+// Hidden once it has slid away; on a phone, where it sits under the player, at once.
+.sidebarClosed {
+  visibility: hidden;
+  transition: visibility 0s linear $spring-panel-duration;
+
+  @include respond-below("lg") {
+    display: none;
+  }
+}
+
+// On a phone it rises back in when asked for (not on load).
+.sidebarToggled:not(.sidebarClosed) {
+  @include respond-below("lg") {
+    animation: panelRise $spring-panel-duration $ease-spring backwards;
+    animation: panelRise $spring-panel-duration $spring-panel backwards;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@keyframes panelRise {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -512,6 +526,33 @@
   background: color("accent-soft");
 }
 
+// A message that just came in pops in like a Tavarian chat bubble.
+.chatMsgPop {
+  transform-origin: bottom left;
+  animation: chatPop $spring-pop-duration $ease-spring backwards;
+  animation: chatPop $spring-pop-duration $spring-pop backwards;
+
+  &.chatMsgOwn {
+    transform-origin: bottom right;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes chatPop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .chatMeta {
   display: flex;
   align-items: baseline;
@@ -523,6 +564,19 @@
   font-size: font-size("xs");
   font-weight: 700;
   color: color("glow");
+}
+
+// Joined from the link without an account: anyone can type any name.
+.guestTag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: radius("pill");
+  border: 1px solid color("border-strong");
+  color: color("text-muted");
+  font-size: font-size("2xs");
+  font-weight: 600;
+  line-height: 1.6;
+  text-transform: lowercase;
 }
 
 .chatTime {
@@ -871,7 +925,6 @@
 }
 
 .tabCount {
-  display: none;
   font-size: font-size("2xs");
   font-variant-numeric: tabular-nums;
   color: color("text-subtle");
@@ -887,61 +940,8 @@
     min-height: 0;
   }
 
-  .topBar {
-    flex-wrap: nowrap;
-    gap: space(2);
-    padding: space(2) space(3);
-  }
-
-  .topLeft {
-    flex: 1 1 auto;
-    flex-wrap: nowrap;
-    gap: space(2);
-  }
-
-  .topRight {
-    flex: none;
-    flex-wrap: nowrap;
-    gap: space(2);
-  }
-
-  .roomHeading {
-    flex: 0 1 auto;
-  }
-
-  // The People tab carries the count instead.
-  .viewerPill {
-    display: none;
-  }
-
-  // Just the coloured dot; the label stays for screen readers.
-  .syncPill {
-    flex: none;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    gap: 0;
-  }
-
-  .syncText,
-  .toggleText,
-  .topAction > span {
-    @include visually-hidden;
-  }
-
-  .topAction,
-  .sidebarToggle {
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-  }
-
-  .sidebarToggle .pendingDot {
-    position: absolute;
-    top: -4px;
-    right: -4px;
+  .roomBar {
+    padding-inline: space(3) space(2);
   }
 
   .sidebar {
@@ -952,10 +952,6 @@
   .tabBtn {
     min-height: 44px;
     font-size: font-size("sm");
-  }
-
-  .tabCount {
-    display: inline;
   }
 
   .reactionBar {
@@ -994,10 +990,6 @@
 
   .page {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-  }
-
-  .topBar {
-    padding-block: space(1);
   }
 
   .workspace {

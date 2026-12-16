@@ -20,6 +20,7 @@ import { MoviePage } from "@/pages/movie/MoviePage";
 import { PersonPage } from "@/pages/person/PersonPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { StatusPage } from "@/pages/queue/StatusPage";
+import { RoomGate } from "@/pages/rooms/RoomGuest";
 import { RoomsPage } from "@/pages/rooms/RoomsPage";
 import { ShowPage } from "@/pages/show/ShowPage";
 import { RequireAccount } from "./RequireAccount";
@@ -61,6 +62,19 @@ function CatalogRoute() {
 export const router = createBrowserRouter([
   { path: "sign-in", element: <SignInPage /> },
   { path: "choose-password", element: <ChoosePasswordPage /> },
+  {
+    // A room's link also opens signed out: the visitor joins as a guest under a name.
+    path: "rooms/:roomId",
+    element: <RoomGate />,
+    hydrateFallbackElement: <FullPageLoader label="Opening Watch Room" />,
+    errorElement: <PlayerError />,
+    children: [
+      {
+        index: true,
+        lazy: async () => ({ Component: (await import("@/pages/rooms/RoomWatchPage")).RoomWatchPage }),
+      },
+    ],
+  },
   {
     element: <RequireAccount />,
     children: [
@@ -105,12 +119,6 @@ export const router = createBrowserRouter([
             lazy: async () => ({ Component: (await import("@/pages/live/LiveWatchPage")).LiveWatchPage }),
           },
           { path: "rooms", element: <RoomsPage /> },
-          {
-            path: "rooms/:roomId",
-            hydrateFallbackElement: <FullPageLoader label="Opening Watch Room" />,
-            errorElement: <PlayerError />,
-            lazy: async () => ({ Component: (await import("@/pages/rooms/RoomWatchPage")).RoomWatchPage }),
-          },
           { path: "people/:personId?", element: <PersonPage /> },
           { path: paths.status, element: <StatusPage /> },
           { path: "activity", element: <Navigate to={paths.status} replace /> },

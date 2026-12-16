@@ -12,12 +12,14 @@ import { useAsync } from "./useAsync";
  * The library and this account's progress, loaded together. When the server
  * says files or titles changed, it loads again in the background.
  */
-export function useLibrary({ playback = false } = {}) {
+export function useLibrary({ playback = false, enabled = true } = {}) {
   const cache = useSessionCache();
   const userId = useCurrentUser().user?.id;
   const { language } = useLanguage();
   const revision = useActivity()?.revision;
   const result = useAsync(async (signal) => {
+    // A watch room's link guest has no account, so no library list or progress.
+    if (!enabled) return { movies: [], progress: [], titles: [] };
     const now = Date.now();
     const snapshot = cache.library;
     const reuse = snapshot && snapshot.until > now && snapshot.revision === revision;
@@ -41,7 +43,7 @@ export function useLibrary({ playback = false } = {}) {
       if (!playback && progress !== saved?.rows) cache.progress = { rows: progress, until: now + 10_000 };
     }
     return { movies, progress, titles };
-  }, []);
+  }, [enabled]);
   const { data, mutate, refresh, reload } = result;
 
   const seenRevision = useRef(revision);

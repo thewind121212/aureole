@@ -2,6 +2,7 @@ import { FilmSearchProvider } from "./FilmSearches";
 import { LanguageProvider } from "./Language";
 import { SessionCacheProvider } from "./SessionCache";
 import { RotateCw } from "lucide-react";
+import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { Notice } from "@/components/feedback/Notice";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
@@ -10,8 +11,11 @@ import { ActivityProvider } from "./Activity";
 import { useCurrentUser } from "./CurrentUser";
 import { paths } from "./paths";
 
-/** Lets its routes open only for an account that has chosen its own password. */
-export function RequireAccount() {
+/**
+ * Lets its routes open only for an account that has chosen its own password.
+ * Renders `children` when given (a watch room puts the app shell here), else the route's outlet.
+ */
+export function RequireAccount({ children }: { children?: ReactNode }) {
   const { status, user, error, reload } = useCurrentUser();
   const location = useLocation();
   const here = `${location.pathname}${location.search}`;
@@ -43,7 +47,7 @@ export function RequireAccount() {
       <ActivityProvider>
         <LanguageProvider key={user.id} account={user.id}>
           <FilmSearchProvider owner={user.id}>
-            <Outlet />
+            {children ?? <Outlet />}
           </FilmSearchProvider>
         </LanguageProvider>
       </ActivityProvider>

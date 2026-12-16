@@ -13,6 +13,7 @@ import {
   type RoomView,
   type UserId,
 } from "@/api";
+import { stutterOnRateChange } from "@/components/player/iphone";
 import { formatClock } from "@/lib/format";
 import { isOwnEcho, PendingChat, PongWatchdog } from "./roomHelpers";
 import { ClockOffsetEstimator, SyncController } from "./syncEngine";
@@ -68,6 +69,8 @@ const WAKE_PING_MIN_GAP_MS = 2_000;
 const REACTION_TTL_MS = 2_800;
 const NOTICE_TTL_MS = 3_500;
 const MAX_CHAT_MESSAGES = 200;
+/** A message this new pops in; switching back to the chat later shows it still. */
+const JUST_ARRIVED_MS = 800;
 
 function buildRoomWsUrl(roomId: string): string {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -86,6 +89,8 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
   const [members, setMembers] = useState<RoomParticipant[]>([]);
   const [pendingRequests, setPendingRequests] = useState<PendingJoinRequest[]>([]);
   const [messages, setMessages] = useState<RoomChatMessage[]>([]);
+  /** When each message came in live (not with the history a join brings), so only those pop in. */
+  const liveMessageAtRef = useRef(new Map<number, number>());
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
   const [rttMs, setRttMs] = useState<number | null>(null);
   const [syncStatus, setSyncStatus] = useState<RoomSyncStatus>("synced");
@@ -99,7 +104,8 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
   /** Chat lines the server never echoed, handed back to the input box. */
   const [unsentChat, setUnsentChat] = useState<{ text: string; nonce: number } | null>(null);
 
-  const syncControllerRef = useRef<SyncController>(new SyncController());
+  const [syncController] = useState(() => new SyncController({ steady: stutterOnRateChange }));
+  const syncControllerRef = useRef<SyncController>(syncController);
   const clockEstimatorRef = useRef<ClockOffsetEstimator>(new ClockOffsetEstimator());
   const wsRef = useRef<WebSocket | null>(null);
   const myConnectionIdRef = useRef<number | null>(null);
@@ -478,6 +484,9 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
             if (parsed.message.user_id === currentUserIdRef.current) {
               pendingChatRef.current.confirmed(parsed.message.text);
             }
+            if (!liveMessageAtRef.current.has(parsed.message.id)) {
+              liveMessageAtRef.current.set(parsed.message.id, Date.now());
+            }
             setMessages((prev) => {
               if (prev.some((m) => m.id === parsed.message.id)) return prev;
               return [...prev, parsed.message].slice(-MAX_CHAT_MESSAGES);
@@ -753,11 +762,17 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
   );
 
   const isHost = Boolean(room && currentUserId != null && room.host_user_id === currentUserId);
-  const canControl = Boolean(isHost || room?.allow_guest_control);
+  // A link guest (negative id, no account) never drives playback, whatever the room allows.
+  const isLinkGuest = currentUserId != null && currentUserId < 0;
+  const canControl = Boolean(isHost || (room?.allow_guest_control && !isLinkGuest));
   // A host open on two devices: only one of them (the leader) is the room's clock.
   const isSyncLeader =
     isHost && (leaderConnectionId === null || myConnectionId === null || leaderConnectionId === myConnectionId);
   const hostPresent = members.length === 0 || members.some((m) => m.is_host);
+  const messageJustArrived = useCallback((id: number) => {
+    const at = liveMessageAtRef.current.get(id);
+    return at !== undefined && Date.now() - at < JUST_ARRIVED_MS;
+  }, []);
 
   return {
     status,
@@ -778,6 +793,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
     members,
     pendingRequests,
     messages,
+    messageJustArrived,
     reactions,
     rttMs,
     syncStatus,

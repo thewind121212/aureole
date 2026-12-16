@@ -32,7 +32,10 @@ import type {
   ProgressReport,
   ProgressResponse,
   RescanResponse,
+  RoomGuestJoinResponse,
+  RoomGuestPreview,
   RoomListItem,
+  RoomMediaResponse,
   RoomNotifications,
   RoomView,
   SeekSessionResponse,
@@ -210,6 +213,12 @@ export interface AureoleApi {
   getNotifications(signal?: AbortSignal): Promise<RoomNotifications>;
   /** POST /api/rooms/{id}/join */
   joinRoom(roomId: string, inviteCode?: string | null): Promise<JoinRoomResponse>;
+  /** GET /api/rooms/{id}/guest (no account): the room a link opens, and this browser's guest identity in it. */
+  roomGuestPreview(roomId: string, inviteCode?: string | null, signal?: AbortSignal): Promise<RoomGuestPreview>;
+  /** POST /api/rooms/{id}/guest (no account): knock under a display name; sets the room_guest cookie. */
+  joinRoomAsGuest(roomId: string, name: string, inviteCode?: string | null): Promise<RoomGuestJoinResponse>;
+  /** GET /api/rooms/{id}/media: the room's current title, for an admitted member. */
+  roomMedia(roomId: string, signal?: AbortSignal): Promise<RoomMediaResponse>;
   /** POST /api/rooms/{id}/invites */
   inviteToRoom(roomId: string, userIds: UserId[]): Promise<void>;
   /** POST /api/rooms/{id}/requests/{user_id}/accept */

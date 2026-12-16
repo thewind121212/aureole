@@ -29,6 +29,8 @@ interface PlayerBarProps {
   subtitles: SubtitleState;
   subtitleStyle: SubtitleStyle;
   hasEpisodes: boolean;
+  /** The ±10 s buttons; a room member who cannot drive playback has no use for them. */
+  showSkip?: boolean;
   /** Shown above the timeline, such as the episode row. */
   panel?: ReactNode;
   activeMenu: PlayerMenu;
@@ -82,6 +84,7 @@ export function PlayerBar({
   subtitles,
   subtitleStyle,
   hasEpisodes,
+  showSkip = true,
   panel,
   activeMenu,
   onActiveMenuChange,
@@ -399,37 +402,41 @@ export function PlayerBar({
             )}
           </button>
 
-          <button
-            type="button"
-            className={cx(styles.iconBtn, styles.hideXs)}
-            aria-label="Rewind 10 seconds"
-            title="Rewind 10s (J)"
-            onClick={() => onSkip(-10)}
-          >
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-              <path d="M3 3v5h5" />
-              <text x="12" y="15" textAnchor="middle" fill="currentColor" stroke="none" fontSize="7.5" fontWeight="700">
-                10
-              </text>
-            </svg>
-          </button>
+          {showSkip && (
+            <>
+              <button
+                type="button"
+                className={cx(styles.iconBtn, styles.hideXs)}
+                aria-label="Rewind 10 seconds"
+                title="Rewind 10s (J)"
+                onClick={() => onSkip(-10)}
+              >
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                  <path d="M3 3v5h5" />
+                  <text x="12" y="15" textAnchor="middle" fill="currentColor" stroke="none" fontSize="7.5" fontWeight="700">
+                    10
+                  </text>
+                </svg>
+              </button>
 
-          <button
-            type="button"
-            className={cx(styles.iconBtn, styles.hideXs)}
-            aria-label="Forward 10 seconds"
-            title="Forward 10s (L)"
-            onClick={() => onSkip(10)}
-          >
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
-              <path d="M21 3v5h-5" />
-              <text x="12" y="15" textAnchor="middle" fill="currentColor" stroke="none" fontSize="7.5" fontWeight="700">
-                10
-              </text>
-            </svg>
-          </button>
+              <button
+                type="button"
+                className={cx(styles.iconBtn, styles.hideXs)}
+                aria-label="Forward 10 seconds"
+                title="Forward 10s (L)"
+                onClick={() => onSkip(10)}
+              >
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
+                  <path d="M21 3v5h-5" />
+                  <text x="12" y="15" textAnchor="middle" fill="currentColor" stroke="none" fontSize="7.5" fontWeight="700">
+                    10
+                  </text>
+                </svg>
+              </button>
+            </>
+          )}
 
           <div className={cx(styles.vol, volDragging && styles.volDragging)} onWheel={onVolWheel}>
             <button
