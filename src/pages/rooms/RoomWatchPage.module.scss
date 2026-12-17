@@ -1,10 +1,16 @@
 $room-bar-height: 52px;
 
 .page {
+  --room-bar: #{$room-bar-height};
   display: flex;
   flex-direction: column;
   min-height: calc(100dvh - var(--nav-height));
   background: color("bg-deep");
+}
+
+// A link guest's room name and Leave sit in the site's bar instead.
+.pageNoBar {
+  --room-bar: 0px;
 }
 
 // Keep the framed host avatar, title and room controls on one line.
@@ -189,7 +195,7 @@ $room-bar-height: 52px;
     flex: 1 1 auto;
     aspect-ratio: auto;
     min-height: 520px;
-    max-height: calc(100dvh - var(--nav-height) - #{$room-bar-height});
+    max-height: calc(100dvh - var(--nav-height) - var(--room-bar));
   }
 
   &:fullscreen {
@@ -381,6 +387,110 @@ $room-bar-height: 52px;
   @include enter(slide-down, "fast");
 }
 
+// ------------------------------------------------------------ panel handle
+
+// A link guest opens and shuts the panel from the seam where it meets the
+// picture. With the panel stacked under the player, that is a strip below it.
+.panelHandle {
+  @include reset-button;
+  @include focus-ring;
+  position: relative;
+  z-index: z("raised");
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 22px;
+  margin-block: space(1);
+  border: 1px solid color("border-strong");
+  border-radius: radius("pill");
+  background: color("surface");
+  color: color("text-muted");
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.8);
+  @include transition(color, background-color);
+
+  svg {
+    width: 16px;
+    height: 16px;
+    transform: rotate(90deg);
+  }
+
+  &:hover {
+    background: color("surface-hover");
+    color: color("text");
+  }
+
+  // Messages that came while the panel was hidden.
+  .pendingDot {
+    position: absolute;
+    top: -7px;
+    right: -9px;
+  }
+
+  @include touch-target;
+}
+
+// Panel away on a phone: the handle drops to the bottom, clear of the home bar.
+.panelHandleClosed {
+  margin-bottom: calc(#{space(1)} + env(safe-area-inset-bottom));
+
+  svg {
+    transform: rotate(-90deg);
+  }
+}
+
+// Beside the player: halfway down the seam, half over each side. With the
+// panel away it waits at the screen's edge and rides the column's spring.
+@mixin handle-on-side-seam {
+  .panelHandle {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: 24px;
+    height: 64px;
+    margin: 0;
+    transform: translate(50%, -50%);
+    transition:
+      transform $spring-panel-duration $ease-spring,
+      color duration("base") $ease-out,
+      background-color duration("base") $ease-out;
+    transition:
+      transform $spring-panel-duration $spring-panel,
+      color duration("base") $ease-out,
+      background-color duration("base") $ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+
+    svg {
+      transform: none;
+    }
+
+    .pendingDot {
+      top: -9px;
+      right: auto;
+      left: -9px;
+    }
+  }
+
+  .panelHandleClosed {
+    transform: translate(0, -50%);
+    border-right: 0;
+    border-radius: radius("md") 0 0 radius("md");
+
+    svg {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+@include respond("lg") {
+  @include handle-on-side-seam;
+}
+
 // ---------------------------------------------------------------- sidebar
 
 .hostAway {
@@ -415,7 +525,7 @@ $room-bar-height: 52px;
   @include respond("lg") {
     border-top: 0;
     border-left: 1px solid color("border");
-    height: calc(100dvh - var(--nav-height) - #{$room-bar-height});
+    height: calc(100dvh - var(--nav-height) - var(--room-bar));
     min-height: 520px;
     // Keeps its width while its column springs, so it slides rather than squeezes.
     min-width: 340px;
@@ -1051,6 +1161,7 @@ $room-bar-height: 52px;
 // page keeps clear of the notch or Dynamic Island on either side.
 @include sideways {
   @include compact-top-bar;
+  @include handle-on-side-seam;
 
   .page {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);

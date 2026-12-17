@@ -27,10 +27,16 @@ export interface RoomGuest {
 
 type GuestSession = RoomGuest & { leave: () => void };
 const RoomGuestContext = createContext<GuestSession | null>(null);
+const GuestHeaderContext = createContext<HTMLElement | null>(null);
 
 /** The link guest viewing this room, or `null` when someone signed in is. */
 export function useRoomGuest(): GuestSession | null {
   return use(RoomGuestContext);
+}
+
+/** On a link guest's page, the place in the bar beside the brand for the room's name and Leave. */
+export function useGuestHeaderSlot(): HTMLElement | null {
+  return use(GuestHeaderContext);
 }
 
 const NAME_KEY = "aureole.roomGuestName";
@@ -70,15 +76,20 @@ export function RoomGate() {
 }
 
 function GuestRoomShell() {
+  // In the room, its name and Leave join the brand here: one bar, not two.
+  const [roomSlot, setRoomSlot] = useState<HTMLDivElement | null>(null);
   return (
     <SessionCacheProvider>
       <LanguageProvider account={0}>
         <NowPlayingProvider>
           <header className={styles.header}>
             <Logo className={styles.logo} />
+            <div ref={setRoomSlot} className={styles.headerRoom} />
           </header>
           <main id="main" className={styles.main}>
-            <GuestRoomEntry />
+            <GuestHeaderContext value={roomSlot}>
+              <GuestRoomEntry />
+            </GuestHeaderContext>
           </main>
         </NowPlayingProvider>
       </LanguageProvider>

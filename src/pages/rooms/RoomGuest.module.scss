@@ -1,20 +1,62 @@
 // A link guest's page: the brand alone in the bar, no navigation, bell or account.
+// In the room, the room's name and Leave join it on this same bar.
 .header {
   position: sticky;
   top: 0;
   z-index: z("nav");
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: space(3);
   min-height: var(--nav-height);
-  padding-top: env(safe-area-inset-top);
+  padding: env(safe-area-inset-top) space(3) 0 space(4);
   background: color-mix(in srgb, #{color("bg-deep")} 84%, transparent);
   backdrop-filter: blur(14px) saturate(140%);
   border-bottom: 1px solid color("border");
   box-shadow: shadow("nav");
+
+  @include respond("md") {
+    padding-inline: space(6) space(4);
+  }
+
+  // Clear of the notch on either side.
+  @include sideways {
+    padding-inline: calc(#{space(3)} + env(safe-area-inset-left)) calc(#{space(2)} + env(safe-area-inset-right));
+  }
 }
 
 .logo {
+  flex: none;
   user-select: none;
+}
+
+// Empty outside the room, which leaves the brand centred.
+.headerRoom {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  min-width: 0;
+
+  &:empty {
+    display: none;
+  }
+
+  &::before {
+    content: "";
+    flex: none;
+    width: 1px;
+    height: 24px;
+    margin-right: space(1);
+    background: color("border-strong");
+  }
+}
+
+// On a phone the mark alone leaves the room's name the width.
+@include respond-below("sm") {
+  .header:has(.headerRoom:not(:empty)) .logo > :last-child {
+    @include visually-hidden;
+  }
 }
 
 .main {
