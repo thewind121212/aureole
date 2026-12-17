@@ -1,0 +1,367 @@
+.root {
+  @include surface("surface", "xl");
+  display: grid;
+  gap: space(6);
+  padding: space(6);
+}
+
+.head {
+  display: grid;
+  gap: space(1);
+}
+
+.heading {
+  @include heading("lg", 700);
+}
+
+.lead {
+  max-width: 640px;
+  color: color("text-muted");
+  font-size: font-size("sm");
+}
+
+.columns {
+  display: grid;
+  gap: space(6);
+  align-items: start;
+
+  @include respond("lg") {
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  }
+}
+
+// ------------------------------------------------------------------ accounts
+
+.accounts ul {
+  display: grid;
+  gap: space(1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.defaultsItem {
+  padding-bottom: space(2);
+  margin-bottom: space(1);
+  border-bottom: 1px solid color("border");
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: space(3);
+  width: 100%;
+  min-height: 56px;
+  padding: space(2) space(3);
+  border: 1px solid transparent;
+  border-radius: radius("lg");
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color duration("fast"), border-color duration("fast");
+  @include focus-ring;
+
+  &:hover {
+    background: color("surface-raised");
+  }
+
+  &[aria-pressed="true"] {
+    background: color("surface-hover");
+    border-color: color("accent");
+  }
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: radius("pill");
+  background: color("border-strong");
+  color: color("text");
+  font-weight: 600;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.avatarLarge {
+  width: 48px;
+  height: 48px;
+  font-size: font-size("lg");
+}
+
+.avatarOwner {
+  background: color("accent");
+  color: #ffffff;
+}
+
+.accountText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.accountName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(2);
+}
+
+.accountSummary {
+  color: color("text-muted");
+  font-size: font-size("sm");
+}
+
+// -------------------------------------------------------------------- editor
+
+.editor {
+  display: grid;
+  gap: space(5);
+  min-width: 0;
+}
+
+.editorHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: space(4);
+}
+
+.editorTitle {
+  flex: 1 1 200px;
+  min-width: 0;
+
+  h3 {
+    @include heading("xl", 600);
+    line-height: 1.2;
+  }
+
+  p {
+    margin-top: 2px;
+    color: color("text-muted");
+    font-size: font-size("sm");
+  }
+}
+
+.notice {
+  padding: space(3) space(4);
+  border: 1px solid rgba(149, 101, 248, 0.35);
+  border-radius: radius("lg");
+  background: rgba(149, 101, 248, 0.12);
+  color: #d9ccff;
+  font-size: font-size("sm");
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  color: color("text-muted");
+  font-size: font-size("sm");
+
+  svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.statusOk {
+  color: color("success");
+}
+
+.statusError {
+  color: color("danger");
+
+  svg {
+    display: none;
+  }
+}
+
+// -------------------------------------------------------------------- groups
+
+.group {
+  display: grid;
+  padding-top: space(4);
+  border-top: 1px solid color("border");
+}
+
+.groupHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: space(3);
+  margin-bottom: space(1);
+
+  h4 {
+    color: #b8b9c2;
+    font-size: font-size("sm");
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  span {
+    color: color("text-muted");
+    font-size: font-size("sm");
+    white-space: nowrap;
+  }
+}
+
+.adminTitle {
+  color: color("warning") !important;
+}
+
+.hint {
+  margin-bottom: space(1);
+  color: color("text-muted");
+  font-size: font-size("sm");
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding-block: space(3);
+}
+
+.qualityRow {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.rowLocked {
+  opacity: 0.6;
+}
+
+.rowText {
+  flex: 1 1 0;
+  display: flex;
+  align-items: flex-start;
+  gap: space(3);
+  min-width: 0;
+
+  p {
+    margin-top: 3px;
+    color: color("text-muted");
+    font-size: font-size("sm");
+  }
+}
+
+.rowTitle {
+  font-weight: 500;
+}
+
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: radius("lg");
+  background: color("surface-hover");
+  color: color("text-muted");
+  transition: background-color duration("fast"), color duration("fast");
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.tileOn {
+  background: color("accent-soft");
+  color: #c4adff;
+}
+
+// A 44px target around a 46×26 track.
+.switch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 56px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  @include focus-ring;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.track {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: radius("pill");
+  background: color("border-strong");
+  transition: background-color duration("fast");
+
+  [aria-checked="true"] > & {
+    background: color("accent");
+  }
+}
+
+.knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: radius("pill");
+  background: color("text-muted");
+  transition: left duration("fast"), background-color duration("fast");
+
+  [aria-checked="true"] & {
+    left: 23px;
+    background: #ffffff;
+  }
+}
+
+.segments {
+  align-self: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-left: 48px;
+  padding: 3px;
+  border: 1px solid color("border-strong");
+  border-radius: radius("xl");
+  background: color("bg");
+
+  button {
+    min-width: 64px;
+    min-height: 40px;
+    padding: 0 space(3);
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #b8b9c2;
+    font: inherit;
+    font-size: font-size("sm");
+    font-weight: 600;
+    cursor: pointer;
+    @include focus-ring;
+
+    &[aria-pressed="true"] {
+      background: color("accent");
+      color: #ffffff;
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+}

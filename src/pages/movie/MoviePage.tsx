@@ -131,7 +131,7 @@ interface MovieDetailsProps {
 
 function MovieDetails({ item, items, progress, others, progressById, onForget, onDeleted }: MovieDetailsProps) {
   const navigate = useNavigate();
-  const { isSuperAdmin } = useCurrentUser();
+  const { can } = useCurrentUser();
   const title = item.title;
   const backdrop = title?.backdrop_url ?? null;
   const [logoFailed, setLogoFailed] = useState(false);
@@ -149,7 +149,7 @@ function MovieDetails({ item, items, progress, others, progressById, onForget, o
   const [watchTogetherOpen, setWatchTogetherOpen] = useState(false);
   const activity = useActivity();
   const refreshActivity = useRefreshActivity();
-  const translateConfigured = Boolean(activity?.subtitle_translate?.configured);
+  const translateConfigured = can("subtitle_translate") && Boolean(activity?.subtitle_translate?.configured);
   const translateJob = findTranslateJob(activity?.subtitle_translate, item.id);
   const translateRunning = Boolean(
     translateJob &&
@@ -287,14 +287,16 @@ function MovieDetails({ item, items, progress, others, progressById, onForget, o
               Start over
             </ButtonLink>
           )}
-          <Button
-            size="lg"
-            variant="secondary"
-            icon={Users}
-            onClick={() => setWatchTogetherOpen(true)}
-          >
-            Watch together
-          </Button>
+          {can("create_rooms") && (
+            <Button
+              size="lg"
+              variant="secondary"
+              icon={Users}
+              onClick={() => setWatchTogetherOpen(true)}
+            >
+              Watch together
+            </Button>
+          )}
           {trailer.button}
           <Favorite card={itemCard(item)} kind="movie" tmdb={title?.tmdb_id} />
           {translateRunning && translateJob ? (
@@ -318,7 +320,7 @@ function MovieDetails({ item, items, progress, others, progressById, onForget, o
               {clearing ? "Clearing…" : progress.finished ? "Mark unwatched" : "Clear progress"}
             </Button>
           )}
-          {isSuperAdmin && !confirmDelete && (
+          {can("delete_media") && !confirmDelete && (
             <Button
               variant="ghost"
               size="lg"

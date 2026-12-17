@@ -1,9 +1,10 @@
 import { Local, useLanguage } from "@/app/Language";
 import { useEffect, useId, useRef, useState } from "react";
-import { Activity, LogOut, Settings } from "lucide-react";
+import { Activity, LogOut, Settings, ShieldCheck } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import type { UserResponse } from "@/api";
 import { paths } from "@/app/paths";
+import { may } from "@/app/permissions";
 import { useSignOut } from "@/app/useSignOut";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import styles from "./AccountMenu.module.scss";
@@ -67,6 +68,12 @@ export function AccountMenu({ user }: { user: UserResponse }) {
             <Settings aria-hidden />
             <Local text="Settings" />
           </Link>
+          {(may(user, "see_watching") || may(user, "refresh_library")) && (
+            <Link to={paths.admin} className={styles.item} onClick={() => setOpen(false)}>
+              <ShieldCheck aria-hidden />
+              {user.role === "super_admin" ? (vi ? "Quản trị" : "Admin") : (vi ? "Máy chủ" : "Server")}
+            </Link>
+          )}
           <Link to={paths.status} className={styles.item} onClick={() => setOpen(false)}>
             <Activity aria-hidden />
             <Local text="Status" />

@@ -8,7 +8,7 @@ import { knownSeasons, rememberSeason, seriesKey, streamHistory } from "@/lib/se
 import { getCachedSeasonEpisodes, setCachedSeasonEpisodes } from "../explore/exploreCache";
 
 export function useSeriesEpisodes(show: ShowGroup, progress: ReadonlyMap<string, ProgressResponse>, initial?: number | null) {
-  const { user } = useCurrentUser();
+  const { user, can } = useCurrentUser();
   const vi = useLanguage().language === "vi";
   const streams = useMemo(() => streamHistory(user?.id), [user?.id]);
   const downloads = useActivity()?.downloads ?? [];
@@ -22,7 +22,8 @@ export function useSeriesEpisodes(show: ShowGroup, progress: ReadonlyMap<string,
   const local = show.episodes.filter(ep => ep.season === season);
   const known = show.title?.season_episodes?.[season] ?? [];
   const sources = show.title?.online_seasons;
-  const slug = sources?.[season];
+  // The episodes not on the server come from Explore.
+  const slug = can("explore") ? sources?.[season] : undefined;
   const [response, setResponse] = useState<ExploreSeasonEpisodesResponse | null>(null);
   const [failed, setFailed] = useState("");
   const [retry, setRetry] = useState(0);

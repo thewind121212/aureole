@@ -123,6 +123,31 @@ export interface PersonDetailResponse {
   known_for: PersonCreditResponse[];
 }
 
+/** What the super admin can let an account use, besides watching the library. */
+export type Permission =
+  | "explore"
+  | "live_tv"
+  | "ai_search"
+  | "download"
+  | "holyarrs_request"
+  | "subtitle_translate"
+  | "subtitle_sync"
+  | "create_rooms"
+  | "room_guests"
+  | "friends"
+  | "see_watching"
+  | "refresh_library"
+  | "delete_media"
+  | "manage_rooms";
+
+/** The best picture an account may stream; "original" is the file as it is, 4K included. */
+export type MaxQuality = "720p" | "1080p" | "original";
+
+export interface Permissions {
+  granted: Permission[];
+  max_quality: MaxQuality;
+}
+
 export interface UserResponse {
   id: UserId;
   name: string;
@@ -133,6 +158,8 @@ export interface UserResponse {
   subtitle_language: string | null;
   /** Unix seconds. */
   created_at: number;
+  /** What the account may use: everything for the super admin. */
+  permissions: Permissions;
 }
 
 export interface SignInResponse {
@@ -428,6 +455,7 @@ export type ErrorCode =
   | "two_factor_required"
   | "invalid_code"
   | "forbidden"
+  | "missing_permission"
   | "super_admin_protected"
   | "user_not_found"
   | "name_taken"
@@ -935,6 +963,8 @@ export interface RoomGuestPreview {
   visibility: RoomVisibility;
   /** Invite-only and no valid code: the name and host stay hidden. */
   requires_invite: boolean;
+  /** Whether the host may let visitors without an account in. */
+  takes_guests: boolean;
   guest: RoomGuestIdentity | null;
 }
 
@@ -949,6 +979,7 @@ export interface RoomGuestJoinResponse {
 export interface RoomMediaResponse {
   movie: MovieSummary | null;
   title: TitleSummary | null;
+  max_quality: MaxQuality;
 }
 
 export interface RoomSnapshot {

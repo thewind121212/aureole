@@ -1,20 +1,21 @@
 import { saveTrailerAutoplay, useAutoplayTrailers } from "@/components/media/trailerPrefs";
 import { Local, useLanguage } from "@/app/Language";
 import { useState } from "react";
-import { CircleUserRound, Languages, LogOut, MonitorPlay, ShieldCheck, Users } from "lucide-react";
+import { CircleUserRound, Languages, LogOut, MonitorPlay, ShieldCheck } from "lucide-react";
 import { useSignOut } from "@/app/useSignOut";
 import { useCurrentUser } from "@/app/CurrentUser";
-import { paths } from "@/app/paths";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { offersQuality } from "@/app/permissions";
+import { Button } from "@/components/ui/Button";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import {
   PLAYBACK_SPEEDS,
   QUALITY_OPTIONS,
   readPlayerPrefs,
+  saveViewerQuality,
   usePlayerPrefs,
+  useViewerQuality,
   writePlayerPrefs,
-  type PlayerPrefs,
 } from "../watch/playerPrefs";
 import { PasswordForm } from "./PasswordForm";
 import styles from "./SettingsPage.module.scss";
@@ -26,12 +27,14 @@ function PlaybackSettings() {
   // Both re-read storage after a save, so a refused save leaves the old choice showing.
   const autoplay = useAutoplayTrailers();
   const prefs = usePlayerPrefs();
+  const { user, maxQuality } = useCurrentUser();
+  const quality = useViewerQuality(user?.id);
+  // The file's own size is unknown here, so "Original" shows only to accounts without a limit.
+  const qualities = QUALITY_OPTIONS.filter((option) => offersQuality(option.value, maxQuality, 0));
   const [failed, setFailed] = useState(false);
-  function update(change: Partial<PlayerPrefs>) {
-    const next = { ...readPlayerPrefs(), ...change };
-    writePlayerPrefs(next);
-    const saved = readPlayerPrefs();
-    setFailed(saved.rate !== next.rate || saved.quality !== next.quality);
+  function updateRate(rate: number) {
+    writePlayerPrefs({ ...readPlayerPrefs(), rate });
+    setFailed(readPlayerPrefs().rate !== rate);
   }
   return (
     <section className={styles.card}>
@@ -39,17 +42,14 @@ function PlaybackSettings() {
         <MonitorPlay aria-hidden />
         <Local text="Playback" />{" "}
       </h2>
-      <p>
-        <Local text="Saved in this browser for library playback." />
-      </p>
       <div className={styles.row}>
         <Local text="Video quality" />{" "}
         <SelectMenu
           label="Video quality"
-          options={QUALITY_OPTIONS}
-          value={prefs.quality}
+          options={qualities}
+          value={qualities.some((option) => option.value === quality) ? quality : "auto"}
           searchable={false}
-          onChange={(quality) => update({ quality })}
+          onChange={(value) => setFailed(!saveViewerQuality(user?.id, value))}
         />
       </div>
       <div className={styles.row}>
@@ -59,7 +59,7 @@ function PlaybackSettings() {
           options={speeds}
           value={String(prefs.rate)}
           searchable={false}
-          onChange={(rate) => update({ rate: Number(rate) })}
+          onChange={(rate) => updateRate(Number(rate))}
         />
       </div>
       <div className={styles.row}>
@@ -111,11 +111,6 @@ export function SettingsPage() {
               <Local text="Joined" />{" "}
               <span>{new Date(user.created_at * 1000).toLocaleDateString(language, { dateStyle: "medium" })}</span>
             </div>
-            {isSuperAdmin && (
-              <ButtonLink variant="secondary" icon={Users} to={paths.admin}>
-                Manage users
-              </ButtonLink>
-            )}
           </section>
           <section className={styles.card}>
             <h2>

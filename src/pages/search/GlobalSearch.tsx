@@ -23,9 +23,10 @@ function recent(key: string): string[] {
 }
 
 export function GlobalSearch({ initial = "", taste = false }: { initial?: string; taste?: boolean }) {
-  const [byTaste, setByTaste] = useState(taste);
+  const { user, can } = useCurrentUser();
+  const aiSearch = can("ai_search");
+  const [byTaste, setByTaste] = useState(taste && aiSearch);
   const { language } = useLanguage();
-  const { user } = useCurrentUser();
   const key = "aureole.recent." + user?.id;
   const [title, setTitle] = useState(taste ? "" : initial);
   const [prompt, setPrompt] = useState(taste ? initial : "");
@@ -158,16 +159,18 @@ export function GlobalSearch({ initial = "", taste = false }: { initial?: string
         if (mobile && (e.target as Element).closest("button, a")) e.preventDefault();
       }}
     >
-      <div role="group" aria-label={vi ? "Cách tìm" : "Search mode"} className={ui.modes}>
-        <button type="button" aria-pressed={!byTaste} onMouseDown={(e) => e.preventDefault()} onClick={() => switchMode(false)}>
-          <Search aria-hidden size={15} />
-          {vi ? "Tìm phim" : "Find a title"}
-        </button>
-        <button type="button" aria-pressed={byTaste} onMouseDown={(e) => e.preventDefault()} onClick={() => switchMode(true)}>
-          <Sparkles aria-hidden size={15} />
-          {vi ? "AI gợi ý phim" : "AI picks for you"}
-        </button>
-      </div>
+      {aiSearch && (
+        <div role="group" aria-label={vi ? "Cách tìm" : "Search mode"} className={ui.modes}>
+          <button type="button" aria-pressed={!byTaste} onMouseDown={(e) => e.preventDefault()} onClick={() => switchMode(false)}>
+            <Search aria-hidden size={15} />
+            {vi ? "Tìm phim" : "Find a title"}
+          </button>
+          <button type="button" aria-pressed={byTaste} onMouseDown={(e) => e.preventDefault()} onClick={() => switchMode(true)}>
+            <Sparkles aria-hidden size={15} />
+            {vi ? "AI gợi ý phim" : "AI picks for you"}
+          </button>
+        </div>
+      )}
       <form
         id={id + "-form"}
         role="search"

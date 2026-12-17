@@ -1,4 +1,5 @@
 import { Rating } from "@/components/media/TitleMetadata";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { Local } from "@/app/Language";
 import { Metadata } from "@/app/Metadata";
 import { type ReactNode, useId, useState } from "react";
@@ -89,6 +90,7 @@ function FeaturedCopy({
   trailerButton: ReactNode;
 }) {
   const { item, entry } = featured;
+  const { can } = useCurrentUser();
   const KindIcon = item.kind === "episode" ? Tv : Film;
   const name = headline(item);
   const logo = item.title?.logo_url;
@@ -159,9 +161,13 @@ function FeaturedCopy({
           <ButtonLink to={paths.watch(item.id, { startOver: true })} size="lg" variant="secondary" icon={RotateCcw}>
             Start over
           </ButtonLink>
-        ) : (
+        ) : can("explore") ? (
           <ButtonLink size="lg" variant="secondary" icon={ListVideo} to={paths.allMovie}>
             All Movie
+          </ButtonLink>
+        ) : (
+          <ButtonLink size="lg" variant="secondary" icon={ListVideo} to={paths.movies}>
+            Movies
           </ButtonLink>
         )}
         {trailerButton}

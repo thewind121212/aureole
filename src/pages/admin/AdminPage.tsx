@@ -26,6 +26,7 @@ import {
   type UserResponse,
 } from "@/api";
 import { useCurrentUser } from "@/app/CurrentUser";
+import { useLanguage } from "@/app/Language";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { Badge } from "@/components/ui/Badge";
@@ -35,6 +36,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { TextField } from "@/components/ui/TextField";
 import { cx } from "@/lib/cx";
 import { formatBytes, plural } from "@/lib/format";
+import { PermissionsPanel } from "./PermissionsPanel";
 import styles from "./AdminPage.module.scss";
 
 const NAME_PATTERN = /^[a-z0-9._-]{3,32}$/;
@@ -46,7 +48,12 @@ type PendingConfirm = {
 
 export function AdminPage() {
   const cache = useSessionCache();
-  const { isSuperAdmin } = useCurrentUser();
+  const { isSuperAdmin, can } = useCurrentUser();
+  // Someone the super admin trusted with one of these sees only that part of the page.
+  const seesWatching = can("see_watching");
+  const refreshes = can("refresh_library");
+  const opens = isSuperAdmin || seesWatching || refreshes;
+  const vi = useLanguage().language === "vi";
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [users, setUsers] = useState<UserResponse[]>([]);
@@ -74,10 +81,10 @@ export function AdminPage() {
     setError(null);
     try {
       const [userList, sessionList, engineStats, catalogState] = await Promise.all([
-        api.listUsers(signal),
-        api.listAdminSessions(signal),
-        api.stats(signal),
-        api.catalogStatus(signal),
+        isSuperAdmin ? api.listUsers(signal) : [],
+        seesWatching ? api.listAdminSessions(signal) : [],
+        isSuperAdmin ? api.stats(signal) : null,
+        refreshes ? api.catalogStatus(signal) : null,
       ]);
       if (signal?.aborted) return;
       setUsers(userList);
@@ -90,17 +97,17 @@ export function AdminPage() {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, []);
+  }, [isSuperAdmin, seesWatching, refreshes]);
 
   useEffect(() => {
-    if (!isSuperAdmin) return;
+    if (!opens) return;
     const controller = new AbortController();
     setLoading(true);
     void load(controller.signal);
     return () => controller.abort();
-  }, [isSuperAdmin, load]);
+  }, [opens, load]);
 
-  if (!isSuperAdmin) {
+  if (!opens) {
     return (
       <div className={cx("container", styles.page)}>
         <Notice
@@ -230,11 +237,15 @@ export function AdminPage() {
   return (
     <div className={cx("container", styles.page)}>
       <SectionHeader
-        title="Manage accounts"
+        title={isSuperAdmin ? "Manage accounts" : vi ? "Máy chủ" : "Server"}
         subtitle={
           loading
             ? "Loading accounts and server activity…"
-            : `${plural(users.length, "account")} · ${plural(sessions.length, "active stream")}`
+            : isSuperAdmin
+              ? `${plural(users.length, "account")} · ${plural(sessions.length, "active stream")}`
+              : seesWatching
+                ? plural(sessions.length, "active stream")
+                : undefined
         }
         actions={
           <Button variant="secondary" size="sm" icon={RefreshCw} onClick={() => void load()} disabled={loading}>
@@ -304,211 +315,231 @@ export function AdminPage() {
         </div>
       ) : (
         <div className={styles.layout}>
-          <section className={styles.panel} aria-labelledby="add-account-title">
-            <h2 id="add-account-title" className={styles.panelTitle}>
-              <UserPlus aria-hidden />
-              Add account
-            </h2>
-            <form className={styles.createForm} onSubmit={(event) => void handleCreate(event)} noValidate>
-              <TextField
-                label="Account name"
-                placeholder="linh"
-                hint="3 to 32 characters: a-z, 0-9, . _ -"
-                error={createError}
-                value={newName}
-                onChange={(event) => {
-                  setNewName(event.target.value);
-                  if (createError) setCreateError(null);
-                }}
-                autoComplete="off"
-                disabled={creating}
-              />
-              <Button type="submit" icon={UserPlus} disabled={creating || !newName.trim()}>
-                {creating ? "Creating…" : "Create account"}
-              </Button>
-            </form>
-          </section>
+          {isSuperAdmin && (
+            <section className={styles.panel} aria-labelledby="add-account-title">
+              <h2 id="add-account-title" className={styles.panelTitle}>
+                <UserPlus aria-hidden />
+                Add account
+              </h2>
+              <form className={styles.createForm} onSubmit={(event) => void handleCreate(event)} noValidate>
+                <TextField
+                  label="Account name"
+                  placeholder="linh"
+                  hint="3 to 32 characters: a-z, 0-9, . _ -"
+                  error={createError}
+                  value={newName}
+                  onChange={(event) => {
+                    setNewName(event.target.value);
+                    if (createError) setCreateError(null);
+                  }}
+                  autoComplete="off"
+                  disabled={creating}
+                />
+                <Button type="submit" icon={UserPlus} disabled={creating || !newName.trim()}>
+                  {creating ? "Creating…" : "Create account"}
+                </Button>
+              </form>
+            </section>
 
-          <section className={styles.panel} aria-labelledby="accounts-list-title">
-            <h2 id="accounts-list-title" className={styles.panelTitle}>
-              <ShieldCheck aria-hidden />
-              Accounts ({users.length})
-            </h2>
-            <ul className={styles.userList}>
-              {users.map((user) => {
-                const isOwner = user.role === "super_admin";
-                const busy = busyUserId === user.id;
-                const rowConfirm = confirm?.userId === user.id ? confirm : null;
-                return (
-                  <li key={user.id} className={styles.userRow}>
-                    <div className={styles.userInfo}>
-                      <div className={styles.userNameLine}>
-                        <span className={styles.userName}>{user.name}</span>
-                        {isOwner ? (
-                          <Badge tone="accent">Server owner</Badge>
-                        ) : user.disabled ? (
-                          <Badge tone="danger">Disabled</Badge>
-                        ) : user.must_change_password ? (
-                          <Badge tone="warning">Waiting for first sign-in</Badge>
-                        ) : (
-                          <Badge tone="success">Active</Badge>
-                        )}
+          )}
+
+          {isSuperAdmin && (
+            <section className={styles.panel} aria-labelledby="accounts-list-title">
+              <h2 id="accounts-list-title" className={styles.panelTitle}>
+                <ShieldCheck aria-hidden />
+                Accounts ({users.length})
+              </h2>
+              <ul className={styles.userList}>
+                {users.map((user) => {
+                  const isOwner = user.role === "super_admin";
+                  const busy = busyUserId === user.id;
+                  const rowConfirm = confirm?.userId === user.id ? confirm : null;
+                  return (
+                    <li key={user.id} className={styles.userRow}>
+                      <div className={styles.userInfo}>
+                        <div className={styles.userNameLine}>
+                          <span className={styles.userName}>{user.name}</span>
+                          {isOwner ? (
+                            <Badge tone="accent">Server owner</Badge>
+                          ) : user.disabled ? (
+                            <Badge tone="danger">Disabled</Badge>
+                          ) : user.must_change_password ? (
+                            <Badge tone="warning">Waiting for first sign-in</Badge>
+                          ) : (
+                            <Badge tone="success">Active</Badge>
+                          )}
+                        </div>
+                        <p className={styles.userMeta}>Added {formatDate(user.created_at)}</p>
                       </div>
-                      <p className={styles.userMeta}>Added {formatDate(user.created_at)}</p>
-                    </div>
 
-                    {!isOwner && !rowConfirm && (
-                      <div className={styles.userActions}>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          icon={KeyRound}
-                          disabled={busy}
-                          onClick={() => setConfirm({ userId: user.id, action: "reset" })}
-                        >
-                          Reset password
-                        </Button>
-                        {user.disabled ? (
+                      {!isOwner && !rowConfirm && (
+                        <div className={styles.userActions}>
                           <Button
                             variant="secondary"
                             size="sm"
-                            icon={UserCheck}
+                            icon={KeyRound}
                             disabled={busy}
-                            onClick={() => void runUserAction(user, "enable")}
+                            onClick={() => setConfirm({ userId: user.id, action: "reset" })}
                           >
-                            Enable
+                            Reset password
                           </Button>
-                        ) : (
+                          {user.disabled ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              icon={UserCheck}
+                              disabled={busy}
+                              onClick={() => void runUserAction(user, "enable")}
+                            >
+                              Enable
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              icon={Ban}
+                              disabled={busy}
+                              onClick={() => setConfirm({ userId: user.id, action: "disable" })}
+                            >
+                              Disable
+                            </Button>
+                          )}
                           <Button
-                            variant="secondary"
+                            variant="danger"
                             size="sm"
-                            icon={Ban}
+                            icon={Trash2}
                             disabled={busy}
-                            onClick={() => setConfirm({ userId: user.id, action: "disable" })}
+                            onClick={() => setConfirm({ userId: user.id, action: "delete" })}
                           >
-                            Disable
-                          </Button>
-                        )}
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          icon={Trash2}
-                          disabled={busy}
-                          onClick={() => setConfirm({ userId: user.id, action: "delete" })}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    )}
-
-                    {rowConfirm && (
-                      <div className={styles.confirmBar} role="alert">
-                        <p className={styles.confirmText}>
-                          {rowConfirm.action === "reset" &&
-                            `Reset ${user.name}’s password? Their devices will be signed out and playback stopped.`}
-                          {rowConfirm.action === "disable" &&
-                            `Disable ${user.name}? They will be signed out and their playback stopped.`}
-                          {rowConfirm.action === "delete" &&
-                            `Delete ${user.name}? Their account and watch progress will be permanently removed.`}
-                        </p>
-                        <div className={styles.confirmActions}>
-                          <Button
-                            variant={rowConfirm.action === "delete" ? "danger" : "primary"}
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => void runUserAction(user, rowConfirm.action)}
-                          >
-                            {busy ? "Working…" : confirmButtonLabel(rowConfirm.action)}
-                          </Button>
-                          <Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirm(null)}>
-                            Cancel
+                            Delete
                           </Button>
                         </div>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+                      )}
+
+                      {rowConfirm && (
+                        <div className={styles.confirmBar} role="alert">
+                          <p className={styles.confirmText}>
+                            {rowConfirm.action === "reset" &&
+                              `Reset ${user.name}’s password? Their devices will be signed out and playback stopped.`}
+                            {rowConfirm.action === "disable" &&
+                              `Disable ${user.name}? They will be signed out and their playback stopped.`}
+                            {rowConfirm.action === "delete" &&
+                              `Delete ${user.name}? Their account and watch progress will be permanently removed.`}
+                          </p>
+                          <div className={styles.confirmActions}>
+                            <Button
+                              variant={rowConfirm.action === "delete" ? "danger" : "primary"}
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => void runUserAction(user, rowConfirm.action)}
+                            >
+                              {busy ? "Working…" : confirmButtonLabel(rowConfirm.action)}
+                            </Button>
+                            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirm(null)}>
+                              Cancel
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+
+          )}
+
+          {isSuperAdmin && (
+            <PermissionsPanel
+              users={users}
+              onUserChanged={(changed) =>
+                setUsers((list) => list.map((user) => (user.id === changed.id ? changed : user)))
+              }
+            />
+          )}
 
           <div className={styles.statusGrid}>
-            <section className={styles.panel} aria-labelledby="watching-now-title">
-              <h2 id="watching-now-title" className={styles.panelTitle}>
-                <Activity aria-hidden />
-                Watching now ({sessions.length})
-              </h2>
-              {stats && (
-                <p className={styles.statsLine}>
-                  RAM buffer: {formatBytes(stats.global_buffered_bytes)} / {formatBytes(stats.max_global_bytes)} (
-                  {stats.ram_utilization_pct.toFixed(0)}%) · Encoder: {stats.best_encoder}
-                </p>
-              )}
-              {sessions.length === 0 ? (
-                <p className={styles.muted}>No one is watching right now.</p>
-              ) : (
-                <ul className={styles.sessionList}>
-                  {sessions.map((session) => (
-                    <li key={session.session_id} className={styles.sessionRow}>
-                      <div>
-                        <span className={styles.sessionUser}>{session.owner_name ?? "Unknown account"}</span>
-                        <span className={styles.sessionDetail}>
-                          {describeDecision(session.decision)} · {formatBytes(session.buffered_bytes)} buffered
-                        </span>
-                      </div>
-                      <Badge tone="glow">{typeof session.status === "string" ? session.status : "Failed"}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            {seesWatching && (
+              <section className={styles.panel} aria-labelledby="watching-now-title">
+                <h2 id="watching-now-title" className={styles.panelTitle}>
+                  <Activity aria-hidden />
+                  Watching now ({sessions.length})
+                </h2>
+                {stats && (
+                  <p className={styles.statsLine}>
+                    RAM buffer: {formatBytes(stats.global_buffered_bytes)} / {formatBytes(stats.max_global_bytes)} (
+                    {stats.ram_utilization_pct.toFixed(0)}%) · Encoder: {stats.best_encoder}
+                  </p>
+                )}
+                {sessions.length === 0 ? (
+                  <p className={styles.muted}>No one is watching right now.</p>
+                ) : (
+                  <ul className={styles.sessionList}>
+                    {sessions.map((session) => (
+                      <li key={session.session_id} className={styles.sessionRow}>
+                        <div>
+                          <span className={styles.sessionUser}>{session.owner_name ?? "Unknown account"}</span>
+                          <span className={styles.sessionDetail}>
+                            {describeDecision(session.decision)} · {formatBytes(session.buffered_bytes)} buffered
+                          </span>
+                        </div>
+                        <Badge tone="glow">{typeof session.status === "string" ? session.status : "Failed"}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
 
-            <section className={styles.panel} aria-labelledby="library-status-title">
-              <h2 id="library-status-title" className={styles.panelTitle}>
-                <HardDrive aria-hidden />
-                Library &amp; HolyArrs
-              </h2>
-              {catalog && (
-                <div className={styles.catalogMeta}>
-                  <div className={styles.catalogLine}>
-                    <span>HolyArrs status</span>
-                    <Badge tone={catalog.connected ? "success" : "warning"}>
-                      {catalog.connected ? `Connected · ${plural(catalog.titles, "title")}` : "Not configured"}
-                    </Badge>
+            )}
+
+            {refreshes && (
+              <section className={styles.panel} aria-labelledby="library-status-title">
+                <h2 id="library-status-title" className={styles.panelTitle}>
+                  <HardDrive aria-hidden />
+                  Library &amp; HolyArrs
+                </h2>
+                {catalog && (
+                  <div className={styles.catalogMeta}>
+                    <div className={styles.catalogLine}>
+                      <span>HolyArrs status</span>
+                      <Badge tone={catalog.connected ? "success" : "warning"}>
+                        {catalog.connected ? `Connected · ${plural(catalog.titles, "title")}` : "Not configured"}
+                      </Badge>
+                    </div>
+                    {catalog.fetched_at && (
+                      <p className={styles.muted}>Last synced {formatDateTime(catalog.fetched_at)}</p>
+                    )}
+                    {catalog.last_error && <p className={styles.errorText}>{catalog.last_error}</p>}
+                    {!catalog.connected && (
+                      <p className={styles.muted}>
+                        Add a read-scope owner API key to <code>data/holyarrs-api-key</code> and restart the server to
+                        show posters and descriptions.
+                      </p>
+                    )}
                   </div>
-                  {catalog.fetched_at && (
-                    <p className={styles.muted}>Last synced {formatDateTime(catalog.fetched_at)}</p>
-                  )}
-                  {catalog.last_error && <p className={styles.errorText}>{catalog.last_error}</p>}
-                  {!catalog.connected && (
-                    <p className={styles.muted}>
-                      Add a read-scope owner API key to <code>data/holyarrs-api-key</code> and restart the server to
-                      show posters and descriptions.
-                    </p>
-                  )}
+                )}
+                <div className={styles.serverActions}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={RefreshCw}
+                    disabled={rescanning}
+                    onClick={() => void handleRescan()}
+                  >
+                    {rescanning ? "Rescanning…" : "Rescan library"}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={RotateCw}
+                    disabled={refreshingCatalog || !catalog?.connected}
+                    onClick={() => void handleRefreshCatalog()}
+                  >
+                    {refreshingCatalog ? "Refreshing…" : "Refresh HolyArrs"}
+                  </Button>
                 </div>
-              )}
-              <div className={styles.serverActions}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={RefreshCw}
-                  disabled={rescanning}
-                  onClick={() => void handleRescan()}
-                >
-                  {rescanning ? "Rescanning…" : "Rescan library"}
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={RotateCw}
-                  disabled={refreshingCatalog || !catalog?.connected}
-                  onClick={() => void handleRefreshCatalog()}
-                >
-                  {refreshingCatalog ? "Refreshing…" : "Refresh HolyArrs"}
-                </Button>
-              </div>
-            </section>
+              </section>
+            )}
           </div>
         </div>
       )}

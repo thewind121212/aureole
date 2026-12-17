@@ -4,6 +4,7 @@ import { SessionCacheProvider } from "./SessionCache";
 import { RotateCw } from "lucide-react";
 import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
+import type { Permission } from "@/api";
 import { Notice } from "@/components/feedback/Notice";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { Button } from "@/components/ui/Button";
@@ -56,4 +57,13 @@ export function RequireAccount({ children }: { children?: ReactNode }) {
       </ActivityProvider>
     </SessionCacheProvider>
   );
+}
+
+/**
+ * Opens its routes only for an account that may use `permission`, and sends
+ * anyone else home, as when the super admin takes it away mid-visit.
+ */
+export function RequirePermission({ permission }: { permission: Permission }) {
+  const { can } = useCurrentUser();
+  return can(permission) ? <Outlet /> : <Navigate to={paths.home} replace />;
 }

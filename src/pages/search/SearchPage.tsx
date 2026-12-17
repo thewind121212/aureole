@@ -20,9 +20,9 @@ import type { ExploreKind } from "@/api";
 export function SearchPage() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const { user } = useCurrentUser();
+  const { user, can } = useCurrentUser();
   const vi = useLanguage().language === "vi";
-  const taste = params.get("mode") === "taste";
+  const taste = params.get("mode") === "taste" && can("ai_search");
   const prompt = location.state?.owner === user?.id ? location.state?.prompt : "";
   const q = taste ? (typeof prompt === "string" ? prompt.trim() : "") : params.get("q")?.trim() ?? "";
   const kind = KIND_CHOICES.find((k) => k.value === params.get("kind"))?.value ?? "all";

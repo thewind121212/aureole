@@ -50,6 +50,8 @@ export interface PlaybackOptions {
   roomId?: string;
   /** A watch room's link guest has no account: save no progress or subtitle timing. */
   readOnly?: boolean;
+  /** The account may not save subtitle timing for everyone: keep it on this device. */
+  localSubtitleTiming?: boolean;
 }
 
 export interface PlaybackEvents {
@@ -268,12 +270,26 @@ export class Playback {
     void this.open(this.position());
   }
 
-  /** Switch streaming quality (Auto / Original / explicit resolution) at the current time. */
-  setQuality(preset: QualityPreset): void {
+  /**
+   * Switch streaming quality (Auto / Original / explicit resolution) at the current time.
+   * With `reopen` false the choice only applies to the next start: the stream
+   * already plays as it asks.
+   */
+  setQuality(preset: QualityPreset, reopen = true): void {
     if (preset === this.quality) return;
     this.quality = preset;
+    if (!reopen) return;
     this.recoveries = [];
     void this.open(this.position(), !this.video.paused);
+  }
+
+  /**
+   * Ask whether the server still plays this session. It stops one past a
+   * picture limit the super admin just lowered; that one starts again where
+   * the viewer was, within the new limit.
+   */
+  checkSession(): void {
+    if (this.session) void this.reopenIfGone(this.session);
   }
 
   async selectTranslatedSubtitles(): Promise<void> {
@@ -380,7 +396,7 @@ export class Playback {
     this.emitSubtitles();
     window.clearTimeout(this.subSaveTimer);
     const trackId = track.track_id;
-    if (this.options.readOnly) {
+    if (this.timingStaysLocal()) {
       this.guestOffsets.set(trackId, clamped);
       if (!this.usesNativeSubtitlePlaylist() || this.loadedOffsets.get(trackId) === clamped) {
         this.subSaveTimer = undefined;
@@ -389,7 +405,7 @@ export class Playback {
     }
     this.subSaveTimer = window.setTimeout(() => {
       this.subSaveTimer = undefined;
-      if (this.options.readOnly) {
+      if (this.timingStaysLocal()) {
         if (this.usesNativeSubtitlePlaylist() && this.loadedOffsets.get(trackId) !== clamped) this.reloadSubtitlePlaylist();
       } else {
         void this.saveSubtitleOffset(trackId, clamped, false);
@@ -600,6 +616,17 @@ export class Playback {
     if (session.decision === "DirectPlay" && session.direct_url) {
       video.src = session.direct_url;
       this.attachDirectSubtitles();
+      // The file stopped coming: the server refuses it past a lowered picture
+      // limit, or the connection broke. A new session plays within the limit,
+      // and plays on if the viewer was watching: the browser has already
+      // paused the failed video, so ask whether the viewer did.
+      video.addEventListener(
+        "error",
+        () => {
+          if (this.session === session && this.mayRecover()) void this.open(this.position(), this.pausedAt === null);
+        },
+        { signal: this.sourceEvents.signal },
+      );
       video.addEventListener(
         "loadedmetadata",
         () => {
@@ -1103,11 +1130,16 @@ export class Playback {
     this.readActiveCues();
   }
 
+  /** Whether a subtitle offset applies on this device only, never saved for everyone. */
+  private timingStaysLocal(): boolean {
+    return Boolean(this.options.readOnly || this.options.localSubtitleTiming);
+  }
+
   private flushSubtitleSave(keepalive: boolean): void {
     if (this.subSaveTimer === undefined) return;
     window.clearTimeout(this.subSaveTimer);
     this.subSaveTimer = undefined;
-    if (!this.options.readOnly && this.subtitleChoice !== null) {
+    if (!this.timingStaysLocal() && this.subtitleChoice !== null) {
       void this.saveSubtitleOffset(this.subtitleChoice, this.subOffsetMs, keepalive);
     }
   }
@@ -1150,8 +1182,8 @@ export class Playback {
       tracks: this.subtitles,
       activeTrackId: active?.track_id ?? null,
       offsetMs: active ? this.subOffsetMs : 0,
-      dirty: Boolean(!this.options.readOnly && active && this.subOffsetMs !== active.offset_ms),
-      localOnly: Boolean(this.options.readOnly),
+      dirty: Boolean(!this.timingStaysLocal() && active && this.subOffsetMs !== active.offset_ms),
+      localOnly: this.timingStaysLocal(),
       saving: this.subSaving,
       notice: this.subNotice,
     });
@@ -1211,7 +1243,7 @@ export class Playback {
       const live = await api.getSession(session.session_id);
       if (generation !== this.generation || this.session !== session) return;
       if (typeof live.status === "object" && live.status !== null && "Failed" in live.status) {
-        void this.open(this.position());
+        void this.open(this.position(), !this.video.paused);
         return;
       }
       if (holdRemux && live.status === "Parked") {
@@ -1226,7 +1258,7 @@ export class Playback {
       if (generation !== this.generation || this.session !== session) return;
       const gone = error instanceof ApiError && error.status === 404;
       if (gone) {
-        void this.open(this.position());
+        void this.open(this.position(), !this.video.paused);
       } else if (holdRemux && this.hls === hls) {
         hls?.startLoad();
       }
@@ -1277,7 +1309,8 @@ export class Playback {
   };
 
   private readonly onPause = () => {
-    this.pausedAt = Date.now();
+    // A file that failed pauses the video by itself; the viewer did not pause.
+    if (!this.video.error) this.pausedAt = Date.now();
     this.save();
   };
 

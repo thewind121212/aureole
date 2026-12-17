@@ -7,6 +7,7 @@ import { AlertCircle, AudioWaveform, Clock, Download, Languages, PauseCircle, Pl
 import { api } from "@/api";
 import { statusCounts } from "./statusCounts";
 import { useActivityStatus } from "@/app/Activity";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { paths } from "@/app/paths";
 import { DownloadCard } from "@/components/media/DownloadCard";
 import { Badge } from "@/components/ui/Badge";
@@ -28,6 +29,7 @@ import styles from "./StatusPage.module.scss";
 
 export function StatusPage() {
   const { activity, stale, refresh } = useActivityStatus();
+  const { can } = useCurrentUser();
   const counts = statusCounts(activity);
   const searches = useFilmSearches();
   const total = counts.total + searches.jobs.filter(pending).length;
@@ -203,14 +205,16 @@ export function StatusPage() {
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                   <span className={styles.activePct}>{Math.round(rophim.active.progress * 100)}%</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={X}
-                    onClick={() => void api.exploreCancelDownload(rophim.active!.id)}
-                  >
-                    Cancel
-                  </Button>
+                  {can("download") && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={X}
+                      onClick={() => void api.exploreCancelDownload(rophim.active!.id)}
+                    >
+                      Cancel
+                    </Button>
+                  )}
                 </div>
               </div>
               <ProgressBar
@@ -236,9 +240,11 @@ export function StatusPage() {
                       <span className={styles.queueShow}>{job.title}</span>
                       <span className={styles.queueTitle}>{plural(job.episode_total, "episode")}</span>
                     </div>
-                    <Button variant="ghost" size="sm" icon={X} onClick={() => void api.exploreCancelDownload(job.id)}>
-                      Remove
-                    </Button>
+                    {can("download") && (
+                      <Button variant="ghost" size="sm" icon={X} onClick={() => void api.exploreCancelDownload(job.id)}>
+                        Remove
+                      </Button>
+                    )}
                   </li>
                 ))}
               </ol>

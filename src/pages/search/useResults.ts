@@ -1,6 +1,7 @@
 import { useLocation } from "react-router";
 import { useEffect, useState, useLayoutEffect } from "react";
 import { api, type ExploreKind, type ExploreTitle } from "@/api";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { normalizeSearch as normalize } from "@/lib/search";
 import { useSearchLibrary } from "./SearchLibrary";
 
@@ -11,6 +12,8 @@ const historyResults = new Map<string, { result: Snapshot; y: number }>();
 
 export function useResults(q: string, kind: ExploreKind = "all", preview = false) {
   const { local, pending, lookup, library, error: libraryError } = useSearchLibrary();
+  // Without Explore, search covers only the library.
+  const explore = useCurrentUser().can("explore");
   const key = JSON.stringify([q, kind]);
   const location = useLocation();
   const [saved] = useState(() => (preview ? undefined : historyResults.get(location.key)));
@@ -32,7 +35,7 @@ export function useResults(q: string, kind: ExploreKind = "all", preview = false
     };
   }, [preview, current, result, location.key]);
   useEffect(() => {
-    if (!q || (saved && page === saved.result.page && !retry)) return;
+    if (!q || !explore || (saved && page === saved.result.page && !retry)) return;
     const controller = new AbortController();
     const timer = setTimeout(
       () => {
@@ -59,7 +62,7 @@ export function useResults(q: string, kind: ExploreKind = "all", preview = false
       clearTimeout(timer);
       controller.abort();
     };
-  }, [key, q, kind, page, preview, retry, saved]);
+  }, [key, q, kind, page, preview, retry, saved, explore]);
   const needle = normalize(q);
   const matches = (entry: (typeof local)[number]) =>
     needle && entry.words.includes(needle) && (kind === "all" || entry.kind === kind);
@@ -67,7 +70,7 @@ export function useResults(q: string, kind: ExploreKind = "all", preview = false
   const downloads = new Set(pending.filter(matches));
   const more: ExploreTitle[] = [];
   const seen = new Set<string>();
-  if (current)
+  if (current && explore)
     for (const item of result.items) {
       if (seen.has(item.slug)) continue;
       seen.add(item.slug);
@@ -80,10 +83,10 @@ export function useResults(q: string, kind: ExploreKind = "all", preview = false
     owned: [...owned],
     downloads: [...downloads],
     more,
-    loading: !!q && (!current || result.page !== page || (!library && !libraryError)),
-    error: current && result.error,
+    loading: !!q && ((explore && (!current || result.page !== page)) || (!library && !libraryError)),
+    error: explore && current && result.error,
     libraryError,
-    hasMore: current && page < result.pages,
+    hasMore: explore && current && page < result.pages,
     loadMore: () => setPage(page + 1),
     retry: () => {
       setResult({ ...result, error: false, page: 0 });

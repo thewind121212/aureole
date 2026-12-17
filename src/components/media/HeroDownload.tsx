@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import type { DownloadSummary, ExploreDownloadJob, ExploreEpisodeItem, ExploreTitle } from "@/api";
 import { useActivityStatus } from "@/app/Activity";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { useLanguage } from "@/app/Language";
 import { paths } from "@/app/paths";
 import { formatBytes } from "@/lib/format";
@@ -26,9 +27,10 @@ interface Props {
 export function HeroDownload({ title, holyUrl, slug, season, first, loading, transfer, job, progress }: Props) {
   const vi = useLanguage().language === "vi";
   const { start, requests, activity } = useActivityStatus();
+  const { can } = useCurrentUser();
   const movie = title.kind === "movie";
-  const holy = holyArrsLink(holyUrl, season);
-  const fast = slug && title.source !== "holyarrs" && activity?.explore_downloads?.enabled !== false
+  const holy = can("holyarrs_request") ? holyArrsLink(holyUrl, season) : undefined;
+  const fast = can("download") && slug && title.source !== "holyarrs" && activity?.explore_downloads?.enabled !== false
     && (movie ? !/trailer/i.test(title.episode_current) : first != null);
   const link = vi ? "Tải phim" : "Download";
   if (transfer || job || progress != null) {

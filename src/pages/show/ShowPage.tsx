@@ -100,7 +100,7 @@ interface ShowDetailsProps {
 
 function ShowDetails({ show, items, progressById, onDeleted }: ShowDetailsProps) {
   const navigate = useNavigate();
-  const { isSuperAdmin } = useCurrentUser();
+  const { can } = useCurrentUser();
   const title = show.title;
   const vi = useLanguage().language === "vi";
   const series = useSeriesEpisodes(show, progressById);
@@ -112,7 +112,7 @@ function ShowDetails({ show, items, progressById, onDeleted }: ShowDetailsProps)
   const activity = useActivity();
   const refreshActivity = useRefreshActivity();
   const subtitleTranslate = activity?.subtitle_translate;
-  const translateConfigured = Boolean(subtitleTranslate?.configured);
+  const translateConfigured = can("subtitle_translate") && Boolean(subtitleTranslate?.configured);
   const [translateNotice, setTranslateNotice] = useState<string | null>(null);
   const [queueingSeason, setQueueingSeason] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -209,7 +209,7 @@ function ShowDetails({ show, items, progressById, onDeleted }: ShowDetailsProps)
               {up.resume ? (vi ? "Tiếp tục" : "Resume") : (vi ? "Phát" : "Play")} {up.item.episodeCode}
             </ButtonLink>
           )}
-          {watchTogetherEpisode && !watchTogetherEpisode.explore && (
+          {can("create_rooms") && watchTogetherEpisode && !watchTogetherEpisode.explore && (
             <Button
               size="lg"
               variant="secondary"
@@ -222,7 +222,7 @@ function ShowDetails({ show, items, progressById, onDeleted }: ShowDetailsProps)
           <ButtonAnchor href="#episodes" size="lg" variant="secondary" icon={ListVideo}><Local text="Episodes" /></ButtonAnchor>
           {trailer.button}
           <Favorite card={showCard(show)} kind="show" tmdb={title?.tmdb_id} />
-          {isSuperAdmin && !confirmDelete && (
+          {can("delete_media") && !confirmDelete && (
             <Button
               size="lg"
               variant="ghost"

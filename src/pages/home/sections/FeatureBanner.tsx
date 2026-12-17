@@ -1,5 +1,6 @@
 import { useId, type CSSProperties } from "react";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { paths } from "@/app/paths";
 import { PosterArt } from "@/components/media/PosterArt";
 import { ButtonLink } from "@/components/ui/Button";
@@ -8,13 +9,13 @@ import styles from "./FeatureBanner.module.scss";
 
 interface FeatureBannerProps {
   items: readonly LibraryItem[];
-  isSuperAdmin: boolean;
 }
 
 const FAN_SIZE = 5;
 
-export function FeatureBanner({ items, isSuperAdmin }: FeatureBannerProps) {
+export function FeatureBanner({ items }: FeatureBannerProps) {
   const titleId = useId();
+  const { can } = useCurrentUser();
   // One card per movie or show, the ones with a real poster first.
   const byTitle = new Map<string, string | null>();
   for (const item of items) {
@@ -40,12 +41,13 @@ export function FeatureBanner({ items, isSuperAdmin }: FeatureBannerProps) {
           remembers where everyone in the house stopped.
         </p>
         <div className={styles.actions}>
-          <ButtonLink variant="light" size="sm" trailingIcon={ArrowRight} to={paths.allMovie}>
-            All Movie
-          </ButtonLink>
-          {isSuperAdmin && (
-            <ButtonLink to={paths.admin} variant="secondary" size="sm" icon={ShieldCheck}>
-              Manage accounts
+          {can("explore") ? (
+            <ButtonLink variant="light" size="sm" trailingIcon={ArrowRight} to={paths.allMovie}>
+              All Movie
+            </ButtonLink>
+          ) : (
+            <ButtonLink variant="light" size="sm" trailingIcon={ArrowRight} to={paths.movies}>
+              Movies
             </ButtonLink>
           )}
         </div>

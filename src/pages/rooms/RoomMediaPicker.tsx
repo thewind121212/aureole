@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import {
   ArrowLeft,
   Check,
+  Clapperboard,
   ChevronRight,
   ListVideo,
   Play,
@@ -60,8 +61,8 @@ interface Props {
   inRoom?: boolean;
   /** Show the remove/standby control when a title is selected (default true). */
   allowClear?: boolean;
-  /** Compact CTA trigger label when used directly on the standby stage. */
-  standbyCta?: boolean;
+  /** Use the white button on the standby stage or the compact sidebar picker. */
+  standbyCta?: "compact" | "stage";
   disabled?: boolean;
 }
 
@@ -102,7 +103,7 @@ export function RoomMediaPicker({
   onChange,
   inRoom = false,
   allowClear = true,
-  standbyCta = false,
+  standbyCta,
   disabled,
 }: Props) {
   const vi = useLanguage().language === "vi";
@@ -137,7 +138,7 @@ export function RoomMediaPicker({
         <button
           ref={trigger}
           type="button"
-          className={cx(styles.trigger, standbyCta && styles.triggerCta)}
+          className={cx(styles.trigger, standbyCta === "compact" && styles.triggerCta, standbyCta === "stage" && styles.stageTrigger)}
           aria-label={selected ? changeLabel : undefined}
           aria-description={selected ? [headline(selected), selected.episodeCode].filter(Boolean).join(" · ") : undefined}
           title={selected ? changeLabel : undefined}
@@ -153,8 +154,9 @@ export function RoomMediaPicker({
             </>
           ) : standbyCta ? (
             <>
-              <Search aria-hidden />
+              {standbyCta === "stage" ? <Clapperboard aria-hidden /> : <Search aria-hidden />}
               <strong>{vi ? "Chọn phim để phát" : "Choose a title to play"}</strong>
+              {standbyCta === "stage" && <ChevronRight aria-hidden />}
             </>
           ) : (
             <>

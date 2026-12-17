@@ -2,12 +2,13 @@ import { useLabel } from "@/app/Language";
 import type { StreamLevel } from "./streamPlayback";
 import { ArrowLeft, Check, ChevronDown, Play, RotateCw, SkipForward, SlidersHorizontal } from "lucide-react";
 import { Link } from "react-router";
-import type { ChapterResponse } from "@/api";
+import type { ChapterResponse, MaxQuality } from "@/api";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { cx } from "@/lib/cx";
 import { formatClock } from "@/lib/format";
 import type { LibraryItem } from "@/lib/library";
 import type { Phase } from "./playback";
+import { offersQuality } from "@/app/permissions";
 import { QUALITY_OPTIONS, type QualityPreset } from "./playerPrefs";
 import { PlayerSheet, type SheetPlacement } from "./PlayerSheet";
 import styles from "./Player.module.scss";
@@ -33,6 +34,7 @@ interface PlayerOverlaysProps {
   savedAtSecs: number;
   resolution: ResolutionBadge | null;
   sourceHeight: number;
+  maxQuality: MaxQuality;
   streamBadge: string | null;
   streamLevels?: StreamLevel[];
   quality: QualityPreset | number;
@@ -72,6 +74,7 @@ export function PlayerOverlays({
   savedAtSecs,
   resolution,
   sourceHeight,
+  maxQuality,
   streamBadge,
   quality,
   streamLevels,
@@ -101,12 +104,20 @@ export function PlayerOverlays({
   const isStarting = phase.kind === "starting";
 
   const availableOptions = streamLevels ?? QUALITY_OPTIONS.filter(
-    (opt) => opt.minSourceHeight === 0 || sourceHeight === 0 || sourceHeight >= opt.minSourceHeight,
+    (opt) =>
+      (opt.minSourceHeight === 0 || sourceHeight === 0 || sourceHeight >= opt.minSourceHeight) &&
+      // Above the account's limit the server would play something smaller anyway.
+      offersQuality(opt.value, maxQuality, sourceHeight),
   );
   const selectedOpt = availableOptions.find((opt) => opt.value === quality);
   // If a higher quality (e.g. 1080p) was saved in preferences than this source supports (e.g. 720p),
-  // fall back to "original" for the menu checkmark and show the actual source resolution.
-  const effectiveQuality = selectedOpt ? quality : "original";
+  // fall back to "original" for the menu checkmark and show the actual source resolution. Past the
+  // account's limit the server picks for itself, as with Auto.
+  const effectiveQuality = selectedOpt
+    ? quality
+    : availableOptions.some((opt) => opt.value === "original")
+      ? "original"
+      : "auto";
   const triggerLabel =
     quality === "auto" || quality === -1
       ? resolution

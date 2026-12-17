@@ -5,7 +5,7 @@ import styles from "./RoomWatchPage.module.scss";
 
 export interface RoomAction {
   title: string;
-  message: string;
+  message?: string;
   label: string;
   onConfirm: () => void;
 }
@@ -28,7 +28,7 @@ export function RoomActionDialog({ action, dismiss }: { action: RoomAction; dism
       ref={dialog}
       role="alertdialog"
       aria-labelledby={titleId}
-      aria-describedby={descriptionId}
+      aria-describedby={action.message ? descriptionId : undefined}
       onCancel={dismiss}
       onKeyDown={event => event.stopPropagation()}
       onClick={event => {
@@ -37,7 +37,7 @@ export function RoomActionDialog({ action, dismiss }: { action: RoomAction; dism
     >
       <div>
         <h2 id={titleId}>{action.title}</h2>
-        <p id={descriptionId}>{action.message}</p>
+        {action.message && <p id={descriptionId}>{action.message}</p>}
         <footer>
           <Button variant="secondary" onClick={dismiss}>{vi ? "Hủy" : "Cancel"}</Button>
           <Button

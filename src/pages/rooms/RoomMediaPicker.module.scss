@@ -60,6 +60,34 @@
   }
 }
 
+.stageTrigger {
+  min-height: clamp(44px, 8cqh, 56px);
+  padding-inline: clamp(16px, 3cqw, 26px);
+  border-radius: radius("pill");
+  font-size: clamp(0.8125rem, 1.7cqw, 1rem);
+  text-align: center;
+  background: #f6f3ff;
+  color: color("text-inverse");
+  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.58), 0 0 30px color("accent-soft");
+
+  > svg:first-child {
+    width: 20px;
+    height: 20px;
+    color: inherit;
+  }
+
+  > svg:last-child {
+    color: inherit;
+    opacity: 0.65;
+  }
+
+  &:hover, &:focus-visible, &[aria-expanded="true"] {
+    background: #fff;
+    border-color: color("accent-hover");
+    box-shadow: 0 0 0 3px color("accent"), 0 0 32px color("accent-soft");
+  }
+}
+
 .switchIcon {
   display: grid;
   place-items: center;

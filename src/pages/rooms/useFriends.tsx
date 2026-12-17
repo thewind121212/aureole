@@ -2,6 +2,7 @@ import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { api } from "@/api";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { createFriendsStore, type FriendsState, type FriendsStore } from "./friendsStore";
 
 const FriendsContext = createContext<FriendsStore | null>(null);
@@ -21,7 +22,10 @@ export function FriendsProvider({ children }: { children: ReactNode }) {
 }
 
 /** The account's friends while `enabled`, else nothing. Loads again whenever something starts showing them. */
-export function useFriends(enabled = true) {
+export function useFriends(wanted = true) {
+  const { can } = useCurrentUser();
+  // Friends stay unasked for an account that may not have any.
+  const enabled = wanted && can("friends");
   const friends = use(FriendsContext);
   const store = friends?.store ?? nobody;
   const overview = useStore(store, (state) => state.overview);

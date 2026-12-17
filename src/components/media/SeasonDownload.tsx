@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import type { DownloadSummary } from "@/api";
 import { useActivityStatus } from "@/app/Activity";
+import { useCurrentUser } from "@/app/CurrentUser";
 import { useLanguage } from "@/app/Language";
 import { downloadLabel, episodeCode, seasonTransfer } from "@/lib/library";
 import { paths } from "@/app/paths";
@@ -42,9 +43,10 @@ function SourceMenu(props: Props | EpisodeProps) {
   const large = "large" in props && props.large;
   const vi = useLanguage().language === "vi";
   const { activity, start, requests } = useActivityStatus();
-  const holy = holyArrsLink(holyUrl, season, episode);
+  const { can } = useCurrentUser();
+  const holy = can("holyarrs_request") ? holyArrsLink(holyUrl, season, episode) : undefined;
   const queue = activity?.explore_downloads;
-  const direct = slug && queue?.enabled !== false && (episode == null || index != null) ? slug : undefined;
+  const direct = can("download") && slug && queue?.enabled !== false && (episode == null || index != null) ? slug : undefined;
   const label = episode != null ? (vi ? "Tải " : "Download ") + episodeCode(season, episode)
     : season === 0 ? (vi ? "Tải tập đặc biệt" : "Download specials")
     : (vi ? "Tải mùa " : "Download season ") + season;

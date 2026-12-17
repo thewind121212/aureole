@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { UserResponse } from "@/api";
 import { ApiError, type AuthInterruption } from "../api/http.ts";
+import { permissionsFromStamp, samePermissions } from "./permissions.ts";
 
 export type AccountStatus = "loading" | "signed_out" | "unreachable" | "signed_in";
 
@@ -16,6 +17,8 @@ const signedOut: AccountState = { status: "signed_out", user: null, error: null 
 export interface AccountDeps {
   me(signal: AbortSignal): Promise<UserResponse>;
   onAuthInterrupted(listener: (code: AuthInterruption) => void): () => void;
+  /** What the server says the account may use, with each of its answers. */
+  onPermissionsSeen(listener: (stamp: string) => void): () => void;
 }
 
 export interface AccountStore {
@@ -26,6 +29,12 @@ export interface AccountStore {
   setUser(user: UserResponse | null): void;
   /** Ask the server again, after it was unreachable. Does nothing once stopped. */
   reload(): void;
+  /**
+   * Ask again without leaving the app, so a change to what the account may
+   * use shows. Only while signed in, and one question at a time. It happens
+   * by itself when an answer says the account may use something else.
+   */
+  refresh(): void;
 }
 
 /**
@@ -36,6 +45,7 @@ export interface AccountStore {
 export function createAccountStore(deps: AccountDeps): AccountStore {
   const store = createStore<AccountState>()(() => loading);
   let asking: AbortController | null = null;
+  let refreshing: AbortController | null = null;
   let running = false;
 
   function ask() {
@@ -55,7 +65,32 @@ export function createAccountStore(deps: AccountDeps): AccountStore {
     );
   }
 
+  function refresh() {
+    if (!running || refreshing || store.getState().status !== "signed_in") return;
+    const controller = new AbortController();
+    refreshing = controller;
+    deps.me(controller.signal).then(
+      (user) => {
+        if (!controller.signal.aborted && store.getState().status === "signed_in") {
+          store.setState({ status: "signed_in", user, error: null }, true);
+        }
+      },
+      // A sign-out arrives as its own interruption; anything else keeps the
+      // account as it was until the next question.
+      () => {},
+    ).finally(() => {
+      if (refreshing === controller) refreshing = null;
+    });
+  }
+  function seen(stamp: string) {
+    const current = store.getState();
+    if (current.status !== "signed_in" || !current.user.permissions) return;
+    const told = permissionsFromStamp(stamp);
+    if (told && !samePermissions(told, current.user.permissions)) refresh();
+  }
+
   function interrupted(code: AuthInterruption) {
+    if (code === "missing_permission") return refresh();
     if (code === "not_signed_in") return store.setState(signedOut, true);
     const current = store.getState();
     if (current.status !== "signed_in" || current.user.must_change_password) return;
@@ -65,12 +100,16 @@ export function createAccountStore(deps: AccountDeps): AccountStore {
   function start() {
     running = true;
     const stopListening = deps.onAuthInterrupted(interrupted);
+    const stopSeeing = deps.onPermissionsSeen(seen);
     ask();
     return () => {
       running = false;
       asking?.abort();
       asking = null;
+      refreshing?.abort();
+      refreshing = null;
       stopListening();
+      stopSeeing();
     };
   }
 
@@ -81,5 +120,6 @@ export function createAccountStore(deps: AccountDeps): AccountStore {
     reload: () => {
       if (running) ask();
     },
+    refresh,
   };
 }

@@ -17,8 +17,12 @@ export class ApiError extends Error {
   }
 }
 
-/** Codes that mean the whole app has to go back to a sign-in step. */
-export type AuthInterruption = Extract<ErrorCode, "not_signed_in" | "password_change_required">;
+/**
+ * Codes that change who is signed in or what they may do: the first two send
+ * the whole app back to a sign-in step, missing_permission means the super
+ * admin took something away since the app last asked.
+ */
+export type AuthInterruption = Extract<ErrorCode, "not_signed_in" | "password_change_required" | "missing_permission">;
 
 type AuthListener = (code: AuthInterruption) => void;
 const authListeners = new Set<AuthListener>();
@@ -31,6 +35,19 @@ const authListeners = new Set<AuthListener>();
 export function onAuthInterrupted(listener: AuthListener): () => void {
   authListeners.add(listener);
   return () => authListeners.delete(listener);
+}
+
+type PermissionsListener = (stamp: string) => void;
+const permissionsListeners = new Set<PermissionsListener>();
+
+/**
+ * The server sends what the signed-in account may use with its answers
+ * (the x-permissions header: the picture limit, then the granted names), so
+ * a change by the super admin shows at the app's next call.
+ */
+export function onPermissionsSeen(listener: PermissionsListener): () => void {
+  permissionsListeners.add(listener);
+  return () => permissionsListeners.delete(listener);
 }
 
 interface ApiRequest {
@@ -55,6 +72,8 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
     },
     body: json === undefined ? undefined : JSON.stringify(json),
   });
+  const stamp = response.headers.get("x-permissions");
+  if (stamp !== null) permissionsListeners.forEach((listener) => listener(stamp));
 
   if (response.status === 204) {
     return undefined as T;
@@ -74,7 +93,11 @@ function toApiError(response: Response, body: unknown): ApiError {
     parsed?.error ?? `${response.status} ${response.statusText}`,
     parsed?.code,
   );
-  if (error.code === "not_signed_in" || error.code === "password_change_required") {
+  if (
+    error.code === "not_signed_in" ||
+    error.code === "password_change_required" ||
+    error.code === "missing_permission"
+  ) {
     const code = error.code;
     authListeners.forEach((listener) => listener(code));
   }

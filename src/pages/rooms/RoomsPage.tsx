@@ -5,26 +5,23 @@ import {
   Film,
   Globe,
   Lock,
-  LogOut,
   Pause,
   Plus,
   RotateCw,
   ShieldCheck,
-  User,
   UserCheck,
   Users,
-  X,
 } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api, type RoomAccessState, type RoomListItem } from "@/api";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { Local, useLanguage } from "@/app/Language";
 import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useLibrary } from "@/hooks/useLibrary";
 import { headline } from "@/lib/library";
 import { CreateRoomModal } from "./CreateRoomModal";
@@ -45,20 +42,16 @@ const roomActions: Record<RoomAccessState, { vi: string; en: string }> = {
 };
 
 export function RoomsPage() {
-  const navigate = useNavigate();
   const { language } = useLanguage();
   const vi = language === "vi";
-  const { user, isSuperAdmin } = useCurrentUser();
+  const { user, can } = useCurrentUser();
   const { library, error: libraryError } = useLibrary();
-  const [roomBusyId, setRoomBusyId] = useState<string | null>(null);
-  const [roomActionError, setRoomActionError] = useState<string | null>(null);
-
   const [rooms, setRooms] = useState<RoomListItem[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
   const [roomsError, setRoomsError] = useState<string | null>(null);
 
   const [params, setParams] = useSearchParams();
-  const friendsOpen = params.has("friends");
+  const friendsOpen = params.has("friends") && can("friends");
   const friends = useFriends();
   const pending = friends.overview?.incoming.length ?? 0;
   function showFriends(open: boolean) {
@@ -108,29 +101,6 @@ export function RoomsPage() {
     };
   }, [loadRooms, refreshFriends]);
 
-  const enterRoom = (room: RoomListItem) => {
-    navigate(paths.room(room.id));
-  };
-
-  /** Close for everyone (its host or the server owner), or leave as a guest. */
-  const handleRoomExit = async (room: RoomListItem, action: "close" | "leave") => {
-    if (action === "close") {
-      const prompt = vi ? `Đóng phòng “${room.name}” cho tất cả mọi người?` : `Close "${room.name}" for everyone in it?`;
-      if (!window.confirm(prompt)) return;
-    }
-    setRoomBusyId(room.id);
-    setRoomActionError(null);
-    try {
-      if (action === "close") await api.closeRoom(room.id);
-      else await api.leaveRoom(room.id);
-      await loadRooms(undefined, true);
-    } catch (cause) {
-      setRoomActionError(roomError(cause, vi));
-    } finally {
-      setRoomBusyId(null);
-    }
-  };
-
   return (
     <div className={styles.page}>
       <header className={styles.header}>
@@ -149,16 +119,18 @@ export function RoomsPage() {
         </div>
 
         <div className={styles.headerActions}>
-          <Button
-            variant="secondary"
-            icon={UserCheck}
-            aria-haspopup="dialog"
-            aria-expanded={friendsOpen}
-            onClick={() => showFriends(true)}
-          >
-            <Local text="Friends" />
-            {pending > 0 && <span className={styles.pending}>{pending}</span>}
-          </Button>
+          {can("friends") && (
+            <Button
+              variant="secondary"
+              icon={UserCheck}
+              aria-haspopup="dialog"
+              aria-expanded={friendsOpen}
+              onClick={() => showFriends(true)}
+            >
+              <Local text="Friends" />
+              {pending > 0 && <span className={styles.pending}>{pending}</span>}
+            </Button>
+          )}
           <IconButton
             icon={RotateCw}
             label={vi ? "Làm mới danh sách phòng" : "Refresh rooms"}
@@ -167,14 +139,16 @@ export function RoomsPage() {
               void refreshFriends();
             }}
           />
-          <Button
-            variant="primary"
-            size="md"
-            icon={Plus}
-            onClick={() => setCreateOpen(true)}
-          >
-            Create Room
-          </Button>
+          {can("create_rooms") && (
+            <Button
+              variant="primary"
+              size="md"
+              icon={Plus}
+              onClick={() => setCreateOpen(true)}
+            >
+              Create Room
+            </Button>
+          )}
         </div>
       </header>
 
@@ -187,12 +161,6 @@ export function RoomsPage() {
               <span className={styles.countPill}>{rooms.length}</span>
             </h2>
           </div>
-          {roomActionError && (
-            <p className={styles.roomActionError} role="alert">
-              {roomActionError}
-            </p>
-          )}
-
           {roomsLoading ? (
             <div className={styles.skeletonGrid} role="status">
               <span className="visually-hidden">{vi ? "Đang tải danh sách phòng" : "Loading rooms"}</span>
@@ -217,14 +185,20 @@ export function RoomsPage() {
               className={styles.notice}
               title={vi ? "Chưa có phòng nào đang mở." : "No active watch rooms right now."}
               action={
-                <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
-                  Create Room
-                </Button>
+                can("create_rooms") && (
+                  <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
+                    Create Room
+                  </Button>
+                )
               }
             >
-              {vi
-                ? "Chọn phim hoặc tập phim trong thư viện để tạo phòng và mời bạn bè xem cùng."
-                : "Start a room for any movie or episode in your library and invite friends to watch together in sync."}
+              {!can("create_rooms")
+                ? vi
+                  ? "Khi có người mở phòng, phòng sẽ hiện ở đây."
+                  : "Rooms show up here when someone opens one."
+                : vi
+                  ? "Chọn phim hoặc tập phim trong thư viện để tạo phòng và mời bạn bè xem cùng."
+                  : "Start a room for any movie or episode in your library and invite friends to watch together in sync."}
             </Notice>
           ) : (
             <div className={styles.roomsGrid}>
@@ -241,8 +215,11 @@ export function RoomsPage() {
                     : (vi ? "Phim trong thư viện" : "Library title");
 
                 const isHost = room.host_user_id === user?.id;
-                const ctaLabel = roomActions[room.access_state][language];
-                const ctaDisabled =
+                const action = roomActions[room.access_state][language];
+                const isPublic = room.visibility === "public";
+                const visibilityLabel = isPublic ? (vi ? "Công khai" : "Public") : (vi ? "Riêng tư" : "Invite");
+                const roleLabel = isHost ? (vi ? "Chủ phòng" : "Host") : (vi ? "Cần duyệt" : "Approval");
+                const locked =
                   room.access_state === "needs_invite" ||
                   room.access_state === "declined" ||
                   room.access_state === "kicked" ||
@@ -261,85 +238,53 @@ export function RoomsPage() {
                         </div>
                       )}
                       <div className={styles.roomArtOverlay}>
-                        <div className={styles.artTop}>
-                          <div className={styles.artChips}>
-                            <Badge
-                              tone={room.visibility === "public" ? "glow" : "accent"}
-                              surface="overlay"
-                              icon={room.visibility === "public" ? Globe : Lock}
-                            >
-                              {room.visibility === "public" ? (vi ? "Công khai" : "Public") : (vi ? "Riêng tư" : "Invite")}
-                            </Badge>
-                            {isHost ? (
-                              <Badge tone="warning" surface="overlay" icon={Crown}>
-                                {vi ? "Chủ phòng" : "Host"}
-                              </Badge>
-                            ) : room.require_approval && (
-                              <Badge tone="warning" surface="overlay" icon={ShieldCheck}>
-                                {vi ? "Cần duyệt" : "Approval"}
-                              </Badge>
-                            )}
-                          </div>
-                          <Badge tone="neutral" surface="overlay" icon={Users}>
-                            {room.viewer_count}
-                          </Badge>
+                        <div className={styles.artChips}>
+                          <span role="img" aria-label={visibilityLabel} title={visibilityLabel}>
+                            {isPublic ? <Globe aria-hidden /> : <Lock aria-hidden />}
+                          </span>
+                          {(isHost || room.require_approval) && (
+                            <span role="img" aria-label={roleLabel} title={roleLabel}>
+                              {isHost ? <Crown aria-hidden /> : <ShieldCheck aria-hidden />}
+                            </span>
+                          )}
+                          <span className={styles.viewers}>
+                            <Users aria-hidden />{room.viewer_count}
+                            <span className="visually-hidden">{vi ? " người xem" : " viewers"}</span>
+                          </span>
                         </div>
-                        <span className={styles.mediaCaption}>{mediaLabel}</span>
+                        <div className={styles.mediaCaption}>
+                          {isStandby ? <Film aria-hidden /> : room.paused ? <Pause aria-hidden /> : <span className={styles.liveDot} />}
+                          <span>{mediaLabel}</span>
+                        </div>
                       </div>
                     </div>
 
-                    <div className={styles.roomBody}>
+                    <div className={styles.roomInfo}>
                       <div>
-                        <h3 className={styles.roomName}>{room.name}</h3>
+                        <h3 className={styles.roomName}>
+                          {locked ? room.name : (
+                            <Link to={paths.room(room.id)} className={styles.roomLink} aria-label={`${action} ${room.name}`}>
+                              {room.name}
+                            </Link>
+                          )}
+                        </h3>
                         <div className={styles.roomMeta}>
-                          <User aria-hidden size={14} />
                           <span className={styles.host}>
-                            {!isHost && (vi ? "Chủ phòng · " : "Host · ")}{room.host_name}
+                            <span className="visually-hidden">{vi ? "Chủ phòng · " : "Host · "}</span>
+                            {room.host_name}
                           </span>
-                          {!isStandby && room.paused && (
-                            <span className={styles.paused}><Pause aria-hidden />{vi ? "Tạm dừng" : "Paused"}</span>
+                          {locked || room.access_state === "pending" ? (
+                            <span className={styles.accessStatus}>
+                              {locked ? <Lock aria-hidden /> : <Clock aria-hidden />}{action}
+                            </span>
+                          ) : !isStandby && room.paused && (
+                            <span className={styles.paused}>{vi ? "Tạm dừng" : "Paused"}</span>
                           )}
                         </div>
                       </div>
-
-                      <div className={styles.roomFooter}>
-                        {(isHost || isSuperAdmin) && (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            icon={X}
-                            disabled={roomBusyId === room.id}
-                            aria-label={vi ? `Đóng phòng ${room.name}` : `Close ${room.name}`}
-                            onClick={() => void handleRoomExit(room, "close")}
-                          >
-                            {vi ? "Đóng" : "Close"}
-                          </Button>
-                        )}
-                        {!isHost && room.access_state === "admitted" && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            icon={LogOut}
-                            disabled={roomBusyId === room.id}
-                            aria-label={vi ? `Rời phòng ${room.name}` : `Leave ${room.name}`}
-                            onClick={() => void handleRoomExit(room, "leave")}
-                          >
-                            {vi ? "Rời" : "Leave"}
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant={
-                            room.access_state === "pending" ? "secondary" : "primary"
-                          }
-                          icon={room.access_state === "pending" ? Clock : Users}
-                          disabled={ctaDisabled}
-                          aria-label={`${ctaLabel} ${room.name}`}
-                          onClick={() => enterRoom(room)}
-                        >
-                          {ctaLabel}
-                        </Button>
-                      </div>
+                      <span className={styles.hostAvatar} title={room.host_name}>
+                        <UserAvatar userId={room.host_user_id} name={room.host_name} />
+                      </span>
                     </div>
                   </article>
                 );
@@ -353,7 +298,7 @@ export function RoomsPage() {
         <FriendsPanel {...friends} rooms={rooms} onClose={() => showFriends(false)} />
       )}
 
-      {createOpen && (
+      {createOpen && can("create_rooms") && (
         <CreateRoomModal
           items={library?.items}
           progressById={library?.progressById}

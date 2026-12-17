@@ -25,10 +25,11 @@ export interface RoomGuest {
   name: string;
 }
 
-const RoomGuestContext = createContext<RoomGuest | null>(null);
+type GuestSession = RoomGuest & { leave: () => void };
+const RoomGuestContext = createContext<GuestSession | null>(null);
 
 /** The link guest viewing this room, or `null` when someone signed in is. */
-export function useRoomGuest(): RoomGuest | null {
+export function useRoomGuest(): GuestSession | null {
   return use(RoomGuestContext);
 }
 
@@ -100,6 +101,7 @@ function GuestRoomEntry() {
   const [entry, setEntry] = useState<Entry>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [guest, setGuest] = useState<RoomGuest | null>(null);
+  const [leftRoomId, setLeftRoomId] = useState<string | null>(null);
   const [name, setName] = useState(rememberedName);
   const [sending, setSending] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -135,9 +137,25 @@ function GuestRoomEntry() {
     if (guest && inviteCode) navigate(paths.room(roomId), { replace: true });
   }, [guest, inviteCode, roomId, navigate]);
 
+  // Unmounting the watch page disconnects the guest. Their room pass stays valid.
+  if (guest && leftRoomId === roomId) {
+    return (
+      <div className={styles.notice}>
+        <Notice
+          title={vi ? "Bạn đã rời phòng." : "You left the room."}
+          action={
+            <Button icon={DoorOpen} onClick={() => setLeftRoomId(null)}>
+              {vi ? "Vào lại phòng" : "Rejoin room"}
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
   if (guest) {
     return (
-      <RoomGuestContext value={guest}>
+      <RoomGuestContext value={{ ...guest, leave: () => setLeftRoomId(roomId) }}>
         <Outlet />
       </RoomGuestContext>
     );
@@ -200,6 +218,23 @@ function GuestRoomEntry() {
       <div className={styles.notice}>
         <Notice kind="empty" title={copy.title} action={signIn}>
           {copy.body}
+        </Notice>
+      </div>
+    );
+  }
+
+  // A visitor already let in stays; a new one needs an account.
+  if (!preview.takes_guests && !preview.guest) {
+    return (
+      <div className={styles.notice}>
+        <Notice
+          kind="empty"
+          title={vi ? "Cần tài khoản để vào phòng" : "An account is needed"}
+          action={signIn}
+        >
+          {vi
+            ? "Phòng này chỉ nhận người có tài khoản trên máy chủ. Hãy đăng nhập để vào."
+            : "This room only lets in accounts on this server. Sign in to join."}
         </Notice>
       </div>
     );

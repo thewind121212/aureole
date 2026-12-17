@@ -1,6 +1,7 @@
 import { ArrowLeft, Compass, Film, House, LayoutGrid, Library, Radio, Search, Tv, Users, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import type { Permission } from "@/api";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { Local, useLanguage, useLabel } from "@/app/Language";
 import { paths } from "@/app/paths";
@@ -44,6 +45,10 @@ const library = [
 const live = { to: paths.live, label: "Live TV", end: false, icon: Radio };
 const rooms = { to: paths.rooms, label: "Rooms", end: false, icon: Users };
 const links = [...browse, ...library, live, rooms];
+/** Links the account may follow: All Movie needs Explore and Live TV its own permission. */
+function allowedLinks(can: (permission: Permission) => boolean) {
+  return links.filter((link) => (link === live ? can("live_tv") : link.to === paths.allMovie ? can("explore") : true));
+}
 
 function MobileTab({
   to,
@@ -99,7 +104,7 @@ function MobileSearchButton() {
 
 export function Navbar() {
   const vi = useLanguage().language === "vi";
-  const { user } = useCurrentUser();
+  const { user, can } = useCurrentUser();
   const { pathname } = useLocation();
   const alerts = useRoomAlerts(Boolean(user));
   const waiting = alerts.items.length;
@@ -164,7 +169,7 @@ export function Navbar() {
           </div>
 
           <nav aria-label={vi ? "Điều hướng chính" : "Main"} className={styles.links}>
-            {links.map((link) => (
+            {allowedLinks(can).map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
@@ -186,9 +191,9 @@ export function Navbar() {
       </header>
       <nav ref={tabsRef} aria-label={vi ? "Điều hướng trên điện thoại" : "Mobile navigation"} className={cx(styles.tabs, inRoom && styles.tabsHidden)}>
         <MobileTab to={paths.home} label="Home" icon={House} active={onHome} />
-        <MobileTab to={paths.allMovie} label="Explore" icon={Compass} active={onExplore} />
+        {can("explore") && <MobileTab to={paths.allMovie} label="Explore" icon={Compass} active={onExplore} />}
         <MobileTab to={paths.rooms} label="Rooms" icon={Users} active={onRooms} badge={mobileBadge} />
-        <MobileTab to={paths.live} label="Live TV" icon={Radio} active={onLive} />
+        {can("live_tv") && <MobileTab to={paths.live} label="Live TV" icon={Radio} active={onLive} />}
         <MobileTab to={paths.movies} label="Library" icon={Library} active={onLibrary} />
       </nav>
     </>

@@ -45,6 +45,7 @@ import type {
   TitleSummary,
   TrailerResponse,
   TranslateJobSnapshot,
+  Permissions,
   UserResponse,
 } from "./types";
 
@@ -178,6 +179,11 @@ export const httpApi: AureoleApi = {
     apiFetch<TemporaryPasswordResponse>(`/api/admin/users/${userId}/reset-password`, { method: "POST" }),
   disableUser: (userId) => apiFetch<UserResponse>(`/api/admin/users/${userId}/disable`, { method: "POST" }),
   enableUser: (userId) => apiFetch<UserResponse>(`/api/admin/users/${userId}/enable`, { method: "POST" }),
+  setUserPermissions: (userId, permissions) =>
+    apiFetch<UserResponse>(`/api/admin/users/${userId}/permissions`, { method: "PUT", json: permissions }),
+  permissionDefaults: (signal) => apiFetch<Permissions>("/api/admin/permission-defaults", { signal }),
+  savePermissionDefaults: (permissions) =>
+    apiFetch<Permissions>("/api/admin/permission-defaults", { method: "PUT", json: permissions }),
   deleteUser: (userId) => apiFetch<void>(`/api/admin/users/${userId}`, { method: "DELETE" }),
   listAdminSessions: (signal) => apiFetch<AdminSessionResponse[]>("/api/admin/sessions", { signal }),
   stats: (signal) => apiFetch<StatsResponse>("/api/stats", { signal }),

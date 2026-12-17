@@ -32,6 +32,37 @@ const VALID_QUALITIES = new Set<string>(QUALITY_OPTIONS.map((o) => o.value));
 // ---------------------------------------------------------- player prefs
 
 const PREFS_KEY = "aureole.player.prefs";
+const QUALITY_KEY = "aureole.player.quality";
+
+// A shared device can have several viewers. Keep the old browser choice as
+// the initial default, but never write another account's choice over it.
+function readQualities(): Record<string, QualityPreset> {
+  try {
+    const saved: Record<string, QualityPreset> = JSON.parse(localStorage.getItem(QUALITY_KEY) ?? "{}");
+    return Object.fromEntries(Object.entries(saved).filter(([, value]) => VALID_QUALITIES.has(value)));
+  } catch {
+    return {};
+  }
+}
+
+const qualities = createStorageMirror(readQualities, [QUALITY_KEY]);
+
+export function useViewerQuality(userId?: number): QualityPreset {
+  const choice = useStore(qualities, (values) => values[userId ?? "guest"]);
+  const initial = useStore(playerPrefsStore, (prefs) => prefs.quality);
+  return choice ?? initial;
+}
+
+export function saveViewerQuality(userId: number | undefined, value: QualityPreset): boolean {
+  const key = userId ?? "guest";
+  try {
+    localStorage.setItem(QUALITY_KEY, JSON.stringify({ ...readQualities(), [key]: value }));
+    qualities.reload();
+    return qualities.getState()[key] === value;
+  } catch {
+    return false;
+  }
+}
 
 export interface PlayerPrefs {
   volume: number;

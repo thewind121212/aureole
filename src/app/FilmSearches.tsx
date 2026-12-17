@@ -1,6 +1,7 @@
 import { createContext, use, useCallback, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { api, type FilmFormat, type FilmSearch } from "@/api";
+import { useCurrentUser } from "./CurrentUser";
 import { paths } from "./paths";
 
 type Job = {
@@ -88,6 +89,8 @@ function Worker({ job, update }: { job: Job; update: (data: FilmSearch) => void 
 
 export function FilmSearchProvider({ children, owner }: { children: ReactNode; owner: number }) {
   const storage = "aureole.filmsearch." + owner;
+  // A search started before AI search was taken away stays listed, unfinished.
+  const allowed = useCurrentUser().can("ai_search");
   const [jobs, setJobs] = useState<Job[]>(() => load(storage));
   const location = useLocation();
   const viewing = location.pathname + location.search === paths.tasteSearch && location.state?.owner === owner
@@ -132,7 +135,7 @@ export function FilmSearchProvider({ children, owner }: { children: ReactNode; o
   return (
     <Context value={{ jobs, owner, start, dismiss }}>
       {children}
-      {jobs.filter(pending).map(job =>
+      {allowed && jobs.filter(pending).map(job =>
         <Worker key={filmKey(job.prompt, job.format)} job={job} update={data => update(job, data)} />
       )}
     </Context>

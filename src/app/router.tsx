@@ -23,7 +23,7 @@ import { StatusPage } from "@/pages/queue/StatusPage";
 import { RoomGate } from "@/pages/rooms/RoomGuest";
 import { RoomsPage } from "@/pages/rooms/RoomsPage";
 import { ShowPage } from "@/pages/show/ShowPage";
-import { RequireAccount } from "./RequireAccount";
+import { RequireAccount, RequirePermission } from "./RequireAccount";
 
 // Preserve old Explore and Home filter links without keeping the tab UI.
 function HomeRoute() {
@@ -87,10 +87,15 @@ export const router = createBrowserRouter([
               { path: "movies", element: <BrowsePage kind="movies" /> },
               { path: "shows", element: <BrowsePage kind="shows" /> },
               { index: true, element: <HomeRoute /> },
-              { path: paths.allMovie, element: <CatalogRoute /> },
-              { path: "streaming/:provider?", element: <StreamingPage /> },
+              {
+                element: <RequirePermission permission="explore" />,
+                children: [
+                  { path: paths.allMovie, element: <CatalogRoute /> },
+                  { path: "streaming/:provider?", element: <StreamingPage /> },
+                  { path: "explore/:slug", element: <ExploreDetailPage /> },
+                ],
+              },
               { path: "search", element: <SearchPage /> },
-              { path: "explore/:slug", element: <ExploreDetailPage /> },
               { path: "explore", element: <HomeRoute /> },
             ],
           },
@@ -110,13 +115,18 @@ export const router = createBrowserRouter([
           { path: "vietnam/*", element: <Navigate to={paths.home} replace /> },
           { path: "movies/:movieId", element: <MoviePage /> },
           { path: "shows/:show", element: <ShowPage /> },
-          { path: "live", element: <LivePage /> },
           {
-            // Like the movie player, hls.js loads only when a channel is opened.
-            path: "live/:channelId",
-            hydrateFallbackElement: <FullPageLoader label="Opening Live TV" />,
-            errorElement: <PlayerError />,
-            lazy: async () => ({ Component: (await import("@/pages/live/LiveWatchPage")).LiveWatchPage }),
+            element: <RequirePermission permission="live_tv" />,
+            children: [
+              { path: "live", element: <LivePage /> },
+              {
+                // Like the movie player, hls.js loads only when a channel is opened.
+                path: "live/:channelId",
+                hydrateFallbackElement: <FullPageLoader label="Opening Live TV" />,
+                errorElement: <PlayerError />,
+                lazy: async () => ({ Component: (await import("@/pages/live/LiveWatchPage")).LiveWatchPage }),
+              },
+            ],
           },
           { path: "rooms", element: <RoomsPage /> },
           { path: "people/:personId?", element: <PersonPage /> },

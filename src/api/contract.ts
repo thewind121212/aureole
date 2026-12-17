@@ -1,4 +1,5 @@
 import type {
+  Permissions,
   ActivityResponse,
   CreateRoomRequest,
   FilmSearch,
@@ -176,6 +177,12 @@ export interface AureoleApi {
   /** POST /api/admin/users/{id}/enable */
   enableUser(userId: UserId): Promise<UserResponse>;
   /** DELETE /api/admin/users/{id} */
+  /** PUT /api/admin/users/{id}/permissions: what the account may use from now on. */
+  setUserPermissions(userId: UserId, permissions: Permissions): Promise<UserResponse>;
+  /** GET /api/admin/permission-defaults: what a new account starts with. */
+  permissionDefaults(signal?: AbortSignal): Promise<Permissions>;
+  /** PUT /api/admin/permission-defaults */
+  savePermissionDefaults(permissions: Permissions): Promise<Permissions>;
   deleteUser(userId: UserId): Promise<void>;
   /** GET /api/admin/sessions */
   listAdminSessions(signal?: AbortSignal): Promise<AdminSessionResponse[]>;

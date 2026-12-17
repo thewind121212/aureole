@@ -1,10 +1,10 @@
 import { useLabel } from "@/app/Language";
 import { hasPhonePlayer, openPhonePlayer, playerRatio } from "@/components/player/landscape";
 import { isIPhone, useIPhonePlayer } from "@/components/player/iphone";
-import {streamPlayback,automatic,type StreamLevel} from "./streamPlayback";
+import { streamPlayback, automatic, type StreamLevel } from "./streamPlayback";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { useNavigate } from "react-router";
-import { api, type AudioTrackResponse, type ChapterResponse, type MediaId, type ProgressResponse, type RoomPlaybackState, type SessionResponse, type UserId } from "@/api";
+import { api, type AudioTrackResponse, type ChapterResponse, type MaxQuality, type MediaId, type ProgressResponse, type RoomPlaybackState, type SessionResponse, type UserId } from "@/api";
 import { Volume2 } from "lucide-react";
 import {
   computeLeadCompensatedTarget,
@@ -25,6 +25,7 @@ import { canReportReady, measureStartup, startDelayMs, updateStartupMs } from "@
 import type { HostHeartbeat } from "@/pages/rooms/useWatchRoom";
 import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
+import { qualityWithin } from "@/app/permissions";
 import { useMiniWindow } from "@/components/player/NowPlaying";
 import { watchPath } from "@/app/paths";
 import { cx } from "@/lib/cx";
@@ -40,6 +41,8 @@ import {
   PLAYBACK_SPEEDS,
   readPlayerPrefs,
   readSubtitleStyle,
+  saveViewerQuality,
+  useViewerQuality,
   writePlayerPrefs,
   writeSubtitleStyle,
   type QualityPreset,
@@ -49,7 +52,7 @@ import { SubtitleOverlay } from "./SubtitleOverlay";
 import styles from "./Player.module.scss";
 
 export interface RoomSyncBridge {
-  /** Room members watching the same title share one transcode. */
+  /** Each viewer streams independently and follows the room clock. */
   roomId?: string;
   canControl: boolean;
   /**
@@ -78,6 +81,7 @@ export interface RoomSyncBridge {
   onSyncStatusChange?(status: "synced" | "catching_up" | "seeking"): void;
   /** A guest from the room's link, without an account: nothing is saved for them. */
   guest?: boolean;
+  guestMaxQuality?: MaxQuality;
 }
 
 export interface PlayerProps {
@@ -278,12 +282,14 @@ export function Player({
     };
   }, []);
   const navigate = useNavigate();
-  const { user } = useCurrentUser();
+  const { user, can, maxQuality: accountMaxQuality } = useCurrentUser();
+  const maxQuality = roomSync?.guestMaxQuality ?? accountMaxQuality;
   const activity = useActivity();
   const refreshActivity = useRefreshActivity();
   const [translateSubmitting, setTranslateSubmitting] = useState(false);
   const [translateError, setTranslateError] = useState<string | null>(null);
-  const translateConfigured = !item.explore && Boolean(activity?.subtitle_translate?.configured);
+  const translateConfigured =
+    !item.explore && can("subtitle_translate") && Boolean(activity?.subtitle_translate?.configured);
   const translateJob = findTranslateJob(activity?.subtitle_translate, item.id);
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -303,7 +309,8 @@ export function Player({
   const [subtitles, setSubtitles] = useState<SubtitleState>(emptySubtitles);
   const [activeCues, setActiveCues] = useState<string[]>([]);
   const [subtitleStyle, setSubtitleStyleState] = useState<SubtitleStyle>(() => readSubtitleStyle());
-  const [quality, setQualityState] = useState<QualityPreset>(initialPrefs.quality);
+  const savedQuality = useViewerQuality(user?.id);
+  const [quality, setQualityState] = useState<QualityPreset>(() => qualityWithin(savedQuality, maxQuality));
 
   const [paused, setPaused] = useState(true);
   const [buffering, setBuffering] = useState(false);
@@ -763,12 +770,7 @@ export function Player({
         video.muted = nextMuted;
       }
       if (!nextMuted) setAutoplayMutedNotice(false);
-      writePlayerPrefs({
-        volume: clamped,
-        muted: nextMuted,
-        rate: roomSyncRef.current ? readPlayerPrefs().rate : stateRef.current.playbackRate,
-        quality: stateRef.current.quality,
-      });
+      writePlayerPrefs({ ...readPlayerPrefs(), volume: clamped, muted: nextMuted });
       bumpHud();
     },
     [bumpHud],
@@ -785,12 +787,7 @@ export function Player({
       video.muted = nextMuted;
     }
     if (!nextMuted) setAutoplayMutedNotice(false);
-    writePlayerPrefs({
-      volume: nextVol,
-      muted: nextMuted,
-      rate: roomSyncRef.current ? readPlayerPrefs().rate : stateRef.current.playbackRate,
-      quality: stateRef.current.quality,
-    });
+    writePlayerPrefs({ ...readPlayerPrefs(), volume: nextVol, muted: nextMuted });
     bumpHud();
   }, [bumpHud]);
 
@@ -802,12 +799,7 @@ export function Player({
       }
       setPlaybackRateState(rate);
       if (videoRef.current) videoRef.current.playbackRate = rate;
-      writePlayerPrefs({
-        volume: stateRef.current.volume,
-        muted: stateRef.current.muted,
-        rate,
-        quality: stateRef.current.quality,
-      });
+      writePlayerPrefs({ ...readPlayerPrefs(), rate });
       bumpHud();
     },
     [bumpHud, showRoomToast],
@@ -817,17 +809,26 @@ export function Player({
     (preset: QualityPreset) => {
       setQualityState(preset);
       setActiveMenu("none");
-      writePlayerPrefs({
-        volume: stateRef.current.volume,
-        muted: stateRef.current.muted,
-        rate: roomSyncRef.current ? readPlayerPrefs().rate : stateRef.current.playbackRate,
-        quality: preset,
-      });
+      saveViewerQuality(user?.id, preset);
       playbackRef.current?.setQuality(preset);
       bumpHud();
     },
-    [bumpHud],
+    [bumpHud, user?.id],
   );
+
+  // Settings can change in another tab while a room is playing. Only this
+  // viewer's stream needs to change. The room clock keeps running.
+  const limitSeen = useRef(maxQuality);
+  useEffect(() => {
+    const limitChanged = limitSeen.current !== maxQuality;
+    limitSeen.current = maxQuality;
+    const allowed = qualityWithin(savedQuality, maxQuality);
+    if (allowed !== savedQuality) saveViewerQuality(user?.id, allowed);
+    setQualityState(allowed);
+    playbackRef.current?.setQuality(allowed, !limitChanged);
+    if (limitChanged) playbackRef.current?.checkSession();
+    remoteRef.current?.configure(allowed, maxQuality);
+  }, [savedQuality, maxQuality, user?.id]);
 
   const setSubtitleStyle = useCallback((next: SubtitleStyle) => {
     setSubtitleStyleState(next);
@@ -912,7 +913,14 @@ export function Player({
         setPhase({ kind: "failed", message: "The stream is unavailable." });
         return;
       }
-      const remote = streamPlayback(video, item, streamUrl, user?.id, startSecs, setPhase, setLevels, setSavedAtSecs);
+      const remote = streamPlayback(video, item, streamUrl, user?.id, startSecs, {
+        quality: stateRef.current.quality,
+        maxQuality,
+        phase: setPhase,
+        levels: setLevels,
+        selected: setLevel,
+        saved: setSavedAtSecs,
+      });
       remoteRef.current = remote;
       return () => {
         remote.dispose();
@@ -933,10 +941,11 @@ export function Player({
         subtitleTrack: savedSubtitleTrack,
         accountSubtitleLanguage: user?.subtitle_language ?? null,
         accountAudioLanguage: user?.audio_language ?? null,
-        quality: initialPrefs.quality,
+        quality: stateRef.current.quality,
         autoPlay: roomAutoPlay,
         roomId: roomSyncRef.current?.roomId,
         readOnly: Boolean(roomSyncRef.current?.guest),
+        localSubtitleTiming: !can("subtitle_sync"),
         getLiveStartSecs: inRoom
           ? () => {
               const rs = roomSyncRef.current;
@@ -1952,6 +1961,7 @@ export function Player({
             savedAtSecs={roomViewer ? 0 : savedAtSecs}
             resolution={resolution}
             sourceHeight={session?.source_height ?? 0}
+            maxQuality={maxQuality}
             streamBadge={item.explore ? "RoPhim" : describeStream(session)}
             streamLevels={item.explore ? levels : undefined}
             quality={item.explore ? level : quality}
@@ -1962,7 +1972,6 @@ export function Player({
             }}
             onSelectQuality={(value) => {
               if (typeof value !== "number") return setQuality(value);
-              setLevel(value);
               remoteRef.current?.select(value);
               setActiveMenu("none");
               bumpHud();

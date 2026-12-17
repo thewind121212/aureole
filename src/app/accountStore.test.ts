@@ -15,18 +15,25 @@ interface Pending {
 function harness() {
   const asks: Pending[] = [];
   const listeners = new Set<(code: AuthInterruption) => void>();
+  const stamps = new Set<(stamp: string) => void>();
   const account = createAccountStore({
     me: (signal) => new Promise((resolve, reject) => asks.push({ signal, resolve, reject })),
     onAuthInterrupted: (listener) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    onPermissionsSeen: (listener) => {
+      stamps.add(listener);
+      return () => stamps.delete(listener);
+    },
   });
   return {
     ...account,
     asks,
-    listening: () => listeners.size,
+    listening: () => listeners.size + stamps.size,
     interrupt: (code: AuthInterruption) => listeners.forEach((listener) => listener(code)),
+    /** An answer from the server carrying `stamp` in x-permissions. */
+    answer: (stamp: string) => stamps.forEach((listener) => listener(stamp)),
     /** A call, not a getter, so an assertion on one read does not narrow the next. */
     now: () => account.store.getState(),
   };
@@ -40,10 +47,10 @@ function user(extra: Partial<UserResponse> = {}): UserResponse {
 
 async function signedIn(extra: Partial<UserResponse> = {}) {
   const h = harness();
-  h.start();
+  const stop = h.start();
   h.asks[0]!.resolve(user(extra));
   await settle();
-  return h;
+  return Object.assign(h, { stop });
 }
 
 describe("account: first answer", () => {
@@ -120,7 +127,7 @@ describe("account: asking again", () => {
     h.start()();
     h.start();
     assert.equal(h.asks.length, 2);
-    assert.equal(h.listening(), 1);
+    assert.equal(h.listening(), 2, "one listener of each kind");
     h.asks[1]!.resolve(user());
     await settle();
     assert.equal(h.now().status, "signed_in");
@@ -163,6 +170,88 @@ describe("account: interruptions from any call", () => {
     await settle();
     assert.equal(h.now().status, "signed_in");
   });
+});
+
+describe("account: refresh", () => {
+  it("missing_permission asks again and swaps the user without loading", async () => {
+    const h = await signedIn();
+    h.interrupt("missing_permission");
+    assert.equal(h.now().status, "signed_in", "the app stays on screen");
+    assert.equal(h.asks.length, 2);
+    h.interrupt("missing_permission");
+    assert.equal(h.asks.length, 2, "one question at a time");
+    h.asks[1]!.resolve(user({ name: "fewer" }));
+    await settle();
+    assert.equal(h.now().user?.name, "fewer");
+    h.refresh();
+    assert.equal(h.asks.length, 3, "asks again once the last one answered");
+  });
+
+  it("keeps the account when the question fails", async () => {
+    const h = await signedIn();
+    const before = h.now();
+    h.refresh();
+    h.asks[1]!.reject(new Error("offline"));
+    await settle();
+    assert.equal(h.now(), before);
+  });
+
+  it("does nothing unless signed in and started", async () => {
+    const h = harness();
+    h.refresh();
+    assert.equal(h.asks.length, 0);
+    h.start();
+    h.refresh();
+    assert.equal(h.asks.length, 1, "only the first question, still loading");
+  });
+
+  it("a late answer after signing out is ignored", async () => {
+    const h = await signedIn();
+    h.refresh();
+    h.interrupt("not_signed_in");
+    h.asks[1]!.resolve(user());
+    await settle();
+    assert.equal(h.now().status, "signed_out");
+  });
+
+  it("stopping drops the refresh in flight", async () => {
+    const h = await signedIn();
+    h.refresh();
+    h.stop();
+    assert.equal(h.asks[1]!.signal.aborted, true);
+  });
+});
+
+describe("account: what the server says the account may use", () => {
+  const permissions = { granted: ["explore", "friends"], max_quality: "1080p" } as UserResponse["permissions"];
+
+  it("asks again when an answer says something else, and swaps the user", async () => {
+    const h = await signedIn({ permissions });
+    h.answer("1080p explore friends");
+    h.answer("1080p friends explore");
+    assert.equal(h.asks.length, 1, "the same permissions in any order change nothing");
+    h.answer("720p explore friends");
+    assert.equal(h.asks.length, 2);
+    h.answer("720p explore friends");
+    assert.equal(h.asks.length, 2, "one question at a time");
+    const lowered = { ...permissions, max_quality: "720p" } as UserResponse["permissions"];
+    h.asks[1]!.resolve(user({ permissions: lowered }));
+    await settle();
+    assert.equal(h.now().user?.permissions.max_quality, "720p");
+    h.answer("720p explore friends");
+    assert.equal(h.asks.length, 2, "settled once the account matches");
+  });
+
+  it("ignores what it cannot read, and answers while not signed in", async () => {
+    const h = await signedIn({ permissions });
+    h.answer("");
+    h.answer("4k explore");
+    assert.equal(h.asks.length, 1);
+    h.interrupt("not_signed_in");
+    h.answer("720p");
+    assert.equal(h.asks.length, 1);
+  });
+
 });
 
 describe("account: setUser", () => {

@@ -8,13 +8,13 @@ import {
   Globe,
   Link2,
   Lock,
+  LogOut,
   MessageSquare,
   MicOff,
   PanelRightClose,
   PanelRightOpen,
   Send,
   Settings,
-  Sparkles,
   Trash2,
   UserMinus,
   UserPlus,
@@ -77,7 +77,7 @@ export function RoomWatchPage() {
   const [searchParams] = useSearchParams();
   const inviteCode = searchParams.get("invite");
   const navigate = useNavigate();
-  const { user } = useCurrentUser();
+  const { user, can } = useCurrentUser();
   const guest = useRoomGuest();
   const isGuest = guest !== null;
   const myId = user?.id ?? guest?.userId ?? null;
@@ -110,6 +110,7 @@ export function RoomWatchPage() {
   const [askSafari, setAskSafari] = useState(() => fullScreenOnlyBrowser && !stayedInApp());
   // Room settings are the host's; a guest from the link only chats.
   const tabs: SidebarTab[] = isGuest ? ["chat"] : watch.isHost ? ["chat", "people", "room"] : ["chat", "people"];
+  const canClose = !isGuest && (watch.isHost || can("manage_rooms"));
   const shownTab: SidebarTab = tabs.includes(tab) ? tab : "chat";
   const retriedMediaRef = useRef<Set<string>>(new Set());
   const [retriedMediaId, setRetriedMediaId] = useState<string | null>(null);
@@ -139,6 +140,7 @@ export function RoomWatchPage() {
   );
   const guestMedia = useRoomMediaItem(roomId, activeMediaId, isGuest && watch.status === "admitted");
   const currentItem = isGuest ? guestMedia.item : libraryItem;
+  const guestMaxQuality = isGuest && guestMedia.status === "success" ? guestMedia.maxQuality : undefined;
 
   useEffect(() => {
     if ((watch.status === "admitted" || watch.status === "waiting") && inviteCode && roomId) {
@@ -168,7 +170,7 @@ export function RoomWatchPage() {
   // A confirmation must never apply to a different title or room.
   useEffect(() => {
     setPendingAction(null);
-  }, [activeMediaId, roomId, watch.isHost, watch.status]);
+  }, [activeMediaId, roomId, watch.isHost, watch.status, canClose]);
 
   useEffect(() => {
     if (shownTab !== "chat") return;
@@ -229,10 +231,12 @@ export function RoomWatchPage() {
       onRequestMediaChange: (mediaId) => watch.sendChangeMedia(mediaId, 0),
       onSyncStatusChange: watch.setSyncStatus,
       guest: isGuest,
+      guestMaxQuality,
     }),
     [
       roomId,
       isGuest,
+      guestMaxQuality,
       watch.canControl,
       watch.isSyncLeader,
       watch.playback,
@@ -383,13 +387,19 @@ export function RoomWatchPage() {
     });
   };
 
-  const handleCloseRoom = async () => {
+  const exitRoom = async (action: "close" | "leave") => {
+    if (action === "close" ? !canClose : watch.isHost) return;
+    if (guest) {
+      guest.leave();
+      return;
+    }
     setBusyAction(true);
     try {
-      await api.closeRoom(roomId);
+      if (action === "close") await api.closeRoom(roomId);
+      else await api.leaveRoom(roomId);
       navigate(paths.rooms, { replace: true });
     } catch (cause) {
-      setRoomActionMsg({ ok: false, text: roomError(cause, vi) });
+      watch.pushNotice(roomError(cause, vi));
       setBusyAction(false);
     }
   };
@@ -481,6 +491,27 @@ export function RoomWatchPage() {
   }
 
   const room = watch.room;
+  const leaveLabel = vi ? "Rời phòng" : "Leave room";
+  const closeRoomControl = canClose && (
+    <section className={styles.sideSection}>
+      <Button
+        size="sm"
+        variant="danger"
+        icon={Trash2}
+        disabled={busyAction}
+        onClick={() => setPendingAction({
+          title: vi ? "Đóng phòng?" : "Close room?",
+          message: vi
+            ? "Buổi xem sẽ kết thúc và tất cả mọi người sẽ rời phòng."
+            : "This will end the watch party and disconnect everyone.",
+          label: vi ? "Đóng phòng" : "Close room",
+          onConfirm: () => void exitRoom("close"),
+        })}
+      >
+        {vi ? "Đóng phòng" : "Close Room"}
+      </Button>
+    </section>
+  );
   const hostLabel = room ? `${vi ? "Chủ phòng" : "Host"} · ${room.host_name}` : undefined;
   const visibilityLabel = room?.visibility === "public"
     ? (vi ? "Công khai" : "Public")
@@ -534,6 +565,25 @@ export function RoomWatchPage() {
             />
             <span>{pingMs}ms</span>
           </span>
+        )}
+        {room && !watch.isHost && (
+          <button
+            type="button"
+            className={styles.roundAction}
+            aria-label={leaveLabel}
+            title={leaveLabel}
+            disabled={busyAction}
+            onClick={() => setPendingAction({
+              title: vi ? "Rời phòng?" : "Leave room?",
+              message: !isGuest && room.visibility !== "public"
+                ? (vi ? "Cần lời mời để vào lại." : "You'll need an invite to rejoin.")
+                : undefined,
+              label: leaveLabel,
+              onConfirm: () => void exitRoom("leave"),
+            })}
+          >
+            <LogOut aria-hidden />
+          </button>
         )}
         {room?.invite_code && (
           <button
@@ -597,36 +647,31 @@ export function RoomWatchPage() {
             ) : !activeMediaId ? (
               <div className={styles.standbyStage} data-testid="room-standby-stage">
                 <RoomStandbyArt className={styles.standbyBg} />
-                <div className={styles.standbyOverlay}>
-                  <div className={styles.standbyCard}>
-                    <span className={styles.standbyEyebrow}>
-                      <Sparkles aria-hidden />
-                      {vi ? "Chế độ chờ" : "Standby mode"}
-                    </span>
-                    <h2 className={styles.standbyTitle}>
-                      {room?.name ?? (vi ? "Phòng xem chung" : "Watch Room")}
-                    </h2>
-                    <p className={styles.standbyText}>
-                      {watch.canControl
-                        ? vi
-                          ? "Phòng đang ở chế độ chờ. Chọn phim hoặc tập phim bất cứ lúc nào để phát đồng bộ cho mọi người."
-                          : "This room is on standby. Choose any movie or episode whenever everyone is ready to watch."
-                        : vi
-                          ? "Đang chờ chủ phòng chọn phim. Bạn có thể trò chuyện và thả cảm xúc cùng mọi người trong lúc chờ!"
-                          : "Waiting for the host to pick a title. Chat and send live reactions while everyone gathers!"}
+                <div className={styles.standbyControls}>
+                  {!watch.canControl ? (
+                    <p className={styles.waitingForHost} role="status">
+                      {vi ? "Chờ chủ phòng chọn phim" : "Waiting for the host to pick a title"}
+                      <span className={styles.waitingDots} aria-hidden="true">
+                        <span /><span /><span />
+                      </span>
                     </p>
-                    {watch.canControl && libraryItems.length > 0 && (
-                      <div className={styles.standbyPickerWrap}>
-                        <RoomMediaPicker
-                          items={libraryItems}
-                          progressById={library?.progressById}
-                          allowClear={false}
-                          standbyCta
-                          onChange={chooseMedia}
-                        />
-                      </div>
-                    )}
-                  </div>
+                  ) : libraryItems.length > 0 ? (
+                    <RoomMediaPicker
+                      items={libraryItems}
+                      progressById={library?.progressById}
+                      allowClear={false}
+                      standbyCta="stage"
+                      onChange={chooseMedia}
+                    />
+                  ) : libraryError ? (
+                    <Button variant="secondary" onClick={reloadLibrary}>{vi ? "Tải lại thư viện" : "Reload library"}</Button>
+                  ) : (
+                    <p className={styles.standbyText} role="status">
+                      {libraryStatus === "success"
+                        ? (vi ? "Thư viện chưa có phim." : "No titles in the library yet.")
+                        : (vi ? "Đang tải thư viện…" : "Loading library…")}
+                    </p>
+                  )}
                 </div>
               </div>
             ) : isGuest ? (
@@ -967,6 +1012,7 @@ export function RoomWatchPage() {
                   ))}
                 </ul>
               </section>
+              {!watch.isHost && closeRoomControl}
             </div>
           )}
 
@@ -992,7 +1038,7 @@ export function RoomWatchPage() {
                 </section>
               )}
 
-              {watch.isHost && (
+              {watch.isHost && can("friends") && (
                 <section className={styles.sideSection}>
                   <span className={styles.sideLabel}>{vi ? "Mời bạn bè" : "Invite friends"}</span>
                   <div className={styles.settingCard}>
@@ -1140,37 +1186,18 @@ export function RoomWatchPage() {
                     selected={libraryItem ?? undefined}
                     progressById={library?.progressById}
                     inRoom
-                    standbyCta={!activeMediaId}
+                    standbyCta={!activeMediaId ? "compact" : undefined}
                     onChange={chooseMedia}
                   />
                 </section>
               )}
 
-              {watch.isHost && (
-                <section className={styles.sideSection}>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    icon={Trash2}
-                    disabled={busyAction}
-                    onClick={() => setPendingAction({
-                      title: vi ? "Đóng phòng?" : "Close room?",
-                      message: vi
-                        ? "Buổi xem sẽ kết thúc và tất cả mọi người sẽ rời phòng."
-                        : "This will end the watch party and disconnect everyone.",
-                      label: vi ? "Đóng phòng" : "Close room",
-                      onConfirm: () => void handleCloseRoom(),
-                    })}
-                  >
-                    {vi ? "Đóng phòng" : "Close Room"}
-                  </Button>
-                </section>
-              )}
+              {closeRoomControl}
             </div>
           )}
         </aside>
       </div>
-      {pendingAction && watch.isHost && (
+      {pendingAction && (
         <RoomActionDialog action={pendingAction} dismiss={() => setPendingAction(null)} />
       )}
     </div>

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "@/api";
+import { api, type MaxQuality } from "@/api";
 import { useLanguage } from "@/app/Language";
 import { toLibraryItem, type LibraryItem } from "@/lib/library";
 
 type State =
   | { status: "idle" | "loading"; item: null; error: null }
-  | { status: "success"; item: LibraryItem | null; error: null }
+  | { status: "success"; item: LibraryItem | null; error: null; maxQuality: MaxQuality }
   | { status: "error"; item: null; error: Error };
 
 const idle: State = { status: "idle", item: null, error: null };
@@ -27,13 +27,13 @@ export function useRoomMediaItem(roomId: string, mediaId: string, enabled: boole
     const controller = new AbortController();
     setState({ status: "loading", item: null, error: null });
     api.roomMedia(roomId, controller.signal).then(
-      ({ movie, title }) => {
+      ({ movie, title, max_quality }) => {
         if (controller.signal.aborted) return;
         const titles = new Map(
           title ? [[title.id, { ...title, name: vi ? title.name_vi || title.name : title.name }]] : [],
         );
         const item = movie && movie.id === mediaId ? toLibraryItem(movie, titles) : null;
-        setState({ status: "success", item, error: null });
+        setState({ status: "success", item, error: null, maxQuality: max_quality });
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
