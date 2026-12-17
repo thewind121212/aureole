@@ -2042,6 +2042,7 @@ export function Player({
             subtitleStyle={subtitleStyle}
             hasEpisodes={Boolean(show) && !roomViewer}
             showSkip={!roomViewer}
+            showSpeed={!roomViewer}
             panel={
               episodesRowOpen &&
               show && (

@@ -32,6 +32,8 @@ interface PlayerBarProps {
   hasEpisodes: boolean;
   /** The ±10 s buttons; a room member who cannot drive playback has no use for them. */
   showSkip?: boolean;
+  /** Left out for a room member who only watches: the room sets the speed. */
+  showSpeed?: boolean;
   /** Shown above the timeline, such as the episode row. */
   panel?: ReactNode;
   activeMenu: PlayerMenu;
@@ -86,6 +88,7 @@ export function PlayerBar({
   subtitleStyle,
   hasEpisodes,
   showSkip = true,
+  showSpeed = true,
   panel,
   activeMenu,
   onActiveMenuChange,
@@ -606,31 +609,33 @@ export function PlayerBar({
               ))}
           </div>
 
-          <div className={cx(styles.menuWrap, styles.hideCompact)} data-menu-zone>
-            <button
-              type="button"
-              className={cx(styles.pillBtn, (activeMenu === "speed" || playbackRate !== 1) && styles.btnActive)}
-              aria-label={local("Playback speed")}
-              aria-expanded={activeMenu === "speed"}
-              title={local("Speed ([ / ])")}
-              onClick={() => toggleMenu("speed")}
-            >
-              {playbackRate}x
-            </button>
-            {activeMenu === "speed" &&
-              (sheet ? (
-                <PlayerSheet placement={sheet} title={local("Speed")} onClose={closeMenu}>
-                  <div className={styles.sheetList} role="menu" aria-label={local("Playback speed")}>
+          {showSpeed && (
+            <div className={cx(styles.menuWrap, styles.hideCompact)} data-menu-zone>
+              <button
+                type="button"
+                className={cx(styles.pillBtn, (activeMenu === "speed" || playbackRate !== 1) && styles.btnActive)}
+                aria-label={local("Playback speed")}
+                aria-expanded={activeMenu === "speed"}
+                title={local("Speed ([ / ])")}
+                onClick={() => toggleMenu("speed")}
+              >
+                {playbackRate}x
+              </button>
+              {activeMenu === "speed" &&
+                (sheet ? (
+                  <PlayerSheet placement={sheet} title={local("Speed")} onClose={closeMenu}>
+                    <div className={styles.sheetList} role="menu" aria-label={local("Playback speed")}>
+                      {speedItems}
+                    </div>
+                  </PlayerSheet>
+                ) : (
+                  <div className={styles.popover} role="menu" aria-label={local("Playback speed")} data-menu-panel>
+                    <div className={styles.popTitle}>{local("Speed")}</div>
                     {speedItems}
                   </div>
-                </PlayerSheet>
-              ) : (
-                <div className={styles.popover} role="menu" aria-label={local("Playback speed")} data-menu-panel>
-                  <div className={styles.popTitle}>{local("Speed")}</div>
-                  {speedItems}
-                </div>
-              ))}
-          </div>
+                ))}
+            </div>
+          )}
 
           <button
             type="button"
