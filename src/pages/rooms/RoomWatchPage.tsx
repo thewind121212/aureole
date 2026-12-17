@@ -542,9 +542,7 @@ export function RoomWatchPage() {
       {room && (
         <span className={styles.hostFrame} role="img" aria-label={hostLabel} title={hostLabel}>
           <span className={styles.hostAvatar}>
-            {isGuest ? Array.from(room.host_name)[0]?.toUpperCase() : (
-              <UserAvatar userId={room.host_user_id} name={room.host_name} />
-            )}
+            <UserAvatar userId={room.host_user_id} name={room.host_name} />
           </span>
         </span>
       )}
@@ -554,7 +552,7 @@ export function RoomWatchPage() {
   const leaveControl = room && !watch.isHost && (
     <button
       type="button"
-      className={styles.roundAction}
+      className={cx(styles.roundAction, styles.roundActionDanger)}
       aria-label={leaveLabel}
       title={leaveLabel}
       disabled={busyAction}

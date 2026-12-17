@@ -60,6 +60,16 @@ $room-bar-height: 52px;
   color: color("success");
 }
 
+// Leave: red, so it reads as the way out.
+.roundActionDanger,
+.roundActionDanger:hover {
+  color: color("danger");
+}
+
+.roundActionDanger:hover {
+  background: color-mix(in srgb, #{color("danger")} 14%, transparent);
+}
+
 // Messages (and, for the host, knocks) that came while the panel was hidden.
 .roundAction .pendingDot {
   position: absolute;
