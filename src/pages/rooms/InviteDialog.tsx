@@ -5,17 +5,20 @@ import { useLanguage } from "@/app/Language";
 import { Button } from "@/components/ui/Button";
 import styles from "./InviteDialog.module.scss";
 
-/** The room's invite link, as a QR code to scan with a phone and as text to copy. */
+/**
+ * The room's invite link, as a QR code to scan with a phone and as text to copy.
+ * It springs in on open and shrinks away before `onClose` unmounts it.
+ */
 export function InviteDialog({
   link,
   copied,
   onCopy,
-  dismiss,
+  onClose,
 }: {
   link: string;
   copied: boolean;
   onCopy: () => void;
-  dismiss: () => void;
+  onClose: () => void;
 }) {
   const vi = useLanguage().language === "vi";
   const dialog = useRef<HTMLDialogElement>(null);
@@ -29,13 +32,37 @@ export function InviteDialog({
     return () => el.close();
   }, []);
 
+  function dismiss() {
+    const el = dialog.current;
+    if (!el || el.dataset.closing) return;
+    if (typeof el.animate !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      onClose();
+      return;
+    }
+    // The backdrop fades on this flag while the card shrinks away.
+    el.dataset.closing = "true";
+    const exit = el.animate(
+      [
+        { opacity: getComputedStyle(el).opacity, transform: getComputedStyle(el).transform },
+        { opacity: 0, transform: "scale(0.94) translateY(8px)" },
+      ],
+      { duration: 180, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" },
+    );
+    exit.onfinish = onClose;
+    exit.oncancel = onClose;
+  }
+
   return (
     <dialog
       className={styles.dialog}
       ref={dialog}
       aria-labelledby={titleId}
       data-testid="room-invite-dialog"
-      onCancel={dismiss}
+      onCancel={(event) => {
+        // Escape closes it the same way as the button: animated, then unmounted.
+        event.preventDefault();
+        dismiss();
+      }}
       onKeyDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         if (event.target === event.currentTarget) dismiss();

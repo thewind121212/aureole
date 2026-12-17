@@ -9,10 +9,52 @@
   border: 1px solid color("border-strong");
   border-radius: radius("xl");
   box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  // Springs in with the room panel's spring, running a touch past full size.
+  animation: invite-in $spring-panel-duration $ease-spring both;
+  animation-timing-function: $spring-panel;
 
   &::backdrop {
     background: rgba(4, 5, 10, 0.74);
     backdrop-filter: blur(6px);
+    animation: var(--kf-fade-in) 200ms ease-out;
+    transition: opacity 180ms ease-in;
+  }
+
+  &[data-closing]::backdrop {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    &::backdrop {
+      animation: none;
+      transition: none;
+    }
+  }
+}
+
+@keyframes invite-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+// The code itself arrives a beat after the card.
+@keyframes invite-qr-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -66,6 +108,12 @@
   padding: space(4);
   border-radius: radius("lg");
   background: #fff;
+  animation: invite-qr-in $spring-panel-duration $ease-spring 70ms both;
+  animation-timing-function: $spring-panel;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 .qr {

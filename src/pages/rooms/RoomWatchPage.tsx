@@ -1260,7 +1260,7 @@ export function RoomWatchPage() {
           link={inviteLink}
           copied={copiedInvite}
           onCopy={() => void handleCopyInvite()}
-          dismiss={() => setInviteOpen(false)}
+          onClose={() => setInviteOpen(false)}
         />
       )}
     </div>
