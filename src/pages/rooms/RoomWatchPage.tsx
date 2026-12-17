@@ -537,11 +537,11 @@ export function RoomWatchPage() {
     (sidebarOpen ? 0 : watch.messages.filter((m) => m.id > seenMessageId && m.user_id !== myId).length) +
     (watch.isHost ? watch.pendingRequests.length : 0);
 
-  // What the room is watching, under its name; nothing while the title loads.
+  // What the room is watching, under its name, by its English title; nothing while it loads.
   const nowShowing = !activeMediaId
     ? (vi ? "Đang chọn phim" : "Choosing a title")
     : currentItem
-      ? [headline(currentItem), currentItem.episodeCode].filter(Boolean).join(" · ")
+      ? [currentItem.title?.source_name || headline(currentItem), currentItem.episodeCode].filter(Boolean).join(" · ")
       : null;
   const roomHeading = (
     <div className={styles.roomHeading}>

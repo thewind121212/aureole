@@ -30,7 +30,7 @@ export function useRoomMediaItem(roomId: string, mediaId: string, enabled: boole
       ({ movie, title, max_quality }) => {
         if (controller.signal.aborted) return;
         const titles = new Map(
-          title ? [[title.id, { ...title, name: vi ? title.name_vi || title.name : title.name }]] : [],
+          title ? [[title.id, { ...title, source_name: title.name, name: vi ? title.name_vi || title.name : title.name }]] : [],
         );
         const item = movie && movie.id === mediaId ? toLibraryItem(movie, titles) : null;
         setState({ status: "success", item, error: null, maxQuality: max_quality });
