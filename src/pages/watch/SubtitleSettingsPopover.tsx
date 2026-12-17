@@ -181,7 +181,7 @@ export function SubtitleSettingsPopover({
           {subtitles.activeTrackId !== null && (
             <div className={styles.syncSection}>
               <div className={styles.syncHead}>
-                <span>{local("Timing sync")}</span>
+                <span>{subtitles.localOnly ? (vi ? "Chỉ trên máy này" : "Only on this device") : local("Timing sync")}</span>
                 <span className={styles.syncValue}>
                   {formatSubtitleOffset(subtitles.offsetMs)}
                   {subtitles.saving ? (vi ? " · đang lưu…" : " · saving…") : subtitles.dirty ? (vi ? " · chưa lưu" : " · unsaved") : ""}

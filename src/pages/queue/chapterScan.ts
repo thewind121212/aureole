@@ -54,6 +54,33 @@ export function remainingTranslateCount(translate?: SubtitleTranslateSnapshot | 
   return translate.queue.length + (translate.active ? 1 : 0);
 }
 
+// A completed job stays in the activity feed. Only switch for a translation
+// requested or seen in progress in this tab, once, even across navigation.
+const pendingTranslations = new Map<string, string>();
+
+export function rememberTranslation(job: TranslateJobSnapshot): void {
+  pendingTranslations.set(job.movie_id, job.job_id);
+  try {
+    sessionStorage.setItem(`aureole.translation.${job.movie_id}`, job.job_id);
+  } catch {
+    // The in-memory entry still works when storage is unavailable.
+  }
+}
+
+export function consumeTranslation(job: TranslateJobSnapshot): boolean {
+  const key = `aureole.translation.${job.movie_id}`;
+  let pending = pendingTranslations.get(job.movie_id);
+  try {
+    pending ??= sessionStorage.getItem(key) ?? undefined;
+    if (pending === job.job_id) sessionStorage.removeItem(key);
+  } catch {
+    // Storage is optional.
+  }
+  if (pending !== job.job_id) return false;
+  pendingTranslations.delete(job.movie_id);
+  return job.status === "done";
+}
+
 export function findTranslateJob(
   translate: SubtitleTranslateSnapshot | null | undefined,
   movieId: string,

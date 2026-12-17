@@ -41,7 +41,13 @@ import { cx } from "@/lib/cx";
 import { formatBytes, formatClock, formatDuration } from "@/lib/format";
 import { CONTINUE_MIN_SECS, watchedPercent, type LibraryItem } from "@/lib/library";
 import { clearExploreSessionCache } from "@/pages/explore/exploreCache";
-import { findTranslateJob, hasEnglishTrack, hasVietnameseTrack, translateStageLabel } from "@/pages/queue/chapterScan";
+import {
+  findTranslateJob,
+  hasEnglishTrack,
+  hasVietnameseTrack,
+  rememberTranslation,
+  translateStageLabel,
+} from "@/pages/queue/chapterScan";
 import { CreateRoomModal } from "@/pages/rooms/CreateRoomModal";
 import styles from "./MoviePage.module.scss";
 
@@ -161,7 +167,7 @@ function MovieDetails({ item, items, progress, others, progressById, onForget, o
     setTranslateSubmitting(true);
     setTranslateError(null);
     try {
-      await api.translateSubtitle(item.id);
+      rememberTranslation(await api.translateSubtitle(item.id));
       refreshActivity();
     } catch (cause) {
       setTranslateError(cause instanceof Error ? cause.message : String(cause));

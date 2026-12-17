@@ -7,9 +7,7 @@ $room-bar-height: 52px;
   background: color("bg-deep");
 }
 
-// The room's name and status, at the top of the panel.
-// One slim, quiet bar over the room: its name, a crown for the host, the sync dot,
-// invite and the panel toggle.
+// Keep the framed host avatar, title and room controls on one line.
 .roomBar {
   display: flex;
   align-items: center;
@@ -71,19 +69,31 @@ $room-bar-height: 52px;
   min-width: 0;
 }
 
-.hostMark {
+.hostFrame {
   flex: none;
-  display: inline-flex;
-  color: color("accent");
+  display: inline-grid;
+  padding: 2px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fff2b9, #{color("warning")} 48%, #ffe397);
+}
 
-  svg {
-    width: 15px;
-    height: 15px;
-  }
+.hostAvatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid color("bg-deep");
+  border-radius: 50%;
+  background: gradient("accent-diagonal");
+  color: color("text-inverse");
+  font-family: font("display");
+  font-size: font-size("sm");
+  font-weight: 700;
 }
 
 .roomTitle {
   @include heading("md", 700);
+  min-width: 0;
   margin: 0;
   @include line-clamp(1);
 }
@@ -792,6 +802,13 @@ $room-bar-height: 52px;
   border-radius: radius("lg");
   border: 1px solid color("border");
   background: color("surface-raised");
+}
+
+.nameForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: space(2);
+  font-size: font-size("sm");
 }
 
 .settingRow {

@@ -26,7 +26,7 @@ import {
   api,
   ROOM_REACTION_EMOJIS,
   type MediaId,
-  type RoomVisibility,
+  type UpdateRoomRequest,
   type UserId,
 } from "@/api";
 import { useCurrentUser } from "@/app/CurrentUser";
@@ -38,6 +38,7 @@ import { fullScreenOnlyBrowser, stayedInApp } from "@/components/player/inAppBro
 import { useExpandedPlayer } from "@/components/player/landscape";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { useLibrary } from "@/hooks/useLibrary";
 import { cx } from "@/lib/cx";
 import { episodeAfter, episodeBefore, headline, showKey } from "@/lib/library";
@@ -118,8 +119,11 @@ export function RoomWatchPage() {
 
   const friends = useFriends(watch.isHost && tab === "room" && !isGuest).overview?.friends ?? [];
   const [friendCode, setFriendCode] = useState("");
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const newName = nameDraft?.trim();
   const [roomActionMsg, setRoomActionMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busyAction, setBusyAction] = useState(false);
+  const canRename = watch.isHost && !busyAction && Boolean(newName && newName !== watch.room?.name);
   const [pendingAction, setPendingAction] = useState<RoomAction | null>(null);
 
   const libraryItems = useMemo(
@@ -155,6 +159,11 @@ export function RoomWatchPage() {
       reloadLibrary();
     }
   }, [isGuest, libraryStatus, activeMediaId, currentItem, reloadLibrary]);
+
+  useEffect(() => {
+    setNameDraft(null);
+    setRoomActionMsg(null);
+  }, [roomId, watch.isHost, shownTab]);
 
   // A confirmation must never apply to a different title or room.
   useEffect(() => {
@@ -310,17 +319,19 @@ export function RoomWatchPage() {
     }
   };
 
-  const handlePatchSettings = async (patch: {
-    visibility?: RoomVisibility;
-    require_approval?: boolean;
-    allow_guest_control?: boolean;
-  }) => {
+  const handlePatchSettings = async (patch: UpdateRoomRequest) => {
     setBusyAction(true);
     setRoomActionMsg(null);
     try {
       const updated = await api.updateRoom(roomId, patch);
       watch.setRoom(updated);
-      setRoomActionMsg({ ok: true, text: vi ? "Đã cập nhật cài đặt phòng." : "Room settings updated." });
+      if (patch.name !== undefined) setNameDraft(null);
+      setRoomActionMsg({
+        ok: true,
+        text: patch.name !== undefined
+          ? vi ? "Đã đổi tên phòng." : "Room renamed."
+          : vi ? "Đã cập nhật cài đặt phòng." : "Room settings updated.",
+      });
     } catch (cause) {
       setRoomActionMsg({ ok: false, text: roomError(cause, vi) });
     } finally {
@@ -470,6 +481,7 @@ export function RoomWatchPage() {
   }
 
   const room = watch.room;
+  const hostLabel = room ? `${vi ? "Chủ phòng" : "Host"} · ${room.host_name}` : undefined;
   const visibilityLabel = room?.visibility === "public"
     ? (vi ? "Công khai" : "Public")
     : (vi ? "Chỉ người được mời" : "Invite only");
@@ -495,13 +507,16 @@ export function RoomWatchPage() {
 
       <header className={styles.roomBar}>
         <div className={styles.roomHeading}>
-          <h1 className={styles.roomTitle}>{room?.name ?? (vi ? "Phòng xem chung" : "Watch Room")}</h1>
-          {watch.isHost && (
-            <span className={styles.hostMark} title={vi ? "Bạn là chủ phòng" : "You're the host"}>
-              <Crown aria-hidden />
-              <span className="visually-hidden">{vi ? "Chủ phòng" : "Host"}</span>
+          {room && (
+            <span className={styles.hostFrame} role="img" aria-label={hostLabel} title={hostLabel}>
+              <span className={styles.hostAvatar}>
+                {isGuest ? Array.from(room.host_name)[0]?.toUpperCase() : (
+                  <UserAvatar userId={room.host_user_id} name={room.host_name} />
+                )}
+              </span>
             </span>
           )}
+          <h1 className={styles.roomTitle} title={room?.name}>{room?.name ?? (vi ? "Phòng xem chung" : "Watch Room")}</h1>
         </div>
         {pingMs !== null && (
           <span
@@ -1034,6 +1049,40 @@ export function RoomWatchPage() {
               <section className={styles.sideSection}>
                 <span className={styles.sideLabel}>{vi ? "Cài đặt phòng" : "Room settings"}</span>
                 <div className={styles.settingCard}>
+                  <form
+                    className={styles.nameForm}
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      if (canRename && newName) void handlePatchSettings({ name: newName });
+                    }}
+                  >
+                    <label htmlFor="room-name">{vi ? "Tên phòng" : "Room name"}</label>
+                    <div className={styles.inlineRow}>
+                      <input
+                        id="room-name"
+                        className={styles.chatInput}
+                        value={nameDraft ?? room.name}
+                        maxLength={80}
+                        autoComplete="off"
+                        disabled={busyAction}
+                        onChange={(event) => {
+                          setNameDraft(event.target.value);
+                          setRoomActionMsg(null);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") setNameDraft(null);
+                        }}
+                      />
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={!canRename}
+                        aria-label={vi ? "Lưu tên phòng" : "Save room name"}
+                      >
+                        {vi ? "Lưu" : "Save"}
+                      </Button>
+                    </div>
+                  </form>
                   <div className={styles.settingRow}>
                     <span>{vi ? "Quyền truy cập" : "Visibility"}</span>
                     {watch.isHost ? (
@@ -1072,6 +1121,12 @@ export function RoomWatchPage() {
                 </div>
               </section>
 
+              {roomActionMsg && (
+                <p className={roomActionMsg.ok ? styles.feedbackOk : styles.feedbackErr} role="status">
+                  {roomActionMsg.text}
+                </p>
+              )}
+
               {watch.canControl && libraryItems.length > 0 && (
                 <section className={styles.sideSection}>
                   <span className={styles.sideLabel}>
@@ -1089,12 +1144,6 @@ export function RoomWatchPage() {
                     onChange={chooseMedia}
                   />
                 </section>
-              )}
-
-              {roomActionMsg && (
-                <p className={roomActionMsg.ok ? styles.feedbackOk : styles.feedbackErr} role="status">
-                  {roomActionMsg.text}
-                </p>
               )}
 
               {watch.isHost && (

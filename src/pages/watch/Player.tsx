@@ -29,7 +29,7 @@ import { useMiniWindow } from "@/components/player/NowPlaying";
 import { watchPath } from "@/app/paths";
 import { cx } from "@/lib/cx";
 import { headline, type LibraryItem, type ShowGroup } from "@/lib/library";
-import { findTranslateJob } from "@/pages/queue/chapterScan";
+import { consumeTranslation, findTranslateJob, rememberTranslation } from "@/pages/queue/chapterScan";
 import { EpisodeSwitch } from "./EpisodeSwitch";
 import { EpisodesDrawer } from "./EpisodesDrawer";
 import { Playback, type Phase, type SubtitleState } from "./playback";
@@ -174,6 +174,7 @@ const emptySubtitles: SubtitleState = {
   activeTrackId: null,
   offsetMs: 0,
   dirty: false,
+  localOnly: false,
   saving: false,
   notice: null,
 };
@@ -282,7 +283,6 @@ export function Player({
   const refreshActivity = useRefreshActivity();
   const [translateSubmitting, setTranslateSubmitting] = useState(false);
   const [translateError, setTranslateError] = useState<string | null>(null);
-  const lastTranslatedJobId = useRef<string | null>(null);
   const translateConfigured = !item.explore && Boolean(activity?.subtitle_translate?.configured);
   const translateJob = findTranslateJob(activity?.subtitle_translate, item.id);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -399,19 +399,11 @@ export function Player({
     activeSkippable,
   };
 
-  // Auto-reload subtitle tracks and switch to Vietnamese the moment AI translation completes.
-  useEffect(() => {
-    if (translateJob?.status !== "done") return;
-    if (lastTranslatedJobId.current === translateJob.job_id) return;
-    lastTranslatedJobId.current = translateJob.job_id;
-    void playbackRef.current?.reloadSubtitles(true);
-  }, [translateJob?.job_id, translateJob?.status]);
-
   const handleTranslateSubtitle = useCallback(async () => {
     setTranslateSubmitting(true);
     setTranslateError(null);
     try {
-      await api.translateSubtitle(item.id);
+      rememberTranslation(await api.translateSubtitle(item.id));
       refreshActivity();
     } catch (cause) {
       setTranslateError(cause instanceof Error ? cause.message : String(cause));
@@ -1027,6 +1019,15 @@ export function Player({
     };
     // The saved choices only apply to the initial start; <Player key={item.id}> resets per file.
   }, [item.id]);
+
+  useEffect(() => {
+    if (!translateJob) return;
+    if (translateJob.status !== "done" && translateJob.status !== "error") {
+      rememberTranslation(translateJob);
+    } else if (consumeTranslation(translateJob)) {
+      void playbackRef.current?.selectTranslatedSubtitles();
+    }
+  }, [translateJob?.job_id, translateJob?.status]);
 
   // Watch Room synchronization: applies authoritative server events and evaluates drift.
   const applyRoomDecision = useCallback(

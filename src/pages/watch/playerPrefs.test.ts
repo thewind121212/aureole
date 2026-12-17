@@ -164,3 +164,28 @@ describe("player preferences and subtitle style match the old module", () => {
     }
   });
 });
+
+describe("subtitle language when reloading a movie", () => {
+  const track = (track_id: number, language: string, label: string) => ({
+    track_id, language, label, offset_ms: 0, is_default: false, is_forced: false, is_text: true, vtt_url: null,
+  });
+  const vi = track(1, "vi", "VI — Vietnamese (AI)");
+  const en = track(1, "eng", "ENG — External");
+  it("keeps the Vietnamese translation when adding another track renumbers it", () => {
+    installStorage(new MemoryStorage());
+    current.rememberSubtitleChoice("movie", null, vi);
+    const tracks = [en, track(2, "vi", "VI — External"), { ...vi, track_id: 3 }];
+    assert.equal(current.resolveInitialSubtitleTrack(tracks, "movie", null, 1, "eng"), 3);
+  });
+  it("does not switch languages when the remembered track disappears", () => {
+    installStorage(new MemoryStorage());
+    current.rememberSubtitleChoice("movie", null, vi);
+    assert.equal(current.resolveInitialSubtitleTrack([en], "movie", null, 1, "eng"), null);
+  });
+  it("keeps a subsequent choice of Off over previously saved progress", () => {
+    installStorage(new MemoryStorage());
+    current.rememberSubtitleChoice("movie", null, vi);
+    current.rememberSubtitleChoice("movie", null, null);
+    assert.equal(current.resolveInitialSubtitleTrack([vi], "movie", null, 1, "vi"), null);
+  });
+});

@@ -243,12 +243,15 @@ function norm(s: string | null | undefined): string {
 
 function matchTrack(tracks: readonly SubtitleTrackResponse[], pref: SavedSubChoice): SubtitleTrackResponse | null {
   if (pref.mode === "off") return null;
-  if (pref.trackId !== undefined) {
-    const exactId = tracks.find((t) => t.track_id === pref.trackId);
-    if (exactId) return exactId;
-  }
   const wantLang = norm(pref.language);
   const wantLabel = norm(pref.label);
+  // Adding a sidecar can reassign the same numeric ID to a different language.
+  if (pref.trackId !== undefined) {
+    const exact = tracks.find((t) => t.track_id === pref.trackId);
+    if (exact && (!wantLang || norm(exact.language) === wantLang) && (!wantLabel || norm(exact.label) === wantLabel)) {
+      return exact;
+    }
+  }
   if (wantLang && wantLabel) {
     const both = tracks.find((t) => norm(t.language) === wantLang && norm(t.label) === wantLabel);
     if (both) return both;

@@ -22,6 +22,7 @@ export interface SubtitleState {
   activeTrackId: number | null;
   offsetMs: number;
   dirty: boolean;
+  localOnly: boolean;
   saving: boolean;
   notice: string | null;
 }
@@ -117,6 +118,8 @@ export class Playback {
   private quality: QualityPreset;
   private audioTrack: number | null;
   private subtitleChoice: number | null;
+  private subtitleRevision = 0;
+  private guestOffsets = new Map<number, number>();
   private subtitles: SubtitleTrackResponse[] = [];
   private boundCueTrack: TextTrack | null = null;
   private lastCueKey = "";
@@ -193,8 +196,10 @@ export class Playback {
       if (!video.paused) this.save();
     }, SAVE_EVERY_MS);
 
+    const revision = this.subtitleRevision;
     api.listSubtitles(this.options.movieId).then(
       (tracks) => {
+        if (revision !== this.subtitleRevision) return;
         this.subtitles = tracks.filter((track) => track.is_text);
         for (const track of this.subtitles) {
           if (!this.loadedOffsets.has(track.track_id)) {
@@ -221,6 +226,7 @@ export class Playback {
 
   dispose(): void {
     this.generation += 1;
+    this.subtitleRevision += 1;
     this.sourceEvents.abort();
     this.flushSubtitleSave(true);
     this.save(true);
@@ -270,39 +276,32 @@ export class Playback {
     void this.open(this.position(), !this.video.paused);
   }
 
-  /** Reload subtitle tracks (e.g. after AI Vietnamese translation completes). */
-  async reloadSubtitles(autoSelectVi = false): Promise<void> {
-    try {
-      const tracks = await api.listSubtitles(this.options.movieId);
-      this.subtitles = tracks.filter((track) => track.is_text);
-      for (const track of this.subtitles) {
-        if (!this.loadedOffsets.has(track.track_id)) {
-          this.loadedOffsets.set(track.track_id, track.offset_ms);
-        }
-      }
-      if (autoSelectVi) {
-        const vi = [...this.subtitles]
-          .reverse()
-          .find((t) => {
-            const lang = t.language?.trim().toLowerCase() ?? "";
-            return lang === "vi" || lang === "vie" || lang.startsWith("vi-");
-          });
-        if (vi) {
-          this.subtitleChoice = vi.track_id;
-          this.subOffsetMs = vi.offset_ms;
-        }
-      }
-      if (this.session?.decision === "DirectPlay") {
-        this.attachDirectSubtitles();
-        this.applySubtitleChoice();
-      } else if (this.session) {
-        // Reload master playlist so newly created HLS subtitle tracks appear cleanly.
-        this.attach(this.session, this.position(), true);
-      }
-      this.emitSubtitles();
-    } catch {
-      // Keep current tracks if the refresh failed.
+  async selectTranslatedSubtitles(): Promise<void> {
+    const revision = this.subtitleRevision;
+    const tracks = await api.listSubtitles(this.options.movieId).catch(() => null);
+    // A later manual choice or disposing this player takes precedence.
+    if (!tracks || revision !== this.subtitleRevision) return;
+    const text = tracks.filter((track) => track.is_text);
+    // The server appends the generated track after embedded and sidecar tracks.
+    const vi = [...text].reverse().find((track) => /^vi(?:e|-.+)?$/i.test(track.language?.trim() ?? ""));
+    if (!vi) return;
+    this.subtitles = text;
+    // A playlist opened before translation has no Vietnamese rendition.
+    // Add the new VTT to the existing video without touching its source or buffers.
+    if (this.session && !Array.from(this.video.textTracks).some((track) => track.label === vi.label)) {
+      this.appendSubtitleFile(vi);
     }
+    this.selectSubtitleTrack(vi.track_id);
+    this.applySubtitleChoice();
+    this.emitSubtitles();
+  }
+
+  private reloadSubtitlePlaylist(): void {
+    // A pending stream switch will load the updated playlist itself.
+    if (!this.session || this.remuxSeekTimer !== undefined || this.pendingRemux !== null || this.pendingAudio !== null) return;
+    const playing = !this.video.paused && !this.video.ended;
+    this.setSeekInFlight(true);
+    this.attach(this.session, this.position(), true, playing);
   }
 
   async switchAudio(trackId: number): Promise<void> {
@@ -343,18 +342,25 @@ export class Playback {
 
   selectSubtitleTrack(trackId: number | null): void {
     const active = trackId === null ? null : (this.subtitles.find((t) => t.track_id === trackId) ?? null);
+    this.subtitleRevision += 1;
     rememberSubtitleChoice(this.options.movieId, this.options.showKey, active);
-    void api
-      .setPreferences({
-        audio_language: this.options.accountAudioLanguage,
-        subtitle_language: active?.language ?? null,
-      })
-      .catch(() => undefined);
+    if (!this.options.readOnly) {
+      void api
+        .setPreferences({
+          audio_language: this.options.accountAudioLanguage,
+          subtitle_language: active?.language ?? null,
+        })
+        .catch(() => undefined);
+    }
 
     if (trackId === this.subtitleChoice) return;
     this.flushSubtitleSave(false);
     this.subtitleChoice = trackId;
-    this.subOffsetMs = active?.offset_ms ?? 0;
+    this.subOffsetMs = active ? (this.guestOffsets.get(active.track_id) ?? active.offset_ms) : 0;
+    const loaded = active && (this.loadedOffsets.get(active.track_id) ?? active.offset_ms);
+    if (loaded !== null && loaded !== this.subOffsetMs && this.usesNativeSubtitlePlaylist()) {
+      this.reloadSubtitlePlaylist();
+    }
     this.applySubtitleChoice();
     this.applyCueShift();
     this.save();
@@ -373,11 +379,21 @@ export class Playback {
     this.applyCueShift();
     this.emitSubtitles();
     window.clearTimeout(this.subSaveTimer);
-    // A guest's nudge moves only their own subtitles.
-    if (this.options.readOnly) return;
     const trackId = track.track_id;
+    if (this.options.readOnly) {
+      this.guestOffsets.set(trackId, clamped);
+      if (!this.usesNativeSubtitlePlaylist() || this.loadedOffsets.get(trackId) === clamped) {
+        this.subSaveTimer = undefined;
+        return;
+      }
+    }
     this.subSaveTimer = window.setTimeout(() => {
-      void this.saveSubtitleOffset(trackId, clamped, false);
+      this.subSaveTimer = undefined;
+      if (this.options.readOnly) {
+        if (this.usesNativeSubtitlePlaylist() && this.loadedOffsets.get(trackId) !== clamped) this.reloadSubtitlePlaylist();
+      } else {
+        void this.saveSubtitleOffset(trackId, clamped, false);
+      }
     }, SUB_SAVE_DELAY_MS);
   }
 
@@ -631,7 +647,9 @@ export class Playback {
         this.applyCueShift();
       });
       hls.on(Events.FRAG_CHANGED, (_event, data) => {
+        if (this.hlsVideoCc === data.frag.cc) return;
         this.hlsVideoCc = data.frag.cc;
+        if (this.activeSubtitleFile()) this.applyCueShift();
       });
       hls.on(Events.SUBTITLE_FRAG_PROCESSED, (_event, data) => {
         this.hlsCueCc = data.frag.cc;
@@ -669,6 +687,11 @@ export class Playback {
       hls.attachMedia(video);
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
       // Safari and iPhone play HLS themselves, with their own full-screen controls.
+      const active = this.activeSubtitle();
+      if (active && this.guestOffsets.has(active.track_id)) {
+        url += `${url.includes("?") ? "&" : "?"}subtitle_track=${active.track_id}&offset_ms=${this.subOffsetMs}`;
+        this.loadedOffsets.set(active.track_id, this.subOffsetMs);
+      }
       video.src = url;
       video.addEventListener(
         "loadedmetadata",
@@ -904,18 +927,29 @@ export class Playback {
 
   private attachDirectSubtitles(): void {
     this.clearDirectSubtitles();
-    for (const track of this.subtitles) {
-      if (!track.vtt_url) continue;
-      const el = document.createElement("track");
-      el.dataset.aureoleSub = String(track.track_id);
-      el.kind = "subtitles";
-      el.label = track.label;
-      if (track.language) el.srclang = track.language;
-      el.src = track.vtt_url;
-      el.addEventListener("load", () => this.applyCueShift());
-      this.video.appendChild(el);
-      this.loadedOffsets.set(track.track_id, track.offset_ms);
-    }
+    for (const track of this.subtitles) this.appendSubtitleFile(track);
+  }
+
+  private appendSubtitleFile(track: SubtitleTrackResponse): void {
+    if (!track.vtt_url) return;
+    const el = document.createElement("track");
+    el.dataset.aureoleSub = String(track.track_id);
+    el.kind = "subtitles";
+    el.label = track.label;
+    if (track.language) el.srclang = track.language;
+    el.src = track.vtt_url;
+    el.addEventListener("load", () => this.applyCueShift());
+    this.loadedOffsets.set(track.track_id, track.offset_ms);
+    this.video.appendChild(el);
+  }
+
+  private activeSubtitleFile(): TextTrack | null {
+    if (this.subtitleChoice === null) return null;
+    return this.video.querySelector<HTMLTrackElement>(`track[data-aureole-sub="${this.subtitleChoice}"]`)?.track ?? null;
+  }
+
+  private usesNativeSubtitlePlaylist(): boolean {
+    return this.usesNativeHls() && !this.activeSubtitleFile();
   }
 
   private unbindCueTrack(): void {
@@ -980,60 +1014,39 @@ export class Playback {
     const wanted = this.activeSubtitle();
     // Our overlay is not seen over the iPhone's own player, so the browser draws the cues there.
     const useCustomOverlay = !this.nativeFullscreen;
+    const file = this.activeSubtitleFile();
     if (this.hls) {
-      const tracks = this.hls.subtitleTracks;
-      if (tracks.length === 0) {
-        this.unbindCueTrack();
-        return;
-      }
-      const index = wanted
-        ? tracks.findIndex((track) => track.name === wanted.label || track.url.includes(`sub_${wanted.track_id}.m3u8`))
-        : -1;
+      const index =
+        wanted && !file
+          ? this.hls.subtitleTracks.findIndex(
+              (track) => track.name === wanted.label || track.url.includes(`sub_${wanted.track_id}.m3u8`),
+            )
+          : -1;
       this.hls.subtitleTrack = index;
-      // Keep cues loaded in hidden mode so our custom animated SubtitleOverlay renders them.
       this.hls.subtitleDisplay = !useCustomOverlay && index >= 0;
-      let matchedTextTrack: TextTrack | null = null;
-      for (const textTrack of Array.from(this.video.textTracks)) {
-        if (textTrack.kind !== "subtitles" && textTrack.kind !== "captions") continue;
-        const isWanted = Boolean(wanted && textTrack.label === wanted.label);
-        if (isWanted) {
-          textTrack.mode = useCustomOverlay ? "hidden" : "showing";
-          matchedTextTrack = textTrack;
-        } else {
-          textTrack.mode = "disabled";
-        }
-      }
-      this.bindCueTrack(useCustomOverlay ? matchedTextTrack : null);
-    } else {
-      const tracks = [...this.video.textTracks];
-      if (tracks.length === 0) {
-        this.unbindCueTrack();
-        return;
-      }
-      let matchedTextTrack: TextTrack | null = null;
-      for (const track of tracks) {
-        if (track.kind !== "subtitles" && track.kind !== "captions") continue;
-        const isWanted = Boolean(wanted && track.label === wanted.label);
-        if (isWanted) {
-          track.mode = useCustomOverlay ? "hidden" : "showing";
-          matchedTextTrack = track;
-        } else {
-          track.mode = "disabled";
-        }
-      }
-      this.bindCueTrack(useCustomOverlay ? matchedTextTrack : null);
     }
-    this.subtitlesApplied = true;
+    let matched: TextTrack | null = null;
+    for (const track of Array.from(this.video.textTracks)) {
+      if (track.kind !== "subtitles" && track.kind !== "captions") continue;
+      const selected = file ? track === file : wanted && track.label === wanted.label;
+      track.mode = selected ? (useCustomOverlay ? "hidden" : "showing") : "disabled";
+      if (selected) matched = track;
+    }
+    this.bindCueTrack(useCustomOverlay ? matched : null);
+    this.subtitlesApplied = this.video.textTracks.length > 0 && (!wanted || matched !== null);
+    if (!this.subtitlesApplied) return;
     this.applyCueShift();
   }
 
   /** Moves the cues currently held by the player by (chosen - loaded) offset. */
   private applyCueShift(): void {
     const track = this.activeSubtitle();
-    if (!track || this.usesNativeHls()) return;
+    if (!track) return;
+    const file = this.activeSubtitleFile();
+    if (!file && this.usesNativeHls()) return;
     const loaded = this.loadedOffsets.get(track.track_id) ?? track.offset_ms;
     const deltaSecs = (this.subOffsetMs - loaded) / 1000;
-    const lead = this.hls ? this.hlsCueLead[this.hlsCueCc] : 0;
+    const lead = this.hls ? this.hlsCueLead[file ? this.hlsVideoCc : this.hlsCueCc] : 0;
     if (lead === undefined) return;
     const effectiveDelta = deltaSecs - lead;
     for (const textTrack of Array.from(this.video.textTracks)) {
@@ -1065,8 +1078,10 @@ export class Playback {
         base.delta = effectiveDelta;
       }
       for (const cue of pending) {
-        // hls.js already shifted newly parsed cues by `-lead` (matching SourceBuffer.timestampOffset).
-        const base = { start: cue.startTime + lead, end: cue.endTime + lead, delta: -lead };
+        // Only playlist cues already include hls.js's timestamp correction.
+        // A standalone VTT uses the original movie timeline.
+        const appliedLead = file ? 0 : lead;
+        const base = { start: cue.startTime + appliedLead, end: cue.endTime + appliedLead, delta: -appliedLead };
         const text = cueText(cue);
         if (text && hasDuplicate(text, base.start, base.end)) {
           try {
@@ -1092,13 +1107,12 @@ export class Playback {
     if (this.subSaveTimer === undefined) return;
     window.clearTimeout(this.subSaveTimer);
     this.subSaveTimer = undefined;
-    if (this.subtitleChoice !== null) {
+    if (!this.options.readOnly && this.subtitleChoice !== null) {
       void this.saveSubtitleOffset(this.subtitleChoice, this.subOffsetMs, keepalive);
     }
   }
 
   private async saveSubtitleOffset(trackId: number, offsetMs: number, keepalive: boolean): Promise<void> {
-    this.subSaveTimer = undefined;
     const track = this.subtitles.find((candidate) => candidate.track_id === trackId);
     if (!track || offsetMs === track.offset_ms) {
       this.emitSubtitles();
@@ -1111,10 +1125,8 @@ export class Playback {
       track.offset_ms = saved.offset_ms;
       this.subSaving = false;
       this.showSubtitleNotice(`Subtitle timing ${formatSubtitleOffset(saved.offset_ms)} saved for everyone`);
-      const stillActive = this.subtitleChoice === trackId;
-      if (stillActive && this.usesNativeHls() && this.session) {
-        // Native HLS cannot shift cues in script; reload the master playlist at the same time.
-        this.attach(this.session, this.position(), true);
+      if (!keepalive && this.subtitleChoice === trackId && this.subOffsetMs === saved.offset_ms && this.usesNativeSubtitlePlaylist()) {
+        this.reloadSubtitlePlaylist();
       }
     } catch (error) {
       this.subSaving = false;
@@ -1138,7 +1150,8 @@ export class Playback {
       tracks: this.subtitles,
       activeTrackId: active?.track_id ?? null,
       offsetMs: active ? this.subOffsetMs : 0,
-      dirty: Boolean(active && this.subOffsetMs !== active.offset_ms),
+      dirty: Boolean(!this.options.readOnly && active && this.subOffsetMs !== active.offset_ms),
+      localOnly: Boolean(this.options.readOnly),
       saving: this.subSaving,
       notice: this.subNotice,
     });
@@ -1152,7 +1165,7 @@ export class Playback {
 
   /** The viewer picked subtitles in native fullscreen controls (Safari iOS): remember it. */
   private readonly onTextTracksChange = () => {
-    if (!this.subtitlesApplied || !this.nativeFullscreen) return;
+    if (this.awaitingFirstBuffer || !this.subtitlesApplied || !this.nativeFullscreen) return;
     const showing = [...this.video.textTracks].find(
       (track) => track.mode === "showing" && (track.kind === "subtitles" || track.kind === "captions"),
     );

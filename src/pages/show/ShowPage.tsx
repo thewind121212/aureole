@@ -28,7 +28,7 @@ import { cx } from "@/lib/cx";
 import { formatBytes, plural } from "@/lib/format";
 import { nextUp, downloadTimeLeft, type LibraryItem, type ShowGroup } from "@/lib/library";
 import { clearExploreSessionCache } from "@/pages/explore/exploreCache";
-import { findTranslateJob } from "@/pages/queue/chapterScan";
+import { findTranslateJob, rememberTranslation } from "@/pages/queue/chapterScan";
 import { CreateRoomModal } from "@/pages/rooms/CreateRoomModal";
 import { EpisodeRow, PendingEpisodeRow } from "./EpisodeRow";
 import styles from "./ShowPage.module.scss";
@@ -150,7 +150,7 @@ function ShowDetails({ show, items, progressById, onDeleted }: ShowDetailsProps)
     let skipped = 0;
     for (const ep of targets) {
       try {
-        await api.translateSubtitle(ep.id);
+        rememberTranslation(await api.translateSubtitle(ep.id));
         queued += 1;
       } catch {
         skipped += 1;
