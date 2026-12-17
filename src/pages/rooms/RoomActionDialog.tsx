@@ -8,6 +8,8 @@ export interface RoomAction {
   message?: string;
   label: string;
   onConfirm: () => void;
+  /** A milder way through, offered beside the main (red) action. */
+  alternative?: { label: string; onConfirm: () => void };
 }
 
 export function RoomActionDialog({ action, dismiss }: { action: RoomAction; dismiss: () => void }) {
@@ -39,7 +41,18 @@ export function RoomActionDialog({ action, dismiss }: { action: RoomAction; dism
         <h2 id={titleId}>{action.title}</h2>
         {action.message && <p id={descriptionId}>{action.message}</p>}
         <footer>
-          <Button variant="secondary" onClick={dismiss}>{vi ? "Hủy" : "Cancel"}</Button>
+          <Button variant={action.alternative ? "ghost" : "secondary"} onClick={dismiss}>{vi ? "Hủy" : "Cancel"}</Button>
+          {action.alternative && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                dismiss();
+                action.alternative?.onConfirm();
+              }}
+            >
+              {action.alternative.label}
+            </Button>
+          )}
           <Button
             variant="danger"
             onClick={() => {

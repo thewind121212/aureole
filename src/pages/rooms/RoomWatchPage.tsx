@@ -43,6 +43,7 @@ import { useLibrary } from "@/hooks/useLibrary";
 import { cx } from "@/lib/cx";
 import { episodeAfter, episodeBefore, headline, showKey } from "@/lib/library";
 import { Player, type RoomSyncBridge } from "@/pages/watch/Player";
+import { InviteDialog } from "./InviteDialog";
 import { OpenInSafari } from "./OpenInSafari";
 import { useRoomGuest, useRoomHeaderSlot } from "./RoomGuest";
 import { RoomActionDialog, type RoomAction } from "./RoomActionDialog";
@@ -119,6 +120,7 @@ export function RoomWatchPage() {
 
   const [chatInput, setChatInput] = useState("");
   const [copiedInvite, setCopiedInvite] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   const friends = useFriends(watch.isHost && tab === "room" && !isGuest).overview?.friends ?? [];
   const [friendCode, setFriendCode] = useState("");
@@ -262,9 +264,14 @@ export function RoomWatchPage() {
     ],
   );
 
+  // Only the host is given the room's invite code.
+  const inviteLink = watch.room?.invite_code
+    ? `${window.location.origin}${paths.room(watch.room.id, watch.room.invite_code)}`
+    : null;
+
   const handleCopyInvite = useCallback(async () => {
-    if (!watch.room) return;
-    const link = `${window.location.origin}${paths.room(watch.room.id, watch.room.invite_code)}`;
+    const link = inviteLink;
+    if (!link) return;
     try {
       await navigator.clipboard.writeText(link);
       setCopiedInvite(true);
@@ -272,7 +279,7 @@ export function RoomWatchPage() {
     } catch {
       watch.pushNotice(vi ? "Không thể sao chép liên kết mời." : "Could not copy invite link");
     }
-  }, [watch, vi]);
+  }, [inviteLink, watch, vi]);
 
   const handleSendChat = (e: FormEvent) => {
     e.preventDefault();
@@ -555,21 +562,35 @@ export function RoomWatchPage() {
       </div>
     </div>
   );
-  const leaveControl = room && !watch.isHost && (
+  // The host can't leave the room the way a viewer does: they step out and it keeps going, or they close it.
+  const leaveAction: RoomAction | null = !room
+    ? null
+    : watch.isHost
+      ? {
+          title: vi ? "Rời phòng?" : "Leave room?",
+          message: vi
+            ? "Nếu bạn không quay lại trong 2 phút, người ở trong phòng lâu nhất sẽ trở thành chủ phòng."
+            : "If you're not back within 2 minutes, the longest-standing member becomes host.",
+          alternative: { label: leaveLabel, onConfirm: () => navigate(paths.rooms) },
+          label: vi ? "Đóng phòng" : "Close room",
+          onConfirm: () => void exitRoom("close"),
+        }
+      : {
+          title: vi ? "Rời phòng?" : "Leave room?",
+          message: !isGuest && room.visibility !== "public"
+            ? (vi ? "Cần lời mời để vào lại." : "You'll need an invite to rejoin.")
+            : undefined,
+          label: leaveLabel,
+          onConfirm: () => void exitRoom("leave"),
+        };
+  const leaveControl = leaveAction && (
     <button
       type="button"
       className={cx(styles.roundAction, styles.roundActionDanger)}
       aria-label={leaveLabel}
       title={leaveLabel}
       disabled={busyAction}
-      onClick={() => setPendingAction({
-        title: vi ? "Rời phòng?" : "Leave room?",
-        message: !isGuest && room.visibility !== "public"
-          ? (vi ? "Cần lời mời để vào lại." : "You'll need an invite to rejoin.")
-          : undefined,
-        label: leaveLabel,
-        onConfirm: () => void exitRoom("leave"),
-      })}
+      onClick={() => setPendingAction(leaveAction)}
     >
       <LogOut aria-hidden />
     </button>
@@ -591,16 +612,17 @@ export function RoomWatchPage() {
       <span>{pingMs}ms</span>
     </span>
   );
-  // Only the host is given the room's invite code.
-  const inviteControl = room?.invite_code && (
+  const inviteLabel = vi ? "Mời vào phòng" : "Invite to room";
+  const inviteControl = inviteLink && (
     <button
       type="button"
-      className={cx(styles.roundAction, copiedInvite && styles.roundActionDone)}
-      aria-label={vi ? "Sao chép liên kết mời" : "Copy invite link"}
-      title={copiedInvite ? (vi ? "Đã sao chép" : "Copied link") : vi ? "Sao chép lời mời" : "Copy invite"}
-      onClick={() => void handleCopyInvite()}
+      className={styles.roundAction}
+      aria-label={inviteLabel}
+      aria-haspopup="dialog"
+      title={inviteLabel}
+      onClick={() => setInviteOpen(true)}
     >
-      {copiedInvite ? <Check aria-hidden /> : <Link2 aria-hidden />}
+      <Link2 aria-hidden />
     </button>
   );
   const sidebarLabel = vi ? "Ẩn hoặc hiện bảng bên" : "Toggle room sidebar";
@@ -620,8 +642,8 @@ export function RoomWatchPage() {
           {roomHeading}
           <div className={styles.roomActions}>
             {syncChip}
-            {leaveControl}
             {inviteControl}
+            {leaveControl}
           </div>
         </>,
         headerSlot,
@@ -1232,6 +1254,14 @@ export function RoomWatchPage() {
       </div>
       {pendingAction && (
         <RoomActionDialog action={pendingAction} dismiss={() => setPendingAction(null)} />
+      )}
+      {inviteOpen && inviteLink && (
+        <InviteDialog
+          link={inviteLink}
+          copied={copiedInvite}
+          onCopy={() => void handleCopyInvite()}
+          dismiss={() => setInviteOpen(false)}
+        />
       )}
     </div>
   );
