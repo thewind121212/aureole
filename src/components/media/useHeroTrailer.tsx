@@ -1,5 +1,6 @@
 import {
   autoplayTrailers,
+  clampTrailerVolume,
   saveTrailerMuted,
   saveTrailerVolume,
   subscribeTrailerPrefs,
@@ -47,10 +48,6 @@ import {
   type TrailerQualityState,
 } from "./BannerTrailer";
 
-function clampVolume(value: number) {
-  return Math.min(1, Math.max(0, Math.round(value * 100) / 100));
-}
-
 function formatTime(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
   const total = Math.floor(seconds);
@@ -94,7 +91,7 @@ function TrailerVolumeControl({
       event.stopPropagation();
       const step = event.deltaY < 0 ? 0.05 : -0.05;
       latestRef.current.onInteract?.();
-      latestRef.current.onChangeVolume(clampVolume(latestRef.current.displayed + step));
+      latestRef.current.onChangeVolume(clampTrailerVolume(latestRef.current.displayed + step));
     }
     node.addEventListener("wheel", onWheel, { passive: false });
     return () => node.removeEventListener("wheel", onWheel);
@@ -120,7 +117,7 @@ function TrailerVolumeControl({
   function ratioFromPointer(event: ReactPointerEvent<HTMLDivElement>) {
     const rect = sliderRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0) return displayed;
-    return clampVolume((event.clientX - rect.left) / rect.width);
+    return clampTrailerVolume((event.clientX - rect.left) / rect.width);
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
@@ -152,12 +149,12 @@ function TrailerVolumeControl({
       event.preventDefault();
       event.stopPropagation();
       onInteract?.();
-      onChangeVolume(clampVolume(displayed + 0.05));
+      onChangeVolume(clampTrailerVolume(displayed + 0.05));
     } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
       event.preventDefault();
       event.stopPropagation();
       onInteract?.();
-      onChangeVolume(clampVolume(displayed - 0.05));
+      onChangeVolume(clampTrailerVolume(displayed - 0.05));
     } else if (event.key === "Home") {
       event.preventDefault();
       event.stopPropagation();
@@ -407,12 +404,12 @@ function TrailerTheater({
         event.preventDefault();
         actionsRef.current.wakeHud();
         const base = actionsRef.current.muted ? 0 : actionsRef.current.volume;
-        actionsRef.current.onChangeVolume(clampVolume(base + 0.05));
+        actionsRef.current.onChangeVolume(clampTrailerVolume(base + 0.05));
       } else if (!inSlider && event.key === "ArrowDown") {
         event.preventDefault();
         actionsRef.current.wakeHud();
         const base = actionsRef.current.muted ? 0 : actionsRef.current.volume;
-        actionsRef.current.onChangeVolume(clampVolume(base - 0.05));
+        actionsRef.current.onChangeVolume(clampTrailerVolume(base - 0.05));
       } else if (event.key === "[" || event.key === "P") {
         event.preventDefault();
         actionsRef.current.stepTrailer(-1);
@@ -1057,7 +1054,7 @@ export function useHeroTrailer(id: number | string | undefined, fallbackKey?: st
     }
   }
   function handleVolumeChange(next: number) {
-    const clamped = clampVolume(next);
+    const clamped = clampTrailerVolume(next);
     if (clamped > 0) {
       setVolumeState(clamped);
       saveTrailerVolume(clamped);

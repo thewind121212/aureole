@@ -1,6 +1,8 @@
 export const PLAYBACK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
+import { useStore } from "zustand";
 import type { MediaId, SubtitleTrackResponse } from "@/api";
+import { createStorageMirror } from "../../lib/storageMirror.ts";
 
 // ---------------------------------------------------------------- quality
 
@@ -38,7 +40,7 @@ export interface PlayerPrefs {
   quality: QualityPreset;
 }
 
-export function readPlayerPrefs(): PlayerPrefs {
+function parsePlayerPrefs(): PlayerPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (!raw) return { volume: 1, muted: false, rate: 1, quality: "auto" };
@@ -56,12 +58,22 @@ export function readPlayerPrefs(): PlayerPrefs {
   }
 }
 
+export function readPlayerPrefs(): PlayerPrefs {
+  return { ...playerPrefsStore.getState() };
+}
+
+/** The saved preferences; re-renders when they are saved here or in another tab. Read only. */
+export function usePlayerPrefs(): Readonly<PlayerPrefs> {
+  return useStore(playerPrefsStore);
+}
+
 export function writePlayerPrefs(prefs: PlayerPrefs): void {
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
   } catch {
     // Ignore storage refusal in private browsing.
   }
+  playerPrefsStore.reload();
 }
 
 // -------------------------------------------------------- subtitle style
@@ -129,7 +141,7 @@ export const SUBTITLE_PRESETS = {
 
 export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = SUBTITLE_PRESETS.Cinema;
 
-export function readSubtitleStyle(): SubtitleStyle {
+function parseSubtitleStyle(): SubtitleStyle {
   try {
     const raw = localStorage.getItem(SUB_STYLE_KEY);
     if (!raw) return DEFAULT_SUBTITLE_STYLE;
@@ -153,12 +165,27 @@ export function readSubtitleStyle(): SubtitleStyle {
   }
 }
 
+export function readSubtitleStyle(): SubtitleStyle {
+  return { ...subtitleStyleStore.getState() };
+}
+
 export function writeSubtitleStyle(style: SubtitleStyle): void {
   try {
     localStorage.setItem(SUB_STYLE_KEY, JSON.stringify(style));
   } catch {
     // Ignore storage refusal.
   }
+  subtitleStyleStore.reload();
+}
+
+// Created here, below DEFAULT_SUBTITLE_STYLE, because each reads storage at once.
+const playerPrefsStore = createStorageMirror(parsePlayerPrefs, [PREFS_KEY]);
+const subtitleStyleStore = createStorageMirror(parseSubtitleStyle, [SUB_STYLE_KEY]);
+
+/** Read storage again. Only tests need this: they swap localStorage between cases. */
+export function reloadPlayerPrefs(): void {
+  playerPrefsStore.reload();
+  subtitleStyleStore.reload();
 }
 
 // -------------------------------------------------- 3-tier subtitle memory

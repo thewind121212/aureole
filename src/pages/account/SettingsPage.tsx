@@ -1,4 +1,4 @@
-import { autoplayTrailers, saveTrailerAutoplay } from "@/components/media/trailerPrefs";
+import { saveTrailerAutoplay, useAutoplayTrailers } from "@/components/media/trailerPrefs";
 import { Local, useLanguage } from "@/app/Language";
 import { useState } from "react";
 import { CircleUserRound, Languages, LogOut, MonitorPlay, ShieldCheck, Users } from "lucide-react";
@@ -12,6 +12,7 @@ import {
   PLAYBACK_SPEEDS,
   QUALITY_OPTIONS,
   readPlayerPrefs,
+  usePlayerPrefs,
   writePlayerPrefs,
   type PlayerPrefs,
 } from "../watch/playerPrefs";
@@ -22,14 +23,14 @@ const speeds = PLAYBACK_SPEEDS.map((rate) => ({ value: String(rate), label: rate
 
 function PlaybackSettings() {
   const vi = useLanguage().language === "vi";
-  const [autoplay, setAutoplay] = useState(autoplayTrailers);
-  const [prefs, setPrefs] = useState(readPlayerPrefs);
+  // Both re-read storage after a save, so a refused save leaves the old choice showing.
+  const autoplay = useAutoplayTrailers();
+  const prefs = usePlayerPrefs();
   const [failed, setFailed] = useState(false);
   function update(change: Partial<PlayerPrefs>) {
     const next = { ...readPlayerPrefs(), ...change };
     writePlayerPrefs(next);
     const saved = readPlayerPrefs();
-    setPrefs(saved);
     setFailed(saved.rate !== next.rate || saved.quality !== next.quality);
   }
   return (
@@ -71,11 +72,7 @@ function PlaybackSettings() {
           ]}
           value={autoplay ? "on" : "off"}
           searchable={false}
-          onChange={(value) => {
-            const saved = saveTrailerAutoplay(value === "on");
-            setFailed(!saved);
-            if (saved) setAutoplay(value === "on");
-          }}
+          onChange={(value) => setFailed(!saveTrailerAutoplay(value === "on"))}
         />
       </div>
       {failed && <p role="alert">This browser couldn’t save your preferences.</p>}
