@@ -207,6 +207,30 @@ describe("SyncController drift tiers & hysteresis", () => {
     assert.ok(Math.abs((snap.targetSecs ?? 0) - 100.01) < 0.01);
   });
 
+  it("smoothly slows down instead of seeking backwards when guest is 1.0s..2.5s ahead in buffer", () => {
+    const estimator = new ClockOffsetEstimator();
+    estimator.recordSample(10_000, 10_010, 10_020);
+    const ctrl = new SyncController();
+    ctrl.reset(makeState({ position_secs: 100, updated_at_ms: 10_000 }));
+
+    // 1.6s ahead while [95..110] is buffered: must NOT seek backwards and replay the segment.
+    const decision = ctrl.evaluateDrift(
+      {
+        currentTime: 101.6,
+        paused: false,
+        readyState: 4,
+        playbackRate: 1,
+        duration: 3600,
+        bufferedRanges: [[95, 110]],
+      },
+      10_000,
+      estimator,
+    );
+    assert.equal(decision.action, "rate");
+    assert.equal(decision.reason, "drift_rate");
+    assert.ok((decision.playbackRate ?? 1) < 1);
+  });
+
   it("hard-seeks with RTT lead compensation for >2.5s drift and enforces 2500ms seek cooldown", () => {
     const estimator = new ClockOffsetEstimator();
     // RTT = 200ms -> lead = +0.1s, offset = 0
@@ -509,6 +533,30 @@ describe("SyncController drift tiers & hysteresis", () => {
     );
     assert.equal(holdWhilePausedSeeking.action, "none");
     assert.equal(holdWhilePausedSeeking.reason, "seeking");
+  });
+
+  it("un-wedges a paused seeking video when the room is playing instead of freezing forever", () => {
+    const estimator = new ClockOffsetEstimator();
+    estimator.recordSample(10_000, 10_010, 10_020);
+    const ctrl = new SyncController();
+    ctrl.reset(makeState({ seq: 2, position_secs: 4386.84, updated_at_ms: 10_000, paused: false }));
+
+    const unwedge = ctrl.evaluateDrift(
+      {
+        currentTime: 4386.84,
+        paused: true,
+        readyState: 1,
+        playbackRate: 1,
+        duration: 5600,
+        seeking: true,
+      },
+      11_000,
+      estimator,
+      "drift",
+      { isHost: true },
+    );
+    assert.equal(unwedge.action, "play");
+    assert.equal(unwedge.needsSeek, false);
   });
 });
 

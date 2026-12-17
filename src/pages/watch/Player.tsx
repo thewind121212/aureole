@@ -21,7 +21,7 @@ import {
   shouldShowFullscreenHint,
   tapInRoom,
 } from "@/pages/rooms/roomHelpers";
-import { canReportReady, measureStartup, startDelayMs, updateStartupMs } from "@/pages/rooms/roomStart";
+import { canReportReady, canResumeAfterSeek, measureStartup, shouldSendHostHeartbeat, startDelayMs, updateStartupMs } from "@/pages/rooms/roomStart";
 import type { HostHeartbeat } from "@/pages/rooms/useWatchRoom";
 import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
@@ -167,7 +167,7 @@ const SKIP_COALESCE_MS = 200;
 function isTimeBuffered(video: HTMLVideoElement, secs: number): boolean {
   const { buffered } = video;
   for (let i = 0; i < buffered.length; i += 1) {
-    if (secs >= buffered.start(i) - 0.25 && secs <= buffered.end(i) + 0.25) {
+    if (secs >= buffered.start(i) + 0.05 && secs <= buffered.end(i) - 0.25) {
       return true;
     }
   }
@@ -245,6 +245,7 @@ export function Player({
   useEffect(() => () => window.clearTimeout(roomToastTimer.current), []);
   // Applies a sync decision; set once applyRoomDecision exists further down.
   const applyRoomDecisionRef = useRef<(decision: SyncDecision) => void>(() => undefined);
+  const resumeAfterSeekRef = useRef<(video: HTMLVideoElement) => void>(() => undefined);
   /** When this tab last sent play/pause: until its echo is back the room state is stale. */
   const lastRoomCommandAtRef = useRef(0);
   // DOM event suppression alone does not prevent drift correction or a source
@@ -972,9 +973,12 @@ export function Player({
                 rs.onSyncStatusChange?.("seeking");
               } else {
                 rs.syncController.markSeekComplete(Date.now());
+                const current = videoRef.current;
+                if (current) resumeAfterSeekRef.current(current);
               }
             }
           : undefined,
+        onBufferUpdate: inRoom ? () => checkReadiness.current?.() : undefined,
         onFirstBufferReady: () => {
           const current = videoRef.current;
           const pb = playbackRef.current;
@@ -1126,6 +1130,33 @@ export function Player({
   );
   applyRoomDecisionRef.current = applyRoomDecision;
 
+  // A viewer whose seek/buffer finishes after `start_at_ms` has already passed
+  // missed `startTimer`: resume immediately on seeked/canplay instead of sitting
+  // paused until the 500 ms drift tick (and avoid double-seeking small drift).
+  const resumeAfterSeek = useCallback(
+    (video: HTMLVideoElement) => {
+      const rs = roomSyncRef.current;
+      if (!rs?.playback || rs.playback.media_id !== item.id) return;
+      if (rs.playback.paused || awaitingStart(rs) || localCommand()) return;
+      if (!canResumeAfterSeek(video, remuxSeekingRef.current)) return;
+      const decision = rs.syncController.evaluateDrift(
+        videoSnapshot(video, remuxSeekingRef.current, playbackRef.current),
+        Date.now(),
+        rs.clockEstimator,
+        "drift",
+        { isHost: rs.isHost },
+      );
+      const skipSecondSeekBelow = rs.syncController.isSteady() ? 0.8 : 1.2;
+      if (decision.action === "play" && decision.needsSeek && Math.abs(decision.driftSecs ?? 0) < skipSecondSeekBelow) {
+        applyRoomDecision({ ...decision, needsSeek: false });
+      } else {
+        applyRoomDecision(decision);
+      }
+    },
+    [item.id, localCommand, applyRoomDecision],
+  );
+  resumeAfterSeekRef.current = resumeAfterSeek;
+
   const hasRoomSync = Boolean(roomSync);
   const roomPlaybackSeq = roomSync?.playback?.seq;
   const roomPlaybackMediaId = roomSync?.playback?.media_id;
@@ -1147,8 +1178,11 @@ export function Player({
         return;
       }
       if (roomSyncRef.current?.playback?.seq !== state.seq) return;
-      const ready = canReportReady(videoSnapshot(video, remuxSeekingRef.current, playbackRef.current), state.position_secs);
+      const snapshot = videoSnapshot(video, remuxSeekingRef.current, playbackRef.current);
+      // Only our own remux restart counts as seeking: Chrome leaves a paused 4K HEVC seek pending until play().
+      const ready = canReportReady({ ...snapshot, seeking: remuxSeekingRef.current }, state.position_secs);
       if (ready !== reported && rs.onReady(state, ready, startupMs.current)) reported = ready;
+      if (ready) setBuffering(false);
     };
     checkReadiness.current = check;
     const events = ["seeking", "seeked", "canplay", "progress", "loadeddata", "pause", "canplaythrough", "emptied", "waiting"];
@@ -1162,13 +1196,17 @@ export function Player({
     };
     document.addEventListener("visibilitychange", visible);
     check();
-    const retry = window.setTimeout(check, 100);
+    // Video events alone race the decoder: a frame can land after "seeked" with no event
+    // to follow, and the room would then wait out the server's timeout. Poll until ready.
+    const poll = window.setInterval(() => {
+      if (!reported) check();
+    }, 150);
     return () => {
       checkReadiness.current = undefined;
       for (const event of events) video.removeEventListener(event, check);
       document.removeEventListener("visibilitychange", visible);
       window.clearTimeout(visibilityTimer);
-      window.clearTimeout(retry);
+      window.clearInterval(poll);
     };
   }, [roomConnection, roomPlaybackSeq, roomPlaybackMediaId, roomPlaybackUpdatedAt, item.id]);
 
@@ -1201,7 +1239,15 @@ export function Player({
       }
       let stopMeasuring: (() => void) | undefined;
       startTimer.current = window.setTimeout(() => {
-        if (roomSyncRef.current?.playback?.seq !== state.seq || remuxSeekingRef.current || video.seeking) return;
+        if (roomSyncRef.current?.playback?.seq !== state.seq || remuxSeekingRef.current) return;
+        if (video.seeking) {
+          // Still decoding the seeked frame: call play() without seeking again so
+          // the browser starts playing the instant the frame lands instead of wedging paused.
+          if (video.paused) {
+            applyRoomDecision({ action: "play", needsSeek: false, playbackRate: state.playback_rate });
+          }
+          return;
+        }
         const target = projectTargetPosition(state, serverNow());
         const needsSeek = video.readyState >= 1 && Math.abs(currentMovieTime(video, playbackRef.current) - target) > 0.25;
         if (video.paused && !needsSeek) {
@@ -1266,19 +1312,44 @@ export function Player({
 
   useEffect(() => {
     if (!hasRoomSync || !roomIsHost) return;
+    let prevTick: { posSecs: number; nowMs: number } | null = null;
     const timer = window.setInterval(() => {
       const rs = roomSyncRef.current;
       const video = videoRef.current;
-      if (!rs || !rs.isHost || !rs.playback || !video || localCommand() || awaitingStart(rs)) return;
-      if (rs.playback.media_id !== item.id) return;
-      if (video.paused || video.ended || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA || stateRef.current.scrubbing) {
+      if (!rs || !rs.isHost || !rs.playback || !video || localCommand() || awaitingStart(rs)) {
+        prevTick = null;
         return;
       }
-      // Fell off the room clock (a stall, the lock screen): catch up first, or the
-      // heartbeat would drag every guest back to where this video got stuck.
-      if (rs.syncController.isHostCatchingUp() || rs.syncController.isSeekInFlight()) return;
+      if (rs.playback.media_id !== item.id) {
+        prevTick = null;
+        return;
+      }
+      if (video.paused || video.ended || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA || stateRef.current.scrubbing) {
+        prevTick = null;
+        return;
+      }
+      // Fell off the room clock (a stall, the lock screen, an occluded window):
+      // catch up first, or the heartbeat would drag every guest back to replay.
+      if (rs.syncController.isHostCatchingUp() || rs.syncController.isSeekInFlight()) {
+        prevTick = null;
+        return;
+      }
+      const nowMs = Date.now();
+      const pos = currentMovieTime(video, playbackRef.current);
+      const expected = projectTargetPosition(rs.playback, rs.clockEstimator.estimatedServerNow(nowMs));
+      const ok = shouldSendHostHeartbeat({
+        hidden: document.hidden,
+        sinceVisibleMs: nowMs - visibleSinceRef.current,
+        posSecs: pos,
+        expectedSecs: expected,
+        rate: rs.playback.playback_rate,
+        nowMs,
+        prev: prevTick,
+      });
+      prevTick = document.hidden ? null : { posSecs: pos, nowMs };
+      if (!ok) return;
       rs.onHostHeartbeat({
-        positionSecs: currentMovieTime(video, playbackRef.current),
+        positionSecs: pos,
         mediaId: item.id,
         seenSeq: rs.syncController.getLastAppliedSeq(),
         durationSecs: Number.isFinite(video.duration) && video.duration > 0 ? video.duration : undefined,
@@ -1816,6 +1887,7 @@ export function Player({
             if (rs && !remuxSeekingRef.current && !video?.seeking && rs.syncController.isSeekInFlight()) {
               rs.syncController.markSeekComplete(Date.now());
             }
+            if (video) resumeAfterSeek(video);
           }}
           onPlay={() => {
             setPaused(false);
@@ -1879,12 +1951,15 @@ export function Player({
             const video = videoRef.current;
             if (!video) return;
             setCurrentTime(currentMovieTime(video, playbackRef.current));
-            if (video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) setBuffering(false);
+            // A paused 4K HEVC video shows its frame at HAVE_CURRENT_DATA and goes no further until it plays.
+            const shown = video.paused ? HTMLMediaElement.HAVE_CURRENT_DATA : HTMLMediaElement.HAVE_FUTURE_DATA;
+            if (video.readyState >= shown) setBuffering(false);
             clearFreezeFrame();
             const rs = roomSyncRef.current;
             if (rs && !remuxSeekingRef.current && rs.syncController.isSeekInFlight()) {
               rs.syncController.markSeekComplete(Date.now());
             }
+            resumeAfterSeek(video);
           }}
           onEnded={() => {
             setPaused(true);

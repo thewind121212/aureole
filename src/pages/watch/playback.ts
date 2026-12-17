@@ -9,6 +9,7 @@ import {
   type SubtitleTrackResponse,
 } from "@/api";
 import { detectCapabilities, measureBandwidth } from "./capabilities";
+import { isRemuxTimeBuffered, startGapNudgeTarget, type TimeRange } from "./bufferBounds";
 import { rememberSubtitleChoice, resolveInitialSubtitleTrack, type QualityPreset } from "./playerPrefs";
 
 export type Phase =
@@ -44,6 +45,8 @@ export interface PlaybackOptions {
   getLiveAutoPlay?: () => boolean;
   /** Optional notification when an async remux/HLS seek starts or completes. */
   onSeekInFlightChange?: (seeking: boolean) => void;
+  /** Optional notification whenever a main media fragment finishes buffering (MSE does not emit <video> progress). */
+  onBufferUpdate?: () => void;
   /** Optional notification right after the first media buffer is ready and aligned to live time. */
   onFirstBufferReady?: () => void;
   /** In a watch room: authorizes independent per-member streams for the room's active title. */
@@ -607,11 +610,7 @@ export class Playback {
     for (const track of this.subtitles) this.loadedOffsets.set(track.track_id, track.offset_ms);
     const { video } = this;
     const shouldAutoPlayNow = () =>
-      reload
-        ? autoPlay && (this.options.getLiveAutoPlay ? this.options.getLiveAutoPlay() : true)
-        : this.options.getLiveAutoPlay
-          ? this.options.getLiveAutoPlay()
-          : autoPlay;
+      this.options.getLiveAutoPlay ? this.options.getLiveAutoPlay() : autoPlay;
 
     if (session.decision === "DirectPlay" && session.direct_url) {
       video.src = session.direct_url;
@@ -701,8 +700,9 @@ export class Playback {
             }
           }
           this.setSeekInFlight(false);
-          if (data.frag.sn === 0) {
-            this.nudgeOverStartGap();
+          this.options.onBufferUpdate?.();
+          if (firstBuffer || data.frag.sn === 0) {
+            this.nudgeOverStartGap(typeof data.frag.sn === "number" ? data.frag.sn : 0);
           }
           if (firstBuffer) {
             this.options.onFirstBufferReady?.();
@@ -785,14 +785,20 @@ export class Playback {
     this.internalSeekTarget = this.video.currentTime;
   }
 
-  private isBuffered(time: number): boolean {
+  private rawBufferedRanges(): TimeRange[] {
     const { buffered } = this.video;
+    const ranges: TimeRange[] = [];
     for (let i = 0; i < buffered.length; i += 1) {
-      if (time >= buffered.start(i) - 0.25 && time <= buffered.end(i) + 0.25) {
-        return true;
-      }
+      const start = buffered.start(i);
+      const end = buffered.end(i);
+      if (end > start) ranges.push([start, end]);
     }
-    return false;
+    return ranges;
+  }
+
+  private isBuffered(time: number): boolean {
+    const duration = Number.isFinite(this.video.duration) && this.video.duration > 0 ? this.video.duration : undefined;
+    return isRemuxTimeBuffered(this.rawBufferedRanges(), time, duration);
   }
 
   /**
@@ -832,12 +838,10 @@ export class Playback {
    * (for a keyframe before its playlist slot). Seeking back to 0 then buffers segment 0
    * after t=0, leaving [0..firstStart] permanently unbuffered beyond hls.js's 0.5s hole limit.
    */
-  private nudgeOverStartGap(): void {
-    const { buffered, currentTime } = this.video;
-    if (buffered.length === 0) return;
-    const firstStart = buffered.start(0);
-    if (currentTime < firstStart - 0.05 && firstStart < 15) {
-      this.setVideoTimeInternally(firstStart + 0.01);
+  private nudgeOverStartGap(fragSn: number): void {
+    const target = startGapNudgeTarget(this.rawBufferedRanges(), this.video.currentTime, fragSn);
+    if (target !== null) {
+      this.setVideoTimeInternally(target);
     }
   }
 

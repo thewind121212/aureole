@@ -561,6 +561,19 @@ export class SyncController {
           reason,
         };
       }
+      // If the room already started playing while this video is paused and decoding a seek,
+      // call play() (without issuing another seek) so the decoder never wedges paused forever.
+      if (!state.paused && video.paused && !this.seekInFlight && video.readyState >= HAVE_METADATA) {
+        return {
+          action: "play",
+          targetSecs,
+          paused: false,
+          playbackRate: baseRate,
+          needsSeek: false,
+          driftSecs: drift,
+          reason: "resume_seeking",
+        };
+      }
       return { action: "none", driftSecs: drift, reason: "seeking" };
     }
 
@@ -743,8 +756,10 @@ export class SyncController {
 
     if (absDrift <= DRIFT_HARD_SEEK_SECS) {
       const compensated = computeLeadCompensatedTarget(targetSecs, estimator.rttMs(), video.duration);
+      // Only snap inside MSE when BEHIND (`drift > 0`); when 1..2.5 s AHEAD, smoothly
+      // slow down via playbackRate instead of seeking backwards and replaying a segment.
       if (
-        absDrift > DRIFT_BUFFERED_SEEK_SECS &&
+        drift > DRIFT_BUFFERED_SEEK_SECS &&
         clientNowMs - this.lastSeekAtMs >= SEEK_COOLDOWN_MS &&
         isBufferedWithHeadroom(video.bufferedRanges, compensated)
       ) {
