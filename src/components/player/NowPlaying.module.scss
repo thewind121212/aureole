@@ -23,6 +23,12 @@
   color: color("text-muted");
   font-size: font-size("sm");
   text-align: center;
+
+  // The player is appended after it while in the page. Hide it, or it shows
+  // through the player's fade-in.
+  &:not(:last-child) {
+    visibility: hidden;
+  }
 }
 
 .awayButton {

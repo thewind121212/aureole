@@ -86,6 +86,19 @@
   }
 }
 
+// The gradients extend over the middle buttons on short screens. Only the
+// actual controls should intercept taps, and only while the HUD is visible.
+.player:not(.idle):not(.sidePanelOpen) {
+  .topHud,
+  .bar:not(.barWithPanel) {
+    pointer-events: none;
+
+    > * {
+      pointer-events: auto;
+    }
+  }
+}
+
 // While playing and pointer rests, HUD fades cleanly away.
 .idle {
   cursor: none;
@@ -438,15 +451,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: space(3);
   background: rgba(0, 0, 0, 0.35);
   pointer-events: none;
-}
-
-.busyLabel {
-  font-size: font-size("sm");
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.88);
 }
 
 .ring {
@@ -1306,6 +1312,11 @@
   // On a phone each bar button keeps a 44px tall tap zone; 40px wide keeps the
   // whole row on a 375px screen, and the buttons sit edge to edge with no dead gaps.
   @media (pointer: coarse) {
+    .centerControls {
+      // Leave the 44px scrub area and the bottom row free for touch.
+      top: clamp(65px, calc(100% - 120px), 50%);
+    }
+
     .iconBtn,
     .pillBtn {
       min-width: 40px;

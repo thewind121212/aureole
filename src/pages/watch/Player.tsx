@@ -21,6 +21,7 @@ import {
   shouldShowFullscreenHint,
   tapInRoom,
 } from "@/pages/rooms/roomHelpers";
+import { canReportReady, measureStartup, startDelayMs, updateStartupMs } from "@/pages/rooms/roomStart";
 import type { HostHeartbeat } from "@/pages/rooms/useWatchRoom";
 import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
@@ -63,6 +64,9 @@ export interface RoomSyncBridge {
   lastSyncFromMe?: boolean;
   syncController: SyncController;
   clockEstimator: ClockOffsetEstimator;
+  connectionId: number | null;
+  shared: boolean;
+  onReady(state: RoomPlaybackState, ready: boolean, startupMs: number): boolean;
   onLocalPlay(positionSecs: number): void;
   onLocalPause(positionSecs: number): void;
   onLocalSeek(positionSecs: number): void;
@@ -113,6 +117,11 @@ export interface PlayerProps {
   roomSync?: RoomSyncBridge;
 }
 
+function awaitingStart(rs: RoomSyncBridge): boolean {
+  const at = rs.playback?.start_at_ms;
+  return Boolean(rs.playback?.preparing) || (at !== undefined && rs.clockEstimator.estimatedServerNow(Date.now()) < at);
+}
+
 function currentMovieTime(video: HTMLVideoElement, playback: Playback | null): number {
   if (playback) return playback.currentMovieTime();
   return Number.isFinite(video.currentTime) ? video.currentTime : 0;
@@ -148,7 +157,7 @@ const UP_NEXT_LEAD_SECS = 15;
 /** How long a pop-up waits, fading, after the mouse leaves it. */
 const MENU_LEAVE_MS = 600;
 /** Coalesces rapid skip taps on iPhone / unbuffered seeks so only one seek hits the server. */
-const SKIP_COALESCE_MS = 380;
+const SKIP_COALESCE_MS = 200;
 
 function isTimeBuffered(video: HTMLVideoElement, secs: number): boolean {
   const { buffered } = video;
@@ -226,6 +235,9 @@ export function Player({
   // which would only answer "only the host can do that".
   const roomViewer = Boolean(roomSync && !roomSync.canControl);
   const remuxSeekingRef = useRef(false);
+  const checkReadiness = useRef<(() => void) | undefined>(undefined);
+  const startupMs = useRef(35);
+  const startTimer = useRef<number | undefined>(undefined);
   const [roomToast, setRoomToast] = useState<string | null>(null);
   const [autoplayMutedNotice, setAutoplayMutedNotice] = useState(false);
   const roomToastTimer = useRef<number | undefined>(undefined);
@@ -239,6 +251,18 @@ export function Player({
   const applyRoomDecisionRef = useRef<(decision: SyncDecision) => void>(() => undefined);
   /** When this tab last sent play/pause: until its echo is back the room state is stale. */
   const lastRoomCommandAtRef = useRef(0);
+  // DOM event suppression alone does not prevent drift correction or a source
+  // reload from acting on the old clock while a command is traveling.
+  const pendingCommand = useRef<{ kind: "pause" | "play" | "seek"; position: number; playing: boolean } | null>(null);
+  const localCommand = useCallback(() => {
+    if (Date.now() - lastRoomCommandAtRef.current > 2500) return null;
+    return pendingCommand.current;
+  }, []);
+  const rememberCommand = useCallback((kind: "pause" | "play" | "seek", position: number, playing: boolean) => {
+    lastRoomCommandAtRef.current = Date.now();
+    pendingCommand.current = { kind, position, playing };
+    window.clearTimeout(startTimer.current);
+  }, []);
   /** When the page was last shown: pauses just after (or while hidden) are the browser's. */
   const visibleSinceRef = useRef(0);
   useEffect(() => {
@@ -488,6 +512,16 @@ export function Player({
     const video = videoRef.current;
     if (!video) return;
     const rs = roomSyncRef.current;
+    const pending = localCommand();
+    if (rs?.playback && (pending ? pending.playing : awaitingStart(rs))) {
+      if (!rs.canControl) return denyRoomControl();
+      const position = pending?.position ?? rs.playback.position_secs;
+      rememberCommand("pause", position, false);
+      rs.syncController.markRemoteAction(Date.now());
+      video.pause();
+      rs.onLocalPause(position);
+      return;
+    }
     if (
       rs &&
       Date.now() - lastRoomCommandAtRef.current > 1_500 &&
@@ -513,21 +547,22 @@ export function Player({
     if (video.paused) {
       clearCountdown();
       if (rs) {
-        lastRoomCommandAtRef.current = Date.now();
+        rememberCommand("play", pos, true);
         // Suppress the DOM `onPlay` event from double-emitting, while ALWAYS emitting explicit UI clicks immediately.
         rs.syncController.markRemoteAction(Date.now(), 400);
         rs.onLocalPlay(pos);
+        if (rs.shared) return;
       }
       void video.play().catch(() => undefined);
     } else {
       if (rs) {
-        lastRoomCommandAtRef.current = Date.now();
+        rememberCommand("pause", pos, false);
         rs.syncController.markRemoteAction(Date.now(), 400);
         rs.onLocalPause(pos);
       }
       video.pause();
     }
-  }, [bumpHud, clearCountdown, denyRoomControl, joinRoomPlayback]);
+  }, [bumpHud, clearCountdown, denyRoomControl, joinRoomPlayback, localCommand, rememberCommand]);
 
   const snapshotFrame = useCallback(() => {
     const video = videoRef.current;
@@ -608,10 +643,18 @@ export function Player({
       }
       const max = stateRef.current.duration > 0 ? stateRef.current.duration : Math.max(secs, 0);
       const target = Math.min(max, Math.max(0, secs));
+      if (emitRoom && rs) {
+        const playing = localCommand()?.playing ?? (rs.playback?.paused === false || !!rs.playback?.preparing);
+        rememberCommand("seek", target, playing);
+        if (rs.shared && !video.paused) {
+          rs.syncController.markRemoteAction(Date.now());
+          video.pause();
+        }
+      }
       snapshotFrame();
       setHasFrame(true);
       if (playbackRef.current) {
-        playbackRef.current.seekToMovieTime(target, !emitRoom);
+        playbackRef.current.seekToMovieTime(target);
       } else {
         video.currentTime = target;
       }
@@ -624,7 +667,7 @@ export function Player({
         rs.onLocalSeek(target);
       }
     },
-    [cancelPendingSkip, clearCountdown, denyRoomControl, snapshotFrame],
+    [cancelPendingSkip, clearCountdown, denyRoomControl, snapshotFrame, localCommand, rememberCommand],
   );
 
   const seekTo = useCallback((secs: number) => applySeekTo(secs, true), [applySeekTo]);
@@ -906,21 +949,26 @@ export function Player({
           ? () => {
               const rs = roomSyncRef.current;
               if (!rs?.playback) return startSecs;
+              const pending = localCommand();
+              if (pending) return pending.position;
               const serverNow = rs.clockEstimator.estimatedServerNow(Date.now());
               const projected = projectTargetPosition(rs.playback, serverNow);
-              if (rs.playback.paused) return projected;
+              if (rs.playback.paused || rs.playback.start_at_ms !== undefined) return projected;
               return computeLeadCompensatedTarget(projected, rs.clockEstimator.rttMs());
             }
           : undefined,
         getLiveAutoPlay: inRoom
           ? () => {
               const rs = roomSyncRef.current;
-              return rs?.playback ? !rs.playback.paused : true;
+              const pending = localCommand();
+              if (pending) return pending.playing && !rs?.shared;
+              return rs?.playback ? !rs.playback.paused && !awaitingStart(rs) : true;
             }
           : undefined,
         onSeekInFlightChange: inRoom
           ? (seeking) => {
               remuxSeekingRef.current = seeking;
+              checkReadiness.current?.();
               const rs = roomSyncRef.current;
               if (!rs) return;
               if (seeking) {
@@ -985,7 +1033,7 @@ export function Player({
     (decision: SyncDecision) => {
       const video = videoRef.current;
       const rs = roomSyncRef.current;
-      if (!video || !rs) return;
+      if (!video || !rs || localCommand()) return;
 
       if (decision.action === "none") {
         if (
@@ -1069,7 +1117,7 @@ export function Player({
         rs.onSyncStatusChange?.(rs.syncController.getIsRateAdjusting() ? "catching_up" : "synced");
       }
     },
-    [applySeekTo],
+    [applySeekTo, localCommand],
   );
   applyRoomDecisionRef.current = applyRoomDecision;
 
@@ -1078,16 +1126,107 @@ export function Player({
   const roomPlaybackMediaId = roomSync?.playback?.media_id;
   const roomPlaybackUpdatedAt = roomSync?.playback?.updated_at_ms;
   const roomIsHost = Boolean(roomSync?.isHost);
+  const roomConnection = roomSync?.connectionId;
+
+  // A paused room can be ready before the host presses play. Re-check when
+  // returning from the background, since the server dropped our old report.
+  useEffect(() => {
+    const rs = roomSyncRef.current;
+    const state = rs?.playback;
+    const video = videoRef.current;
+    if (!video || !rs || !state?.paused || state.media_id !== item.id) return;
+    let reported = false;
+    const check = () => {
+      if (document.hidden) {
+        reported = false;
+        return;
+      }
+      if (roomSyncRef.current?.playback?.seq !== state.seq) return;
+      const ready = canReportReady(videoSnapshot(video, remuxSeekingRef.current, playbackRef.current), state.position_secs);
+      if (ready !== reported && rs.onReady(state, ready, startupMs.current)) reported = ready;
+    };
+    checkReadiness.current = check;
+    const events = ["seeking", "seeked", "canplay", "progress", "loadeddata", "pause", "canplaythrough", "emptied", "waiting"];
+    for (const event of events) video.addEventListener(event, check);
+    // The socket's visibility listener must register us first.
+    let visibilityTimer: number | undefined;
+    const visible = () => {
+      window.clearTimeout(visibilityTimer);
+      if (document.hidden) reported = false;
+      else visibilityTimer = window.setTimeout(check, 0);
+    };
+    document.addEventListener("visibilitychange", visible);
+    check();
+    const retry = window.setTimeout(check, 100);
+    return () => {
+      checkReadiness.current = undefined;
+      for (const event of events) video.removeEventListener(event, check);
+      document.removeEventListener("visibilitychange", visible);
+      window.clearTimeout(visibilityTimer);
+      window.clearTimeout(retry);
+    };
+  }, [roomConnection, roomPlaybackSeq, roomPlaybackMediaId, roomPlaybackUpdatedAt, item.id]);
 
   useEffect(() => {
     const rs = roomSyncRef.current;
     const video = videoRef.current;
     if (!rs || !rs.playback || !video) return;
     if (rs.playback.media_id !== item.id) return;
+    const state = rs.playback;
+    const pending = localCommand();
+    if (pending) {
+      if (rs.lastSyncReason === "heartbeat") return;
+      if (rs.lastSyncFromMe && (rs.lastSyncReason !== pending.kind || Math.abs(state.position_secs - pending.position) > 0.25)) return;
+    }
+    pendingCommand.current = null;
+    // Replace an obsolete remux playlist before its first segment lands.
+    // Waiting for metadata here would fetch the new position on the old grid.
+    if (!rs.lastSyncFromMe && rs.lastSyncReason === "seek" && playbackRef.current?.needsRemuxRetarget(state.position_secs)) {
+      rs.syncController.acceptAuthoritative(state);
+      applyRoomDecision({ action: "seek", targetSecs: state.position_secs, paused: state.paused, playbackRate: state.playback_rate });
+      return;
+    }
+    if (state.start_at_ms !== undefined) {
+      rs.syncController.acceptAuthoritative(state);
+      const serverNow = () => rs.clockEstimator.estimatedServerNow(Date.now());
+      const delay = startDelayMs(state.start_at_ms, serverNow(), startupMs.current);
+      if (delay > 0 && !video.paused) {
+        rs.syncController.markRemoteAction(Date.now());
+        video.pause();
+      }
+      let stopMeasuring: (() => void) | undefined;
+      startTimer.current = window.setTimeout(() => {
+        if (roomSyncRef.current?.playback?.seq !== state.seq || remuxSeekingRef.current || video.seeking) return;
+        const target = projectTargetPosition(state, serverNow());
+        const needsSeek = video.readyState >= 1 && Math.abs(currentMovieTime(video, playbackRef.current) - target) > 0.25;
+        if (video.paused && !needsSeek) {
+          stopMeasuring = measureStartup(video, (sample) => {
+            startupMs.current = updateStartupMs(startupMs.current, sample);
+          });
+        }
+        applyRoomDecision({ action: "play", targetSecs: target, needsSeek, playbackRate: state.playback_rate });
+      }, delay);
+      return () => {
+        window.clearTimeout(startTimer.current);
+        stopMeasuring?.();
+      };
+    }
+    if (state.preparing) {
+      rs.syncController.acceptAuthoritative(state);
+      // A local seek already moved the playhead and may be rebuilding the source.
+      const alreadySeeking = rs.lastSyncFromMe && rs.lastSyncReason === "seek";
+      applyRoomDecision({ action: "pause", targetSecs: alreadySeeking ? undefined : state.position_secs, playbackRate: state.playback_rate });
+      rs.onSyncStatusChange?.("seeking");
+      return;
+    }
     // Never fight this tab's own echoed play/pause/seek/heartbeat. Another device
     // of the same account is someone else here: it is followed like anyone.
     if (rs.lastSyncFromMe === true && rs.lastSyncReason !== "media") {
       rs.syncController.acceptAuthoritative(rs.playback);
+      // No barrier if the other viewer went offline or is in the background.
+      if (!state.paused && video.paused && (rs.lastSyncReason === "play" || rs.lastSyncReason === "seek")) {
+        applyRoomDecision({ action: "play", playbackRate: state.playback_rate });
+      }
       return;
     }
     const decision = rs.syncController.onServerSync(
@@ -1107,7 +1246,7 @@ export function Player({
       const video = videoRef.current;
       if (!rs || !rs.playback || !video) return;
       if (rs.playback.media_id !== item.id) return;
-      if (stateRef.current.scrubbing || pendingSkipTarget.current !== null) return;
+      if (localCommand() || stateRef.current.scrubbing || pendingSkipTarget.current !== null) return;
       const decision = rs.syncController.evaluateDrift(
         videoSnapshot(video, remuxSeekingRef.current, playbackRef.current),
         Date.now(),
@@ -1125,7 +1264,7 @@ export function Player({
     const timer = window.setInterval(() => {
       const rs = roomSyncRef.current;
       const video = videoRef.current;
-      if (!rs || !rs.isHost || !rs.playback || !video) return;
+      if (!rs || !rs.isHost || !rs.playback || !video || localCommand() || awaitingStart(rs)) return;
       if (rs.playback.media_id !== item.id) return;
       if (video.paused || video.ended || video.readyState < HTMLMediaElement.HAVE_FUTURE_DATA || stateRef.current.scrubbing) {
         return;
@@ -1591,6 +1730,7 @@ export function Player({
     duration > 60 &&
     activeSkippable.end_secs >= duration - 15;
   const roomPlayback = roomSync?.playback ?? null;
+  const showPaused = paused && !(roomSync && awaitingStart(roomSync));
   const roomFinished = Boolean(
     roomPlayback &&
       roomPlayback.media_id === item.id &&
@@ -1679,6 +1819,7 @@ export function Player({
             if (
               rs &&
               rs.canControl &&
+              !localCommand() &&
               !remuxSeekingRef.current &&
               !rs.syncController.shouldSuppressLocalEmit(Date.now()) &&
               rs.syncController.getAuthoritative()?.paused === true
@@ -1696,6 +1837,7 @@ export function Player({
             if (
               rs &&
               rs.canControl &&
+              !localCommand() &&
               !remuxSeekingRef.current &&
               !video?.ended &&
               // The lock screen or a hidden tab paused it: the room plays on.
@@ -1746,7 +1888,7 @@ export function Player({
             const video = videoRef.current;
             if (rs) {
               // The room stops at the end for everyone; the host picks what's next.
-              if (rs.playback?.media_id === item.id && video) {
+              if (rs.playback?.media_id === item.id && video && !localCommand() && !awaitingStart(rs) && video.ended) {
                 rs.onEnded?.(item.id, currentMovieTime(video, playbackRef.current));
               }
               return;
@@ -1804,7 +1946,7 @@ export function Player({
             subtitle={subtitle}
             backTo={backTo}
             phase={phase}
-            paused={paused}
+            paused={showPaused}
             buffering={bufferingShown}
             savedAtSecs={roomViewer ? 0 : savedAtSecs}
             resolution={resolution}
@@ -1868,7 +2010,7 @@ export function Player({
 
         {!isError && !mini && (
           <PlayerBar
-            paused={paused}
+            paused={showPaused}
             currentTime={currentTime}
             duration={duration}
             bufferedEnd={bufferedEnd}

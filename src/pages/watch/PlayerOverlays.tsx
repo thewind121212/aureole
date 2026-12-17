@@ -244,7 +244,8 @@ export function PlayerOverlays({
       {(isStarting || buffering) && !isError ? (
         <div className={styles.centerBusy} role="status" aria-live="polite">
           <span aria-hidden className={styles.ring} />
-          <span className={isStarting ? styles.busyLabel : "visually-hidden"}>
+          {/* Spoken only: the ring says enough on screen. */}
+          <span className="visually-hidden">
             {isStarting ? local("Starting stream…") : local("Buffering")}
           </span>
         </div>

@@ -850,6 +850,8 @@ export interface RoomChatMessage {
 export interface RoomPlaybackState {
   media_id: MediaId;
   position_secs: number;
+  preparing?: boolean;
+  start_at_ms?: number;
   paused: boolean;
   playback_rate: number;
   updated_at_ms: number;
@@ -992,6 +994,8 @@ export type RoomReactionEmoji = (typeof ROOM_REACTION_EMOJIS)[number];
 
 export type RoomClientMessage =
   | { v: 1; type: "ping"; client_ms: number }
+  | { v: 1; type: "playback.client"; active: boolean }
+  | { v: 1; type: "playback.ready"; ready: boolean; seq: number; media_id: MediaId; rtt_ms: number; startup_ms: number }
   | { v: 1; type: "playback.play"; position_secs: number }
   | { v: 1; type: "playback.pause"; position_secs: number }
   | { v: 1; type: "playback.seek"; position_secs: number }
@@ -1005,7 +1009,7 @@ export type RoomClientMessage =
       seq?: number;
       duration_secs?: number;
     }
-  | { v: 1; type: "playback.ended"; media_id: MediaId; position_secs: number }
+  | { v: 1; type: "playback.ended"; seq: number; media_id: MediaId; position_secs: number }
   | { v: 1; type: "playback.media"; media_id: MediaId; position_secs: number }
   | { v: 1; type: "chat.send"; text: string }
   | { v: 1; type: "reaction.send"; emoji: string }

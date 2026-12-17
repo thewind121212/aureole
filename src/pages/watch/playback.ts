@@ -70,7 +70,7 @@ export interface PlaybackEvents {
 const SESSION_CHECK_AFTER_MS = 60_000;
 const SAVE_EVERY_MS = 10_000;
 const SEEK_SAVE_DELAY_MS = 1_500;
-/** Coalesces rapid arrow-key/skip taps before restarting a remux stream on the server. */
+/** Only native controls emit uncommitted seeks. Player taps are already coalesced. */
 const REMUX_SEEK_DEBOUNCE_MS = 120;
 /** Playback counts as stalled after waiting this long for data while playing. */
 const STALL_MS = 3_000;
@@ -109,6 +109,10 @@ export class Playback {
   private session: SessionResponse | null = null;
   /** Bumped by every start and by dispose, so a slow answer for an old start is dropped. */
   private generation = 0;
+  private audioRequest = 0;
+  private pendingAudio: number | null = null;
+  private pendingRemux: number | null = null;
+  private sourceEvents = new AbortController();
   private h264Only = false;
   private quality: QualityPreset;
   private audioTrack: number | null;
@@ -149,7 +153,7 @@ export class Playback {
   private remuxSeekSeq = 0;
   private remuxSeekWasPlaying = true;
   private seekInFlightNotified = false;
-  private internalSeek = false;
+  private internalSeekTarget: number | null = null;
   private attachedAtPos = 0;
   private awaitingFirstBuffer = false;
   private stallTimer: number | undefined;
@@ -217,6 +221,7 @@ export class Playback {
 
   dispose(): void {
     this.generation += 1;
+    this.sourceEvents.abort();
     this.flushSubtitleSave(true);
     this.save(true);
     void this.stopSession(true);
@@ -262,7 +267,7 @@ export class Playback {
     if (preset === this.quality) return;
     this.quality = preset;
     this.recoveries = [];
-    void this.open(this.position());
+    void this.open(this.position(), !this.video.paused);
   }
 
   /** Reload subtitle tracks (e.g. after AI Vietnamese translation completes). */
@@ -302,22 +307,31 @@ export class Playback {
 
   async switchAudio(trackId: number): Promise<void> {
     const current = this.session;
-    if (!current || trackId === this.audioTrack) return;
+    if (!current || trackId === (this.pendingAudio ?? this.audioTrack)) return;
+    const request = ++this.audioRequest;
+    const generation = this.generation;
+    const active = () => generation === this.generation && this.session === current && request === this.audioRequest;
     const position = this.position();
+    const wasPlaying = !this.video.paused;
+    this.pendingAudio = trackId;
     this.setSeekInFlight(true);
     try {
       const updated = await api.switchAudio(current.session_id, trackId, position);
+      if (!active()) return;
+      this.pendingAudio = null;
       // Only the start answer carries direct_url, so keep it.
       this.session = { ...updated, direct_url: current.direct_url };
       this.audioTrack = updated.audio_track;
       this.events.onSession(this.session);
-      this.attach(this.session, position, true);
+      this.attach(this.session, this.position(), true, wasPlaying);
     } catch (error) {
+      if (!active()) return;
+      this.pendingAudio = null;
       this.setSeekInFlight(false);
       if (error instanceof ApiError && error.status === 404) {
         // The session was dropped while paused: a new one starts with this track.
         this.audioTrack = trackId;
-        void this.open(position);
+        void this.open(this.position(), wasPlaying);
       } else if (error instanceof ApiError && error.status === 409) {
         // A watch room's shared stream: one member cannot switch it for everyone.
         this.events.onNotice?.("The room shares one stream, so its audio track is the same for everyone.");
@@ -398,6 +412,11 @@ export class Playback {
     return this.isBuffered(this.toVideoTime(movieSecs));
   }
 
+  // A second seek can supersede the first before this source has metadata.
+  needsRemuxRetarget(movieSecs: number): boolean {
+    return this.awaitingFirstBuffer && !!this.hls && isRemux(this.session) && Math.abs(movieSecs - this.attachedAtPos) > 0.25;
+  }
+
   bufferedMovieRanges(): Array<[number, number]> {
     const { buffered } = this.video;
     const lead = this.timelineLead();
@@ -410,14 +429,16 @@ export class Playback {
     return ranges;
   }
 
-  seekToMovieTime(movieSecs: number, immediate = false): void {
+  seekToMovieTime(movieSecs: number): void {
     const clampedMovie = Number.isFinite(movieSecs) ? Math.max(0, movieSecs) : 0;
     const videoTarget = this.toVideoTime(clampedMovie);
     if (!this.hls || !isRemux(this.session)) {
       this.video.currentTime = videoTarget;
       return;
     }
-    if (this.isBuffered(videoTarget)) {
+    // Once a restart request has left the browser the old buffer belongs to
+    // a superseded playlist, even when the user jumps straight back into it.
+    if (this.pendingRemux === null && this.isBuffered(videoTarget)) {
       if (this.remuxSeekTimer !== undefined) {
         window.clearTimeout(this.remuxSeekTimer);
         this.remuxSeekTimer = undefined;
@@ -428,45 +449,55 @@ export class Playback {
       this.setVideoTimeInternally(videoTarget);
       return;
     }
+    // Both the scrubber and the skip buttons commit a final target. A room
+    // command is also final, so none of these should wait for a second debounce.
+    this.prepareRemuxSeek(clampedMovie);
+    this.setVideoTimeInternally(videoTarget);
+    void this.performRemuxSeek(clampedMovie);
+  }
+
+  private prepareRemuxSeek(movieTarget: number): void {
     if (this.remuxSeekTimer === undefined) {
       this.remuxSeekWasPlaying = this.options.getLiveAutoPlay
         ? this.options.getLiveAutoPlay()
         : !this.video.paused;
     }
-    // Stop hls.js BEFORE moving video.currentTime so it never fetches a drifted VOD
-    // segment index that restarts FFmpeg a second time right before performRemuxSeek.
-    this.hls.stopLoad();
+    // Stop loading the old keyframe grid before moving the playhead.
+    this.hls?.stopLoad();
+    window.clearTimeout(this.remuxSeekTimer);
     window.clearTimeout(this.stallTimer);
     this.startedAt = Date.now();
-    this.attachedAtPos = clampedMovie;
+    this.attachedAtPos = movieTarget;
     this.remuxSeekSeq += 1;
     this.setSeekInFlight(true);
-    this.setVideoTimeInternally(videoTarget);
-    window.clearTimeout(this.remuxSeekTimer);
-    if (immediate) {
-      this.remuxSeekTimer = undefined;
-      void this.performRemuxSeek(clampedMovie);
-    } else {
-      this.remuxSeekTimer = window.setTimeout(() => {
-        void this.performRemuxSeek(clampedMovie);
-      }, REMUX_SEEK_DEBOUNCE_MS);
-    }
   }
 
   private position(): number {
     const time = this.currentMovieTime();
-    return Number.isFinite(time) && time > 0 ? time : this.options.startSecs;
+    if (this.pendingRemux !== null) return this.attachedAtPos;
+    return Number.isFinite(time) && (time > 0 || this.video.readyState >= 1) ? time : this.options.startSecs;
   }
 
   private setSeekInFlight(seeking: boolean): void {
+    if (!seeking && (this.pendingAudio !== null || this.pendingRemux !== null)) return;
     if (this.seekInFlightNotified === seeking) return;
     this.seekInFlightNotified = seeking;
     this.options.onSeekInFlightChange?.(seeking);
   }
 
-  private async open(position: number): Promise<void> {
+  private async open(position: number, autoPlay = this.options.autoPlay ?? true): Promise<void> {
     const generation = ++this.generation;
+    if (this.pendingAudio !== null) this.audioTrack = this.pendingAudio;
+    this.pendingAudio = null;
+    this.pendingRemux = null;
     this.setSeekInFlight(true);
+    this.sourceEvents.abort();
+    if (this.hls) {
+      this.events.onBeforeDetach?.();
+      this.destroyHls();
+    }
+    window.clearTimeout(this.remuxSeekTimer);
+    this.remuxSeekTimer = undefined;
     this.events.onPhase({ kind: "starting" });
     await this.stopSession(false);
     const bps = await measureBandwidth();
@@ -508,7 +539,7 @@ export class Playback {
     this.events.onSession(session);
     const shouldAutoPlay = this.options.getLiveAutoPlay
       ? this.options.getLiveAutoPlay()
-      : (this.options.autoPlay ?? true);
+      : autoPlay;
     this.attach(session, livePos, false, shouldAutoPlay);
   }
 
@@ -521,6 +552,9 @@ export class Playback {
   // ----------------------------------------------------------------- source
 
   private attach(session: SessionResponse, position: number, reload: boolean, autoPlay = true): void {
+    this.sourceEvents.abort();
+    this.sourceEvents = new AbortController();
+    this.pendingRemux = null;
     window.clearTimeout(this.remuxSeekTimer);
     this.remuxSeekTimer = undefined;
     this.remuxSeekSeq += 1;
@@ -531,6 +565,7 @@ export class Playback {
     this.subtitlesApplied = false;
     this.streamBps = 0;
     this.startedAt = Date.now();
+    this.internalSeekTarget = null;
     this.attachedAtPos = position;
     this.awaitingFirstBuffer = true;
     this.hlsCueLead = [];
@@ -560,7 +595,7 @@ export class Playback {
           this.options.onFirstBufferReady?.();
           if (!shouldAutoPlayNow()) this.events.onPhase({ kind: "playing" });
         },
-        { once: true },
+        { once: true, signal: this.sourceEvents.signal },
       );
       if (shouldAutoPlayNow()) this.play();
       return;
@@ -646,7 +681,7 @@ export class Playback {
           this.options.onFirstBufferReady?.();
           if (!shouldAutoPlayNow()) this.events.onPhase({ kind: "playing" });
         },
-        { once: true },
+        { once: true, signal: this.sourceEvents.signal },
       );
       if (shouldAutoPlayNow()) this.play();
     } else {
@@ -693,12 +728,11 @@ export class Playback {
   }
 
   private setVideoTimeInternally(time: number): void {
-    this.internalSeek = true;
-    try {
-      this.video.currentTime = time;
-    } finally {
-      this.internalSeek = false;
-    }
+    // Browsers queue "seeking" asynchronously, sometimes more than once
+    // (hls.js start position followed by our room-clock correction). Keep
+    // the actual video timestamp until "seeked", not just during assignment.
+    this.video.currentTime = time;
+    this.internalSeekTarget = this.video.currentTime;
   }
 
   private isBuffered(time: number): boolean {
@@ -726,6 +760,7 @@ export class Playback {
     }
     const generation = this.generation;
     const seekSeq = ++this.remuxSeekSeq;
+    this.pendingRemux = seekSeq;
     const shouldPlay = this.remuxSeekWasPlaying;
     this.setSeekInFlight(true);
     try {
@@ -1251,12 +1286,16 @@ export class Playback {
     // never let watchForStall() fire a 512 KB bandwidth probe or stepDown() mid-seek.
     window.clearTimeout(this.stallTimer);
     this.startedAt = Date.now();
-    if (!this.hls || !isRemux(this.session) || this.internalSeek) return;
+    if (!this.hls || !isRemux(this.session)) return;
     const target = this.video.currentTime;
     if (!Number.isFinite(target) || target < 0) return;
+    // Do not restart FFmpeg for our own seek or for a clock correction
+    // into the next fragment while it is still downloading.
+    if (this.internalSeekTarget !== null && Math.abs(target - this.internalSeekTarget) < 0.05) return;
+    this.internalSeekTarget = null;
     // Ignore hls.js's own initial seek to startPosition right after attach().
     if (this.awaitingFirstBuffer && Math.abs(target - this.attachedAtPos) < 1.5) return;
-    if (this.isBuffered(target)) {
+    if (this.pendingRemux === null && this.isBuffered(target)) {
       if (this.remuxSeekTimer !== undefined) {
         window.clearTimeout(this.remuxSeekTimer);
         this.remuxSeekTimer = undefined;
@@ -1267,25 +1306,14 @@ export class Playback {
       return;
     }
     const movieTarget = Math.max(0, target + this.timelineLead());
-    if (this.remuxSeekTimer === undefined) {
-      this.remuxSeekWasPlaying = this.options.getLiveAutoPlay
-        ? this.options.getLiveAutoPlay()
-        : !this.video.paused;
-    }
-    // Stop hls.js from requesting stale/drifted segment numbers while we restart FFmpeg at `movieTarget`.
-    this.hls.stopLoad();
-    window.clearTimeout(this.stallTimer);
-    this.startedAt = Date.now();
-    this.attachedAtPos = movieTarget;
-    this.remuxSeekSeq += 1;
-    this.setSeekInFlight(true);
-    window.clearTimeout(this.remuxSeekTimer);
+    this.prepareRemuxSeek(movieTarget);
     this.remuxSeekTimer = window.setTimeout(() => {
       void this.performRemuxSeek(movieTarget);
     }, REMUX_SEEK_DEBOUNCE_MS);
   };
 
   private readonly onSeeked = () => {
+    this.internalSeekTarget = null;
     // The server restarts FFmpeg for a far seek; that wait is not a slow connection.
     this.startedAt = Date.now();
     window.clearTimeout(this.seekTimer);

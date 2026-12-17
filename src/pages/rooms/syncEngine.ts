@@ -9,6 +9,8 @@
 export interface SyncPlaybackState {
   media_id: string;
   position_secs: number;
+  preparing?: boolean;
+  start_at_ms?: number;
   paused: boolean;
   playback_rate: number;
   updated_at_ms: number;
@@ -527,6 +529,9 @@ export class SyncController {
 
     const baseRate = normalizeRate(state.playback_rate);
     const serverNowMs = estimator.estimatedServerNow(clientNowMs);
+    if (state.start_at_ms !== undefined && serverNowMs < state.start_at_ms) {
+      return { action: "none", reason: "scheduled" };
+    }
     const rawTarget = projectTargetPosition(state, serverNowMs);
     const targetSecs = clampToDuration(rawTarget, video.duration);
     const drift = targetSecs - video.currentTime;
@@ -667,7 +672,9 @@ export class SyncController {
     // 3. Video is ready (readyState >= 3) and paused while authoritative is PLAYING.
     if (video.paused) {
       this.isRateAdjusting = false;
-      const compensated = computeLeadCompensatedTarget(targetSecs, estimator.rttMs(), video.duration);
+      const compensated = state.start_at_ms !== undefined
+        ? targetSecs
+        : computeLeadCompensatedTarget(targetSecs, estimator.rttMs(), video.duration);
       const canSnapInBuffer = isBufferedWithHeadroom(video.bufferedRanges, compensated);
       const snapAbove = this.steady ? STEADY_TOLERANCE_SECS : DRIFT_DEADZONE_SECS;
       if (!isHost && (absDrift > DRIFT_HARD_SEEK_SECS || (canSnapInBuffer && absDrift > snapAbove))) {

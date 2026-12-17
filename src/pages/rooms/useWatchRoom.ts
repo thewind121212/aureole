@@ -250,7 +250,12 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
       scheduleConnect(0);
     };
 
-    /** Back from the background or offline: check the socket now instead of at the next ping. */
+    const reportVisibility = () => {
+      if (myConnectionIdRef.current !== null) {
+        sendFrame({ v: 1, type: "playback.client", active: !document.hidden });
+      }
+    };
+    /** Check the socket on return instead of waiting for the next ping. */
     const wakeUp = () => {
       if (cancelled || terminal || document.hidden) return;
       const ws = wsRef.current;
@@ -269,6 +274,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
       if (watchdog.isDead(Date.now())) dropDeadSocket();
       handBackChat(pendingChatRef.current.takeExpired(Date.now()));
     }, WATCHDOG_TICK_MS);
+    document.addEventListener("visibilitychange", reportVisibility);
     document.addEventListener("visibilitychange", wakeUp);
     window.addEventListener("online", wakeUp);
     window.addEventListener("pageshow", wakeUp);
@@ -291,6 +297,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
       }
       hostUserIdRef.current = next.room.host_user_id;
       myConnectionIdRef.current = next.connection_id ?? null;
+      reportVisibility();
       setMyConnectionId(next.connection_id ?? null);
       setLeaderConnectionId(next.leader_connection_id ?? null);
       if (
@@ -398,6 +405,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
             break;
           }
           case "playback.sync": {
+            if (parsed.playback.seq < syncControllerRef.current.getLastAppliedSeq()) break;
             clockEstimatorRef.current.seedFromServerTime(parsed.server_ms, Date.now());
             setLastSyncActorId(parsed.actor_user_id);
             setLastSyncReason(parsed.reason);
@@ -422,7 +430,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
                 : prev,
             );
             if (parsed.actor_user_id !== currentUserIdRef.current && parsed.reason !== "heartbeat") {
-              if (parsed.reason === "play") notify(`${parsed.actor_name} resumed playback`, `${parsed.actor_name} đã phát tiếp`);
+              if (parsed.reason === "play" && !parsed.playback.preparing) notify(`${parsed.actor_name} resumed playback`, `${parsed.actor_name} đã phát tiếp`);
               else if (parsed.reason === "pause") notify(`${parsed.actor_name} paused playback`, `${parsed.actor_name} đã tạm dừng`);
               else if (parsed.reason === "seek") {
                 notify(`${parsed.actor_name} jumped to ${formatClock(parsed.playback.position_secs)}`, `${parsed.actor_name} đã tua đến ${formatClock(parsed.playback.position_secs)}`);
@@ -683,6 +691,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
       cancelled = true;
       abort.abort();
       window.clearInterval(watchdogTimer);
+      document.removeEventListener("visibilitychange", reportVisibility);
       document.removeEventListener("visibilitychange", wakeUp);
       window.removeEventListener("online", wakeUp);
       window.removeEventListener("pageshow", wakeUp);
@@ -692,7 +701,19 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
       reactionTimersRef.current.clear();
       closeSocket();
     };
-  }, [roomId, effectiveInvite, pushNotice, handBackChat]);
+  }, [roomId, effectiveInvite, pushNotice, handBackChat, sendFrame]);
+
+  const sendReady = useCallback((state: RoomPlaybackState, ready: boolean, startupMs: number) => {
+    return sendFrame({
+      v: 1,
+      type: "playback.ready",
+      ready,
+      seq: state.seq,
+      media_id: state.media_id,
+      rtt_ms: Math.round(Math.max(0, clockEstimatorRef.current.rttMs() ?? 100)),
+      startup_ms: startupMs,
+    });
+  }, [sendFrame]);
 
   const sendPlay = useCallback(
     (positionSecs: number) => {
@@ -733,7 +754,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
   /** This tab's video played to its end: the room stops there for everyone. */
   const sendEnded = useCallback(
     (mediaId: MediaId, positionSecs: number) => {
-      sendFrame({ v: 1, type: "playback.ended", media_id: mediaId, position_secs: Math.max(0, positionSecs) });
+      sendFrame({ v: 1, type: "playback.ended", seq: syncControllerRef.current.getLastAppliedSeq(), media_id: mediaId, position_secs: Math.max(0, positionSecs) });
     },
     [sendFrame],
   );
@@ -814,6 +835,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
     pushNotice,
     syncController: syncControllerRef.current,
     clockEstimator: clockEstimatorRef.current,
+    sendReady,
     sendPlay,
     sendPause,
     sendSeek,
