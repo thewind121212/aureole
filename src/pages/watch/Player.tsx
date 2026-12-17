@@ -72,6 +72,7 @@ export interface RoomSyncBridge {
   onReady(state: RoomPlaybackState, ready: boolean, startupMs: number): boolean;
   onLocalPlay(positionSecs: number): void;
   onLocalPause(positionSecs: number): void;
+  onRequestPause(): void;
   onLocalSeek(positionSecs: number): void;
   onHostHeartbeat(report: HostHeartbeat): void;
   /** This tab's video played to its end. */
@@ -513,7 +514,7 @@ export function Player({
     const rs = roomSyncRef.current;
     const pending = localCommand();
     if (rs?.playback && (pending ? pending.playing : awaitingStart(rs))) {
-      if (!rs.canControl) return denyRoomControl();
+      if (!rs.canControl) return rs.onRequestPause();
       const position = pending?.position ?? rs.playback.position_secs;
       rememberCommand("pause", position, false);
       rs.syncController.markRemoteAction(Date.now());
@@ -532,6 +533,10 @@ export function Player({
       return;
     }
     if (rs && !rs.canControl) {
+      if (!video.paused && !video.ended && rs.playback?.paused === false) {
+        bumpHud();
+        return rs.onRequestPause();
+      }
       denyRoomControl();
       return;
     }
@@ -1398,7 +1403,7 @@ export function Player({
         case "k":
         case "K":
           e.preventDefault();
-          togglePlay();
+          if (!e.repeat) togglePlay();
           break;
         case "ArrowLeft":
           e.preventDefault();
@@ -1986,7 +1991,7 @@ export function Player({
             nextCountdown={nextCountdown}
             nextLocked={Boolean(roomSync && !roomSync.canControl)}
             roomEnd={roomFinished && !next ? (roomSync?.canControl ? "host" : "guest") : null}
-            onTogglePlay={togglePlay}
+            onTogglePlay={roomViewer ? undefined : togglePlay}
             onSkip={roomViewer ? undefined : skipBy}
             onSkipChapter={skipChapter}
             onStartOver={() => {

@@ -497,6 +497,9 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
             });
             break;
           }
+          case "playback.pause_requested":
+            notify(`${parsed.username} requested a pause`, `${parsed.username} muốn tạm dừng phim`);
+            break;
           case "chat.message": {
             if (parsed.message.user_id === currentUserIdRef.current) {
               pendingChatRef.current.confirmed(parsed.message.text);
@@ -722,6 +725,12 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
     [sendFrame],
   );
 
+  const requestPause = useCallback(() => {
+    if (!sendFrame({ v: 1, type: "playback.request_pause" })) {
+      pushNotice(vi ? "Chưa gửi được yêu cầu tạm dừng" : "Couldn’t send pause request");
+    }
+  }, [sendFrame, pushNotice, vi]);
+
   const sendPause = useCallback(
     (positionSecs: number) => {
       sendFrame({ v: 1, type: "playback.pause", position_secs: Math.max(0, positionSecs) });
@@ -838,6 +847,7 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
     sendReady,
     sendPlay,
     sendPause,
+    requestPause,
     sendSeek,
     sendHeartbeat,
     sendEnded,

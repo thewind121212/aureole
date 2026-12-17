@@ -54,7 +54,7 @@ interface PlayerOverlaysProps {
   nextLocked?: boolean;
   /** A watch room's title finished and nothing follows it: who picks what's next. */
   roomEnd?: "host" | "guest" | null;
-  onTogglePlay: () => void;
+  onTogglePlay?: () => void;
   /** Left out for a room member who only watches: the ±10 s buttons go too. */
   onSkip?: (deltaSecs: number) => void;
   onSkipChapter: (chapter: ChapterResponse) => void;
@@ -260,7 +260,7 @@ export function PlayerOverlays({
             {isStarting ? local("Starting stream…") : local("Buffering")}
           </span>
         </div>
-      ) : !isError ? (
+      ) : !isError && onTogglePlay ? (
         <div className={styles.centerControls} onClick={(e) => e.stopPropagation()}>
           {onSkip && (
             <button type="button" className={styles.fabSm} aria-label={local("Rewind 10 seconds")} onClick={() => onSkip(-10)}>

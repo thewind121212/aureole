@@ -389,8 +389,8 @@ export function PlayerBar({
           <button
             type="button"
             className={styles.iconBtn}
-            aria-label={paused ? local("Play") : local("Pause")}
-            title={paused ? local("Play (Space)") : local("Pause (Space)")}
+            aria-label={paused ? local("Play") : canControl ? local("Pause") : local("Request pause")}
+            title={paused ? local("Play (Space)") : canControl ? local("Pause (Space)") : local("Request pause")}
             onClick={onTogglePlay}
           >
             {paused ? (

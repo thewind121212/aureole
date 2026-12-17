@@ -302,6 +302,7 @@ const labels: Record<string, string> = {
   "Close": "Đóng",
   "Seek timeline": "Tua phim",
   "Pause": "Tạm dừng",
+  "Request pause": "Yêu cầu tạm dừng",
   "Play (Space)": "Phát (phím cách)",
   "Pause (Space)": "Tạm dừng (phím cách)",
   "Rewind 10 seconds": "Lùi 10 giây",

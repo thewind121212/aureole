@@ -1029,6 +1029,7 @@ export type RoomClientMessage =
   | { v: 1; type: "playback.ready"; ready: boolean; seq: number; media_id: MediaId; rtt_ms: number; startup_ms: number }
   | { v: 1; type: "playback.play"; position_secs: number }
   | { v: 1; type: "playback.pause"; position_secs: number }
+  | { v: 1; type: "playback.request_pause" }
   | { v: 1; type: "playback.seek"; position_secs: number }
   | {
       v: 1;
@@ -1082,6 +1083,7 @@ export type RoomServerEvent =
       host_user_id: UserId;
     }
   | { v: 1; type: "chat.message"; message: RoomChatMessage }
+  | { v: 1; type: "playback.pause_requested"; username: string }
   | { v: 1; type: "reaction.burst"; user_id: UserId; username: string; emoji: string }
   | { v: 1; type: "voice.signal"; from_user_id: UserId; to_user_id: UserId; kind: string; payload: unknown }
   | { v: 1; type: "pong"; client_ms: number; server_ms: number }
