@@ -4,12 +4,14 @@ import { api, type FriendRequestView } from "@/api";
 import { useLanguage } from "@/app/Language";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import { announceFriendsChanged, friendError } from "./roomHelpers";
+import { friendError } from "./roomHelpers";
+import { useAnnounceFriendsChanged } from "./useFriends";
 
 export function FriendRequestActions({ request }: { request: FriendRequestView }) {
   const vi = useLanguage().language === "vi";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const announceFriendsChanged = useAnnounceFriendsChanged();
   const { user_id, username } = request;
 
   async function answer(accept: boolean) {

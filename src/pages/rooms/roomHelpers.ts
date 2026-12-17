@@ -140,13 +140,6 @@ export interface NotificationItem {
   friendRequest?: RoomNotifications["friend_requests"][number];
 }
 
-/** Fired on `window` after a friend request is sent, answered or a friend removed. */
-export const FRIENDS_CHANGED_EVENT = "aureole:friends-changed";
-
-/** Tell the bell and the Rooms page to look at friends again. */
-export function announceFriendsChanged(): void {
-  window.dispatchEvent(new Event(FRIENDS_CHANGED_EVENT));
-}
 
 const roomErrors: Record<string, string> = {
   room_closed: "Phòng đã đóng.",

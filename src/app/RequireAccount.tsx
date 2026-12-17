@@ -7,6 +7,7 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { Notice } from "@/components/feedback/Notice";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { Button } from "@/components/ui/Button";
+import { FriendsProvider } from "@/pages/rooms/useFriends";
 import { ActivityProvider } from "./Activity";
 import { useCurrentUser } from "./CurrentUser";
 import { paths } from "./paths";
@@ -45,11 +46,13 @@ export function RequireAccount({ children }: { children?: ReactNode }) {
   return (
     <SessionCacheProvider key={user.id}>
       <ActivityProvider>
-        <LanguageProvider key={user.id} account={user.id}>
-          <FilmSearchProvider owner={user.id}>
-            {children ?? <Outlet />}
-          </FilmSearchProvider>
-        </LanguageProvider>
+        <FriendsProvider>
+          <LanguageProvider key={user.id} account={user.id}>
+            <FilmSearchProvider owner={user.id}>
+              {children ?? <Outlet />}
+            </FilmSearchProvider>
+          </LanguageProvider>
+        </FriendsProvider>
       </ActivityProvider>
     </SessionCacheProvider>
   );

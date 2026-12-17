@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/app/Language";
 import { api } from "@/api";
-import { FRIENDS_CHANGED_EVENT, notificationItems, type NotificationItem } from "@/pages/rooms/roomHelpers";
+import { notificationItems, type NotificationItem } from "@/pages/rooms/roomHelpers";
+import { useOnFriendsChanged } from "@/pages/rooms/useFriends";
 
 const POLL_MS = 20_000;
 
@@ -18,6 +19,7 @@ export interface RoomAlerts {
 export function useRoomAlerts(signedIn: boolean): RoomAlerts {
   const vi = useLanguage().language === "vi";
   const [alerts, setAlerts] = useState<RoomAlerts>({ items: [], loaded: false });
+  const onFriendsChanged = useOnFriendsChanged();
 
   useEffect(() => {
     if (!signedIn) return;
@@ -46,14 +48,14 @@ export function useRoomAlerts(signedIn: boolean): RoomAlerts {
       if (!document.hidden) void check();
     };
     document.addEventListener("visibilitychange", shown);
-    window.addEventListener(FRIENDS_CHANGED_EVENT, check);
+    const stopFriends = onFriendsChanged(() => void check());
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", shown);
-      window.removeEventListener(FRIENDS_CHANGED_EVENT, check);
+      stopFriends();
       controller?.abort();
     };
-  }, [signedIn, vi]);
+  }, [signedIn, vi, onFriendsChanged]);
 
   return alerts;
 }

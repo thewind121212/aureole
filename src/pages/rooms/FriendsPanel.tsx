@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { FriendRequestActions } from "./FriendRequestActions";
-import { announceFriendsChanged, friendError } from "./roomHelpers";
+import { friendError } from "./roomHelpers";
+import { useAnnounceFriendsChanged } from "./useFriends";
 import styles from "./FriendsPanel.module.scss";
 
 interface Props {
@@ -24,6 +25,7 @@ export function FriendsPanel({ overview, error, refresh, rooms, onClose }: Props
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const announceFriendsChanged = useAnnounceFriendsChanged();
 
   useLayoutEffect(() => {
     const panel = dialog.current!;
