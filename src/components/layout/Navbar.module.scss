@@ -218,11 +218,6 @@
     box-shadow: 0 -8px 28px -12px rgba(0, 0, 0, 0.65);
   }
 
-  // Kept mounted, so its size observer reports 0 and pages drop the space they kept for it.
-  .tabs.tabsHidden {
-    display: none;
-  }
-
   // Keep the space reserved while typing so the page doesn't jump on blur.
   :root:has(:focus:read-write) .tabs {
     visibility: hidden;

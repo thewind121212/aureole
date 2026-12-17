@@ -1,4 +1,4 @@
-import { createContext, use, useEffect, useState, type FormEvent } from "react";
+import { createContext, use, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DoorOpen, LogIn, RotateCw, UserRound } from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type RoomGuestPreview, type UserId } from "@/api";
@@ -10,7 +10,6 @@ import { SessionCacheProvider } from "@/app/SessionCache";
 import { Logo } from "@/components/brand/Logo";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { Notice } from "@/components/feedback/Notice";
-import { AppShell } from "@/components/layout/AppShell";
 import { fullScreenOnlyBrowser, stayedInApp } from "@/components/player/inAppBrowser";
 import { NowPlayingProvider } from "@/components/player/NowPlaying";
 import { Button } from "@/components/ui/Button";
@@ -27,16 +26,16 @@ export interface RoomGuest {
 
 type GuestSession = RoomGuest & { leave: () => void };
 const RoomGuestContext = createContext<GuestSession | null>(null);
-const GuestHeaderContext = createContext<HTMLElement | null>(null);
+const RoomHeaderContext = createContext<HTMLElement | null>(null);
 
 /** The link guest viewing this room, or `null` when someone signed in is. */
 export function useRoomGuest(): GuestSession | null {
   return use(RoomGuestContext);
 }
 
-/** On a link guest's page, the place in the bar beside the brand for the room's name and Leave. */
-export function useGuestHeaderSlot(): HTMLElement | null {
-  return use(GuestHeaderContext);
+/** The place in the room's bar, either side of the brand, for the room's name and its controls. */
+export function useRoomHeaderSlot(): HTMLElement | null {
+  return use(RoomHeaderContext);
 }
 
 const NAME_KEY = "aureole.roomGuestName";
@@ -59,41 +58,73 @@ function rememberName(name: string) {
 }
 
 /**
- * A watch room's address. Signed in, it opens inside the app like every page.
- * Signed out, the link still works: the visitor types a name and asks to join,
- * and sees the room under a bare header, with chat only.
+ * A watch room's address. Signed in or not, the room has one bar of its own
+ * instead of the site's. Signed out, the link still works: the visitor types a
+ * name and asks to join, and sees the room with chat only.
  */
 export function RoomGate() {
   const { status } = useCurrentUser();
   const vi = useLanguage().language === "vi";
   if (status === "loading") return <FullPageLoader label={vi ? "Đang mở phòng xem" : "Opening Watch Room"} />;
-  if (status === "signed_out") return <GuestRoomShell />;
+  if (status === "signed_out") {
+    return (
+      <SessionCacheProvider>
+        <LanguageProvider account={0}>
+          <RoomShell>
+            <GuestRoomEntry />
+          </RoomShell>
+        </LanguageProvider>
+      </SessionCacheProvider>
+    );
+  }
   return (
     <RequireAccount>
-      <AppShell />
+      <RoomShell home>
+        <Outlet />
+      </RoomShell>
     </RequireAccount>
   );
 }
 
-function GuestRoomShell() {
-  // In the room, its name and Leave join the brand here: one bar, not two.
+/**
+ * The same bar for host, members and link guests: the brand at the screen's
+ * centre, the room's name left of it and the room's controls right of it.
+ * `home` makes the brand the way back to the app, for accounts.
+ */
+function RoomShell({ home = false, children }: { home?: boolean; children: ReactNode }) {
+  const vi = useLanguage().language === "vi";
+  const headerRef = useRef<HTMLElement>(null);
   const [roomSlot, setRoomSlot] = useState<HTMLDivElement | null>(null);
+
+  // The page fits the space under the bar, safe area included, as under the site's.
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty("--nav-bottom", `${header.offsetHeight}px`));
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--nav-bottom");
+    };
+  }, []);
+
   return (
-    <SessionCacheProvider>
-      <LanguageProvider account={0}>
-        <NowPlayingProvider>
-          <header className={styles.header}>
+    <NowPlayingProvider>
+      <header ref={headerRef} className={styles.header}>
+        {home ? (
+          <Link to={paths.home} className={styles.brand} aria-label={vi ? "Trang chủ Aureole" : "Aureole home"}>
             <Logo className={styles.logo} />
-            <div ref={setRoomSlot} className={styles.headerRoom} />
-          </header>
-          <main id="main" className={styles.main}>
-            <GuestHeaderContext value={roomSlot}>
-              <GuestRoomEntry />
-            </GuestHeaderContext>
-          </main>
-        </NowPlayingProvider>
-      </LanguageProvider>
-    </SessionCacheProvider>
+          </Link>
+        ) : (
+          <Logo className={styles.logo} />
+        )}
+        <div ref={setRoomSlot} className={styles.headerRoom} />
+      </header>
+      <main id="main" className={styles.main}>
+        <RoomHeaderContext value={roomSlot}>{children}</RoomHeaderContext>
+      </main>
+    </NowPlayingProvider>
   );
 }
 

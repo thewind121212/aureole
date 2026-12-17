@@ -15,7 +15,7 @@ import { paths } from "./paths";
 
 /**
  * Lets its routes open only for an account that has chosen its own password.
- * Renders `children` when given (a watch room puts the app shell here), else the route's outlet.
+ * Renders `children` when given (a watch room puts its own shell here), else the route's outlet.
  */
 export function RequireAccount({ children }: { children?: ReactNode }) {
   const { status, user, error, reload } = useCurrentUser();

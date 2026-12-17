@@ -13,8 +13,6 @@ import {
   LogOut,
   MessageSquare,
   MicOff,
-  PanelRightClose,
-  PanelRightOpen,
   Send,
   Settings,
   Trash2,
@@ -46,7 +44,7 @@ import { cx } from "@/lib/cx";
 import { episodeAfter, episodeBefore, headline, showKey } from "@/lib/library";
 import { Player, type RoomSyncBridge } from "@/pages/watch/Player";
 import { OpenInSafari } from "./OpenInSafari";
-import { useGuestHeaderSlot, useRoomGuest } from "./RoomGuest";
+import { useRoomGuest, useRoomHeaderSlot } from "./RoomGuest";
 import { RoomActionDialog, type RoomAction } from "./RoomActionDialog";
 import { RoomMediaPicker } from "./RoomMediaPicker";
 import { RoomStandbyArt } from "./RoomStandbyArt";
@@ -82,9 +80,8 @@ export function RoomWatchPage() {
   const { user, can } = useCurrentUser();
   const guest = useRoomGuest();
   const isGuest = guest !== null;
-  /** A link guest's bar takes the room's name and Leave, so the page has no bar of its own. */
-  const guestHeaderSlot = useGuestHeaderSlot();
-  const inGuestHeader = isGuest && guestHeaderSlot !== null;
+  /** The room's bar, shared with link guests: it takes the room's name and controls. */
+  const headerSlot = useRoomHeaderSlot();
   const myId = user?.id ?? guest?.userId ?? null;
   const vi = useLanguage().language === "vi";
   const { status: libraryStatus, error: libraryError, reload: reloadLibrary, library } = useLibrary({ playback: true, enabled: !isGuest });
@@ -577,6 +574,35 @@ export function RoomWatchPage() {
       <LogOut aria-hidden />
     </button>
   );
+  const syncChip = pingMs !== null && (
+    <span
+      className={styles.syncChip}
+      data-sync-status={watch.reconnecting ? "reconnecting" : watch.syncStatus}
+      aria-live="polite"
+    >
+      <span
+        className={cx(
+          styles.syncDot,
+          (watch.reconnecting || watch.syncStatus === "catching_up") && styles.syncDotWarn,
+          watch.syncStatus === "seeking" && styles.syncDotSeek,
+        )}
+        aria-hidden
+      />
+      <span>{pingMs}ms</span>
+    </span>
+  );
+  // Only the host is given the room's invite code.
+  const inviteControl = room?.invite_code && (
+    <button
+      type="button"
+      className={cx(styles.roundAction, copiedInvite && styles.roundActionDone)}
+      aria-label={vi ? "Sao chép liên kết mời" : "Copy invite link"}
+      title={copiedInvite ? (vi ? "Đã sao chép" : "Copied link") : vi ? "Sao chép lời mời" : "Copy invite"}
+      onClick={() => void handleCopyInvite()}
+    >
+      {copiedInvite ? <Check aria-hidden /> : <Link2 aria-hidden />}
+    </button>
+  );
   const sidebarLabel = vi ? "Ẩn hoặc hiện bảng bên" : "Toggle room sidebar";
   const sidebarTitle = sidebarOpen ? (vi ? "Ẩn bảng" : "Hide panel") : vi ? "Hiện bảng" : "Show panel";
   const unreadBadge = awayCount > 0 && (
@@ -587,63 +613,18 @@ export function RoomWatchPage() {
   const invitableFriends = friends.filter((f) => !memberIds.has(f.user_id));
 
   return (
-    <div className={cx(styles.page, inGuestHeader && styles.pageNoBar)}>
+    <div className={styles.page}>
 
-      {inGuestHeader ? (
-        createPortal(
-          <>
-            {roomHeading}
-            {leaveControl}
-          </>,
-          guestHeaderSlot,
-        )
-      ) : (
-        <header className={styles.roomBar}>
+      {headerSlot && createPortal(
+        <>
           {roomHeading}
-          {pingMs !== null && (
-            <span
-              className={styles.syncChip}
-              data-sync-status={watch.reconnecting ? "reconnecting" : watch.syncStatus}
-              aria-live="polite"
-            >
-              <span
-                className={cx(
-                  styles.syncDot,
-                  (watch.reconnecting || watch.syncStatus === "catching_up") && styles.syncDotWarn,
-                  watch.syncStatus === "seeking" && styles.syncDotSeek,
-                )}
-                aria-hidden
-              />
-              <span>{pingMs}ms</span>
-            </span>
-          )}
-          {leaveControl}
-          {room?.invite_code && (
-            <button
-              type="button"
-              className={cx(styles.roundAction, copiedInvite && styles.roundActionDone)}
-              aria-label={vi ? "Sao chép liên kết mời" : "Copy invite link"}
-              title={copiedInvite ? (vi ? "Đã sao chép" : "Copied link") : vi ? "Sao chép lời mời" : "Copy invite"}
-              onClick={() => void handleCopyInvite()}
-            >
-              {copiedInvite ? <Check aria-hidden /> : <Link2 aria-hidden />}
-            </button>
-          )}
-          {!isGuest && (
-            <button
-              type="button"
-              className={styles.roundAction}
-              aria-label={sidebarLabel}
-              aria-controls="room-sidebar"
-              aria-expanded={sidebarOpen}
-              title={sidebarTitle}
-              onClick={toggleSidebar}
-            >
-              {sidebarOpen ? <PanelRightClose aria-hidden /> : <PanelRightOpen aria-hidden />}
-              {unreadBadge}
-            </button>
-          )}
-        </header>
+          <div className={styles.roomActions}>
+            {syncChip}
+            {leaveControl}
+            {inviteControl}
+          </div>
+        </>,
+        headerSlot,
       )}
 
       {!watch.hostPresent && (
@@ -794,21 +775,19 @@ export function RoomWatchPage() {
             )}
           </div>
 
-          {/* A link guest's panel opens and shuts from its edge, where it meets the picture. */}
-          {isGuest && (
-            <button
-              type="button"
-              className={cx(styles.panelHandle, !sidebarOpen && styles.panelHandleClosed)}
-              aria-label={sidebarLabel}
-              aria-controls="room-sidebar"
-              aria-expanded={sidebarOpen}
-              title={sidebarTitle}
-              onClick={toggleSidebar}
-            >
-              <ChevronRight aria-hidden />
-              {unreadBadge}
-            </button>
-          )}
+          {/* The panel opens and shuts from its edge, where it meets the picture. */}
+          <button
+            type="button"
+            className={cx(styles.panelHandle, !sidebarOpen && styles.panelHandleClosed)}
+            aria-label={sidebarLabel}
+            aria-controls="room-sidebar"
+            aria-expanded={sidebarOpen}
+            title={sidebarTitle}
+            onClick={toggleSidebar}
+          >
+            <ChevronRight aria-hidden />
+            {unreadBadge}
+          </button>
         </div>
 
         {/* Stays mounted when hidden, so it can spring out as it springs in. */}

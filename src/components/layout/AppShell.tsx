@@ -13,7 +13,6 @@ export function AppShell() {
   // stays put and fullscreen carries on into the next episode. Flipping
   // channels keeps the channel page the same way.
   const stageKey = pathname.startsWith("/watch/") ? "/watch" : pathname.startsWith("/live/") ? "/live/" : pathname;
-  const isWatchRoom = pathname.startsWith("/rooms/") && pathname !== "/rooms";
 
   return (
     <NowPlayingProvider>
@@ -27,7 +26,7 @@ export function AppShell() {
           <Outlet />
         </div>
       </main>
-      {!isWatchRoom && <Footer />}
+      <Footer />
       <ScrollRestoration />
     </NowPlayingProvider>
   );

@@ -1,6 +1,7 @@
-// A link guest's page: the brand alone in the bar, no navigation, bell or account.
-// In the room, the brand stays centred with the room's name left of it and
-// Leave on the right, all on this same bar.
+// A watch room's one bar, the same for host, members and link guests: no
+// navigation, bell or account. Before the room opens it holds the brand alone;
+// in the room, the brand stays centred with the room's name left of it and
+// the room's controls on the right.
 .header {
   position: sticky;
   top: 0;
@@ -37,7 +38,17 @@
   user-select: none;
 }
 
-// The room page fills this: its name first, then Leave.
+// For an account the brand leads home, and looks no different for it.
+.brand {
+  grid-area: brand;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: radius("md");
+  @include focus-ring(3px);
+}
+
+// The room page fills this: its name first, then its controls.
 .headerRoom {
   display: contents;
 

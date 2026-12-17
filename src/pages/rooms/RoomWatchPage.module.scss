@@ -1,31 +1,15 @@
-$room-bar-height: 52px;
-
 .page {
-  --room-bar: #{$room-bar-height};
   display: flex;
   flex-direction: column;
   min-height: calc(100dvh - var(--nav-height));
   background: color("bg-deep");
 }
 
-// A link guest's room name and Leave sit in the site's bar instead.
-.pageNoBar {
-  --room-bar: 0px;
-}
-
-// Keep the framed host avatar, title and room controls on one line.
-.roomBar {
+// The room's controls, at the end of the room's bar (RoomGuest.module.scss).
+.roomActions {
   display: flex;
   align-items: center;
   gap: space(2);
-  height: $room-bar-height;
-  padding-inline: space(4) space(3);
-  border-bottom: 1px solid color("border");
-  background: color("bg-deep");
-
-  @include respond("md") {
-    padding-inline: space(6) space(4);
-  }
 }
 
 .roundAction {
@@ -68,13 +52,6 @@ $room-bar-height: 52px;
 
 .roundActionDanger:hover {
   background: color-mix(in srgb, #{color("danger")} 14%, transparent);
-}
-
-// Messages (and, for the host, knocks) that came while the panel was hidden.
-.roundAction .pendingDot {
-  position: absolute;
-  top: -5px;
-  right: -7px;
 }
 
 .roomHeading {
@@ -227,7 +204,7 @@ $room-bar-height: 52px;
     flex: 1 1 auto;
     aspect-ratio: auto;
     min-height: 520px;
-    max-height: calc(100dvh - var(--nav-height) - var(--room-bar));
+    max-height: calc(100dvh - var(--nav-height));
   }
 
   &:fullscreen {
@@ -421,8 +398,8 @@ $room-bar-height: 52px;
 
 // ------------------------------------------------------------ panel handle
 
-// A link guest opens and shuts the panel from the seam where it meets the
-// picture. With the panel stacked under the player, that is a strip below it.
+// The panel opens and shuts from the seam where it meets the picture. With
+// the panel stacked under the player, that is a strip below it.
 .panelHandle {
   @include reset-button;
   @include focus-ring;
@@ -454,7 +431,7 @@ $room-bar-height: 52px;
     color: color("text");
   }
 
-  // Messages that came while the panel was hidden.
+  // Messages (and, for the host, knocks) that came while the panel was hidden.
   .pendingDot {
     position: absolute;
     top: -7px;
@@ -557,7 +534,7 @@ $room-bar-height: 52px;
   @include respond("lg") {
     border-top: 0;
     border-left: 1px solid color("border");
-    height: calc(100dvh - var(--nav-height) - var(--room-bar));
+    height: calc(100dvh - var(--nav-height));
     min-height: 520px;
     // Keeps its width while its column springs, so it slides rather than squeezes.
     min-width: 340px;
@@ -1138,16 +1115,12 @@ $room-bar-height: 52px;
 
 // ------------------------------------------------------------------ phone
 
-// One compact row of room controls, for a phone held either way: the title,
-// the host badge, a sync dot, and icon-only actions with 44px tap areas.
+// A phone held either way: the room fits the screen under its bar, and the
+// panel's tabs and message box keep 44px tap areas.
 @mixin compact-top-bar {
   .page {
     height: calc(100dvh - var(--nav-bottom, var(--nav-height)));
     min-height: 0;
-  }
-
-  .roomBar {
-    padding-inline: space(3) space(2);
   }
 
   .sidebar {

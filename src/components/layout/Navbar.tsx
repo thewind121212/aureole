@@ -17,14 +17,14 @@ const homeScreenApp =
   window.matchMedia("(display-mode: standalone)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-/** The tab pages, where Back has nowhere useful to go. Watch rooms have their own Back. */
+/** The tab pages, where Back has nowhere useful to go. Watch rooms have their own bar. */
 const tabRoots = new Set<string>([paths.home, paths.allMovie, paths.movies, paths.shows, paths.live, paths.rooms]);
 
 function BackButton() {
   const local = useLabel();
   const location = useLocation();
   const navigate = useNavigate();
-  if (tabRoots.has(location.pathname) || /^\/rooms\/[^/]+/.test(location.pathname)) return null;
+  if (tabRoots.has(location.pathname)) return null;
   // Opened straight on this page there is no history: go home instead.
   const goBack = () => (location.key === "default" ? navigate(paths.home) : navigate(-1));
   return (
@@ -131,8 +131,6 @@ export function Navbar() {
   const onRooms = pathname.startsWith(paths.rooms);
   const onLive = pathname.startsWith(paths.live);
   const onLibrary = pathname.startsWith(paths.movies) || pathname.startsWith(paths.shows);
-  // A watch room uses the whole phone screen for the player and chat.
-  const inRoom = /^\/rooms\/[^/]+/.test(pathname);
 
   const headerRef = useRef<HTMLElement>(null);
   const tabsRef = useRef<HTMLElement>(null);
@@ -189,7 +187,7 @@ export function Navbar() {
           </div>
         </div>
       </header>
-      <nav ref={tabsRef} aria-label={vi ? "Điều hướng trên điện thoại" : "Mobile navigation"} className={cx(styles.tabs, inRoom && styles.tabsHidden)}>
+      <nav ref={tabsRef} aria-label={vi ? "Điều hướng trên điện thoại" : "Mobile navigation"} className={styles.tabs}>
         <MobileTab to={paths.home} label="Home" icon={House} active={onHome} />
         {can("explore") && <MobileTab to={paths.allMovie} label="Explore" icon={Compass} active={onExplore} />}
         <MobileTab to={paths.rooms} label="Rooms" icon={Users} active={onRooms} badge={mobileBadge} />
