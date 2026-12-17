@@ -205,16 +205,6 @@ const videoOnlyFullscreen =
   typeof document.documentElement.requestFullscreen !== "function" &&
   typeof (HTMLVideoElement.prototype as NativeFullscreenVideo).webkitEnterFullscreen === "function";
 
-function describeStream(session: SessionResponse | null): string | null {
-  if (!session) return null;
-  if (session.decision === "DirectPlay") return "Direct Play";
-  if (typeof session.decision === "object" && "DirectStreamRemux" in session.decision) return "Direct Stream";
-  if (typeof session.decision === "object" && "Transcode" in session.decision) {
-    return session.decision.Transcode.tier_name;
-  }
-  return null;
-}
-
 export function Player({
   streamUrl,
   item,
@@ -1967,7 +1957,6 @@ export function Player({
             resolution={resolution}
             sourceHeight={session?.source_height ?? 0}
             maxQuality={maxQuality}
-            streamBadge={item.explore ? "RoPhim" : describeStream(session)}
             streamLevels={item.explore ? levels : undefined}
             quality={item.explore ? level : quality}
             qualityOpen={activeMenu === "quality"}

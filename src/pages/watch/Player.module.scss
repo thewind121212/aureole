@@ -318,16 +318,6 @@
   color: color("text-muted");
 }
 
-.qualityStreamTag {
-  padding: 2px 6px;
-  border-radius: radius("sm");
-  background: rgba(85, 230, 255, 0.14);
-  color: color("glow");
-  font-size: 0.625rem;
-  letter-spacing: 0.03em;
-  text-transform: none;
-}
-
 .qualityList {
   display: grid;
   gap: 2px;

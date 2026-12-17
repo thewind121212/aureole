@@ -537,6 +537,12 @@ export function RoomWatchPage() {
     (sidebarOpen ? 0 : watch.messages.filter((m) => m.id > seenMessageId && m.user_id !== myId).length) +
     (watch.isHost ? watch.pendingRequests.length : 0);
 
+  // What the room is watching, under its name; nothing while the title loads.
+  const nowShowing = !activeMediaId
+    ? (vi ? "Đang chọn phim" : "Choosing a title")
+    : currentItem
+      ? [headline(currentItem), currentItem.episodeCode].filter(Boolean).join(" · ")
+      : null;
   const roomHeading = (
     <div className={styles.roomHeading}>
       {room && (
@@ -546,7 +552,10 @@ export function RoomWatchPage() {
           </span>
         </span>
       )}
-      <h1 className={styles.roomTitle} title={room?.name}>{room?.name ?? (vi ? "Phòng xem chung" : "Watch Room")}</h1>
+      <div className={styles.roomTitles}>
+        <h1 className={styles.roomTitle} title={room?.name}>{room?.name ?? (vi ? "Phòng xem chung" : "Watch Room")}</h1>
+        {nowShowing && <p className={styles.nowShowing} title={nowShowing}>{nowShowing}</p>}
+      </div>
     </div>
   );
   const leaveControl = room && !watch.isHost && (

@@ -35,7 +35,6 @@ interface PlayerOverlaysProps {
   resolution: ResolutionBadge | null;
   sourceHeight: number;
   maxQuality: MaxQuality;
-  streamBadge: string | null;
   streamLevels?: StreamLevel[];
   quality: QualityPreset | number;
   qualityOpen: boolean;
@@ -75,7 +74,6 @@ export function PlayerOverlays({
   resolution,
   sourceHeight,
   maxQuality,
-  streamBadge,
   quality,
   streamLevels,
   qualityOpen,
@@ -171,7 +169,6 @@ export function PlayerOverlays({
                 <PlayerSheet
                   placement={sheet}
                   title={local("Streaming quality")}
-                  aside={streamBadge && local(streamBadge)}
                   onClose={onToggleQuality}
                 >
                   <div className={styles.qualityList} role="menu" aria-label={local("Streaming quality")}>
@@ -202,7 +199,6 @@ export function PlayerOverlays({
                 <div className={styles.qualityPopover} role="menu" aria-label={local("Streaming quality")} data-menu-panel>
                   <div className={styles.qualityHead}>
                     <span>{local("Streaming quality")}</span>
-                    {streamBadge && <span className={styles.qualityStreamTag}>{local(streamBadge)}</span>}
                   </div>
                   <div className={styles.qualityList}>
                     {availableOptions.map((opt) => {
