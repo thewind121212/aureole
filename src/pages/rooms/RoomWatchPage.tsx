@@ -161,6 +161,9 @@ export function RoomWatchPage() {
     [vi],
   );
 
+  const voiceReplacedRef = useRef<() => void>(() => {});
+  const voiceHostMutedRef = useRef<(muted: boolean) => void>(() => {});
+
   const watch = useWatchRoom({
     roomId,
     // A guest's knock already carried the code.
@@ -168,6 +171,8 @@ export function RoomWatchPage() {
     currentUserId: myId,
     onMemberJoined: handleMemberJoinedToast,
     onJoinRequest: handleJoinRequestToast,
+    onVoiceReplaced: () => voiceReplacedRef.current(),
+    onVoiceHostMuted: (muted) => voiceHostMutedRef.current(muted),
   });
 
   const frameRef = useRef<HTMLDivElement>(null);
@@ -207,13 +212,27 @@ export function RoomWatchPage() {
     return () => document.removeEventListener("fullscreenchange", syncFs);
   }, []);
 
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
   const voice = useRoomVoice({
+    roomId,
     members: watch.members,
     myId,
     isHost: watch.isHost,
     isGuest,
+    allowGuestMic: watch.room?.allow_guest_mic ?? true,
+    roomConnected: watch.status === "admitted",
+    wsOpen: watch.wsOpen,
+    selfVoiceResume: watch.selfVoiceResume,
+    clearSelfVoiceResume: watch.clearSelfVoiceResume,
+    sendVoiceJoin: watch.sendVoiceJoin,
+    sendVoiceLeave: watch.sendVoiceLeave,
+    sendVoiceState: watch.sendVoiceState,
+    sendVoiceHostMute: watch.sendVoiceHostMute,
+    videoEl,
     vi,
   });
+  voiceReplacedRef.current = voice.handleServerVoiceReplaced;
+  voiceHostMutedRef.current = voice.handleServerVoiceHostMuted;
   const setVoiceAllowGuestMic = voice.onSetAllowGuestMic;
   const serverAllowGuestMic = watch.room?.allow_guest_mic;
   useEffect(() => {
@@ -923,6 +942,7 @@ export function RoomWatchPage() {
                 expanded={expanded}
                 onExpandedChange={setExpanded}
                 roomSync={roomSync}
+                onVideoElement={setVideoEl}
               />
             ) : !activeMediaId ? (
               <div

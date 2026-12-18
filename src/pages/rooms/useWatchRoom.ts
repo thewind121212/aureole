@@ -112,6 +112,8 @@ export function useWatchRoom({
   const [syncStatus, setSyncStatus] = useState<RoomSyncStatus>("synced");
   const [lastNotice, setLastNotice] = useState<string | null>(null);
   const [reconnecting, setReconnecting] = useState(false);
+  const [socketOpen, setSocketOpen] = useState(false);
+  const [snapshotReady, setSnapshotReady] = useState(false);
   const [myConnectionId, setMyConnectionId] = useState<number | null>(null);
   const [leaderConnectionId, setLeaderConnectionId] = useState<number | null>(null);
   /** Whether the newest playback change came from this very tab (not just this account). */
@@ -232,6 +234,8 @@ export function useWatchRoom({
 
     const closeSocket = () => {
       clearPingTimers();
+      setSocketOpen(false);
+      setSnapshotReady(false);
       const ws = wsRef.current;
       wsRef.current = null;
       if (ws) {
@@ -347,6 +351,7 @@ export function useWatchRoom({
       setMessages(next.messages.slice(-MAX_CHAT_MESSAGES));
       setWaitingRoomName(next.room.name);
       setStatus("admitted");
+      setSnapshotReady(true);
       setErrorMessage(null);
       setReconnecting(false);
     };
@@ -366,6 +371,7 @@ export function useWatchRoom({
           return;
         }
         attempt = 0;
+        setSocketOpen(true);
         setReconnecting(false);
         // 3 rapid NTP probes immediately lock in the minimum-RTT clock offset.
         burstTimers = PING_BURST_DELAYS_MS.map((delay) =>
@@ -629,6 +635,8 @@ export function useWatchRoom({
       ws.onclose = (ev) => {
         clearPingTimers();
         if (wsRef.current === ws) wsRef.current = null;
+        setSocketOpen(false);
+        setSnapshotReady(false);
         if (cancelled || terminal) return;
         // Stop reconnecting on explicit server policy rejections.
         if (ev.code === 4003 || ev.code === 4403) {
@@ -929,6 +937,7 @@ export function useWatchRoom({
 
   return {
     status,
+    wsOpen: socketOpen && snapshotReady && status === "admitted",
     errorMessage,
     waitingRoomName,
     reconnecting,

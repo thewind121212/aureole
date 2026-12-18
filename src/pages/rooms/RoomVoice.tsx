@@ -387,6 +387,23 @@ export function RoomVoiceDock({
               <span className={styles.masterPct}>{masterMuted ? "0%" : `${voice.voiceVolume}%`}</span>
             </div>
 
+            {voice.playbackBlocked && (
+              <button
+                type="button"
+                className={styles.unlockAudioBtn}
+                aria-label={vi ? "Nhấn để bật tiếng thoại" : "Tap to enable voice audio"}
+                title={
+                  vi
+                    ? "Trình duyệt tạm khóa phát âm thanh sau khi tải lại trang"
+                    : "Browser paused audio playback after reload"
+                }
+                onClick={voice.onUnlockPlaybackAudio}
+              >
+                <Volume2 aria-hidden />
+                <span>{vi ? "Nhấn để bật tiếng thoại" : "Tap to enable voice audio"}</span>
+              </button>
+            )}
+
             {voice.inputMode === "ptt" && !micBlocked && (
               <button
                 type="button"
@@ -515,20 +532,22 @@ export function RoomVoiceDock({
 
             <div className={styles.popupDivider} />
 
-            <div className={styles.settingRow}>
-              <div>
-                <div className={styles.settingLabel}>{vi ? "Tự giảm tiếng phim" : "Auto-duck movie"}</div>
-                <div className={styles.dockSub}>{vi ? "Nhỏ tiếng phim khi có người nói" : "Lower movie when people talk"}</div>
+            {voice.autoDuckSupported && (
+              <div className={styles.settingRow}>
+                <div>
+                  <div className={styles.settingLabel}>{vi ? "Tự giảm tiếng phim" : "Auto-duck movie"}</div>
+                  <div className={styles.dockSub}>{vi ? "Nhỏ tiếng phim khi có người nói" : "Lower movie when people talk"}</div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={voice.autoDuck}
+                  aria-label={vi ? "Tự giảm tiếng phim khi có người nói" : "Auto-duck movie when people talk"}
+                  className={styles.switchBtn}
+                  onClick={voice.onToggleAutoDuck}
+                />
               </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={voice.autoDuck}
-                aria-label={vi ? "Tự giảm tiếng phim khi có người nói" : "Auto-duck movie when people talk"}
-                className={styles.switchBtn}
-                onClick={voice.onToggleAutoDuck}
-              />
-            </div>
+            )}
 
             <div className={styles.settingStack}>
               <span className={styles.settingLabel}>{vi ? "Chế độ micro" : "Mic mode"}</span>
@@ -638,15 +657,43 @@ export function RoomFloatingVoice({
           key="float-voice-join"
           type="button"
           className={cx(styles.floatVoiceJoin, styles.popIn)}
+          disabled={voice.joinState === "connecting"}
           onClick={voice.onJoin}
           title={vi ? "Tham gia kênh thoại" : "Join voice chat"}
         >
-          <Headphones aria-hidden />
-          <span>{vi ? "Vào thoại" : "Join voice"}</span>
-          {inVoiceMembers.length > 0 && <span className={styles.floatCountDot}>{inVoiceMembers.length}</span>}
+          {voice.joinState === "connecting" ? (
+            <>
+              <Loader2 className={styles.spinner} aria-hidden />
+              <span>{vi ? "Đang nối…" : "Joining…"}</span>
+            </>
+          ) : (
+            <>
+              <Headphones aria-hidden />
+              <span>{vi ? "Vào thoại" : "Join voice"}</span>
+              {inVoiceMembers.length > 0 && <span className={styles.floatCountDot}>{inVoiceMembers.length}</span>}
+            </>
+          )}
         </button>
       ) : (
-        <div key="float-voice-live" className={cx(styles.floatVoicePill, styles.popIn)}>
+        <>
+          {voice.playbackBlocked && (
+            <button
+              key="float-voice-unlock"
+              type="button"
+              className={cx(styles.floatUnlockAudioBtn, styles.popIn)}
+              aria-label={vi ? "Nhấn để bật tiếng thoại" : "Tap to enable voice audio"}
+              title={
+                vi
+                  ? "Trình duyệt tạm khóa phát âm thanh sau khi tải lại trang"
+                  : "Browser paused audio playback after reload"
+              }
+              onClick={voice.onUnlockPlaybackAudio}
+            >
+              <Volume2 aria-hidden />
+              <span>{vi ? "Nhấn để bật tiếng thoại" : "Tap to enable voice audio"}</span>
+            </button>
+          )}
+          <div key="float-voice-live" className={cx(styles.floatVoicePill, styles.popIn)}>
           <div className={styles.floatSpeakerChip}>
             {activeSpeaker ? (
               <>
@@ -699,6 +746,7 @@ export function RoomFloatingVoice({
             <PhoneOff aria-hidden />
           </button>
         </div>
+        </>
       )}
 
       <button

@@ -120,6 +120,8 @@ export interface PlayerProps {
   mini?: boolean;
   /** Optional Watch Room playback synchronization bridge. Solo playback leaves this undefined. */
   roomSync?: RoomSyncBridge;
+  /** Optional observer receiving the mounted `<video>` element (used for voice auto-ducking). */
+  onVideoElement?: (video: HTMLVideoElement | null) => void;
 }
 
 function awaitingStart(rs: RoomSyncBridge): boolean {
@@ -223,6 +225,7 @@ export function Player({
   onExpandedChange,
   mini = false,
   roomSync,
+  onVideoElement,
 }: PlayerProps) {
   const local = useLabel();
   const roomSyncRef = useRef(roomSync);
@@ -285,6 +288,12 @@ export function Player({
   const translateJob = findTranslateJob(activity?.subtitle_translate, item.id);
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const onVideoElementRef = useRef(onVideoElement);
+  onVideoElementRef.current = onVideoElement;
+  useEffect(() => {
+    onVideoElementRef.current?.(videoRef.current);
+    return () => onVideoElementRef.current?.(null);
+  }, []);
   const freezeRef = useRef<HTMLCanvasElement>(null);
   const freezeReadyRef = useRef(false);
   const freezeClearRaf = useRef<number | undefined>(undefined);
