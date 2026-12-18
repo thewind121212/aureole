@@ -54,6 +54,7 @@ import type {
   UpdateRoomRequest,
   UserId,
   UserResponse,
+  VoiceTokenResponse,
 } from "./types";
 
 /**
@@ -238,4 +239,6 @@ export interface AureoleApi {
   kickRoomMember(roomId: string, userId: UserId): Promise<void>;
   /** POST /api/rooms/{id}/host */
   transferRoomHost(roomId: string, userId: UserId): Promise<RoomView>;
+  /** POST /api/rooms/{id}/voice/token: short-lived LiveKit join token for voice chat. */
+  roomVoiceToken(roomId: string): Promise<VoiceTokenResponse>;
 }

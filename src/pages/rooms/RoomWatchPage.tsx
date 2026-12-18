@@ -214,6 +214,13 @@ export function RoomWatchPage() {
     isGuest,
     vi,
   });
+  const setVoiceAllowGuestMic = voice.onSetAllowGuestMic;
+  const serverAllowGuestMic = watch.room?.allow_guest_mic;
+  useEffect(() => {
+    if (serverAllowGuestMic !== undefined) {
+      setVoiceAllowGuestMic(serverAllowGuestMic);
+    }
+  }, [serverAllowGuestMic, setVoiceAllowGuestMic]);
   // Inside Zalo nothing plays until the viewer picks Safari or Zalo: Zalo forces full screen.
   const [askSafari, setAskSafari] = useState(() => fullScreenOnlyBrowser && !stayedInApp());
   // Room settings are the host's; a guest from the link only chats.
@@ -465,8 +472,7 @@ export function RoomWatchPage() {
     setBusyAction(true);
     setRoomActionMsg(null);
     try {
-      const updated = await api.updateRoom(roomId, patch);
-      watch.setRoom(updated);
+      await watch.updateSettings(patch);
       setRoomActionMsg({
         ok: true,
         text: vi ? "Đã lưu cài đặt phòng." : "Room settings saved.",
@@ -793,7 +799,7 @@ export function RoomWatchPage() {
     setDraftName(room.name);
     setDraftVisibility(room.visibility);
     setDraftGuestControl(room.allow_guest_control);
-    setDraftGuestMic(voice.allowGuestMic);
+    setDraftGuestMic(room.allow_guest_mic);
     setDraftNewHostId("");
     setRoomActionMsg(null);
     setEditingRoom(true);
@@ -813,17 +819,14 @@ export function RoomWatchPage() {
     if (trimmed !== room.name) patch.name = trimmed;
     if (draftVisibility !== room.visibility) patch.visibility = draftVisibility;
     if (draftGuestControl !== room.allow_guest_control) patch.allow_guest_control = draftGuestControl;
+    if (draftGuestMic !== room.allow_guest_mic) patch.allow_guest_mic = draftGuestMic;
     const hasPatch = Object.keys(patch).length > 0;
-    const guestMicChanged = draftGuestMic !== voice.allowGuestMic;
     const nextHost = transferableMembers.find((m) => String(m.user_id) === draftNewHostId);
 
     const runSave = async (transferUserId?: UserId) => {
       if (hasPatch) {
         const ok = await handlePatchSettings(patch);
         if (!ok) return;
-      }
-      if (guestMicChanged) {
-        voice.onSetAllowGuestMic(draftGuestMic);
       }
       if (transferUserId !== undefined) {
         await handleTransferHost(transferUserId);
@@ -844,7 +847,7 @@ export function RoomWatchPage() {
       return;
     }
 
-    if (!hasPatch && !guestMicChanged) {
+    if (!hasPatch) {
       setEditingRoom(false);
       return;
     }

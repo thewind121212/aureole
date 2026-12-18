@@ -477,7 +477,9 @@ export type ErrorCode =
   | "room_declined"
   | "rate_limited"
   | "pending_approval"
-  | "not_implemented";
+  | "not_implemented"
+  | "voice_unavailable"
+  | "voice_error";
 
 export interface ErrorBody {
   error: string;
@@ -848,9 +850,21 @@ export type RoomAccessState =
   | "kicked"
   | "closed";
 
-export interface RoomVoiceState {
+export interface VoiceParticipantState {
   joined: boolean;
   muted: boolean;
+  deafened: boolean;
+  listen_only: boolean;
+  host_muted: boolean;
+}
+
+export type RoomVoiceState = VoiceParticipantState;
+
+export interface VoiceTokenResponse {
+  url: string;
+  token: string;
+  can_publish: boolean;
+  expires_in_secs: number;
 }
 
 export interface RoomParticipant {
@@ -896,6 +910,7 @@ export interface RoomListItem {
   visibility: RoomVisibility;
   require_approval: boolean;
   allow_guest_control: boolean;
+  allow_guest_mic: boolean;
   media_id: MediaId;
   paused: boolean;
   viewer_count: number;
@@ -914,6 +929,7 @@ export interface RoomView {
   visibility: RoomVisibility;
   require_approval: boolean;
   allow_guest_control: boolean;
+  allow_guest_mic: boolean;
   media_id: MediaId;
   paused: boolean;
   position_secs: number;
@@ -932,6 +948,7 @@ export interface CreateRoomRequest {
   visibility: RoomVisibility;
   require_approval?: boolean;
   allow_guest_control?: boolean;
+  allow_guest_mic?: boolean;
   invite_user_ids?: UserId[];
   position_secs?: number;
 }
@@ -941,6 +958,7 @@ export interface UpdateRoomRequest {
   visibility?: RoomVisibility;
   require_approval?: boolean;
   allow_guest_control?: boolean;
+  allow_guest_mic?: boolean;
 }
 
 export interface JoinRoomResponse {
@@ -995,6 +1013,8 @@ export interface RoomSnapshot {
   leader_connection_id?: number | null;
   /** When the server process started; a change across reconnects means it restarted. */
   server_started_ms?: number;
+  /** Present when this socket reconnected within the voice rejoin grace window. */
+  self_voice_resume?: VoiceParticipantState | null;
 }
 
 /** Room invite not yet accepted, for the app-wide badge. */
@@ -1045,6 +1065,10 @@ export type RoomClientMessage =
   | { v: 1; type: "playback.media"; media_id: MediaId; position_secs: number }
   | { v: 1; type: "chat.send"; text: string }
   | { v: 1; type: "reaction.send"; emoji: string }
+  | { v: 1; type: "voice.join"; muted: boolean; deafened: boolean; listen_only: boolean }
+  | { v: 1; type: "voice.leave" }
+  | { v: 1; type: "voice.state"; muted: boolean; deafened: boolean; listen_only: boolean }
+  | { v: 1; type: "voice.host_mute"; target_user_id: UserId; muted: boolean }
   | { v: 1; type: "voice.signal"; to_user_id: UserId; kind: string; payload: unknown };
 
 export type RoomServerEvent =
@@ -1080,11 +1104,15 @@ export type RoomServerEvent =
       visibility: RoomVisibility;
       require_approval: boolean;
       allow_guest_control: boolean;
+      allow_guest_mic: boolean;
       host_user_id: UserId;
     }
   | { v: 1; type: "chat.message"; message: RoomChatMessage }
   | { v: 1; type: "playback.pause_requested"; username: string }
   | { v: 1; type: "reaction.burst"; user_id: UserId; username: string; emoji: string }
+  | { v: 1; type: "voice.replaced" }
+  | { v: 1; type: "voice.host_muted"; muted: boolean }
+  | { v: 1; type: "voice.resume"; voice: VoiceParticipantState }
   | { v: 1; type: "voice.signal"; from_user_id: UserId; to_user_id: UserId; kind: string; payload: unknown }
   | { v: 1; type: "pong"; client_ms: number; server_ms: number }
   | { v: 1; type: "error"; code: string; message: string };

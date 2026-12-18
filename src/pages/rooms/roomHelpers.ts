@@ -155,6 +155,8 @@ const roomErrors: Record<string, string> = {
   invalid_input: "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
   name_taken: "Tên này đã có người dùng. Hãy chọn tên khác.",
   not_implemented: "Tính năng này chưa được hỗ trợ.",
+  voice_unavailable: "Kênh thoại chưa được bật trên máy chủ.",
+  voice_error: "Không thể kết nối kênh thoại. Vui lòng thử lại.",
   internal: "Máy chủ gặp lỗi. Vui lòng thử lại sau.",
 };
 

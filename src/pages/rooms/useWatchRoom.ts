@@ -11,7 +11,9 @@ import {
   type RoomServerEvent,
   type RoomSnapshot,
   type RoomView,
+  type UpdateRoomRequest,
   type UserId,
+  type VoiceParticipantState,
 } from "@/api";
 import { useLanguage } from "@/app/Language";
 import { stutterOnRateChange } from "@/components/player/iphone";
@@ -54,6 +56,8 @@ export interface WatchRoomOptions {
   currentUserId?: UserId | null;
   onMemberJoined?: (member: RoomParticipant) => void;
   onJoinRequest?: (request: PendingJoinRequest) => void;
+  onVoiceReplaced?: () => void;
+  onVoiceHostMuted?: (muted: boolean) => void;
   onVoiceSignal?: (signal: {
     from_user_id: UserId;
     to_user_id: UserId;
@@ -86,6 +90,8 @@ export function useWatchRoom({
   currentUserId,
   onMemberJoined,
   onJoinRequest,
+  onVoiceReplaced,
+  onVoiceHostMuted,
   onVoiceSignal,
 }: WatchRoomOptions) {
   const [status, setStatus] = useState<WatchRoomStatus>("connecting");
@@ -113,6 +119,7 @@ export function useWatchRoom({
   const [hostOnlineWhileWaiting, setHostOnlineWhileWaiting] = useState<boolean | null>(null);
   /** Chat lines the server never echoed, handed back to the input box. */
   const [unsentChat, setUnsentChat] = useState<{ text: string; nonce: number } | null>(null);
+  const [selfVoiceResume, setSelfVoiceResume] = useState<VoiceParticipantState | null>(null);
 
   const [syncController] = useState(() => new SyncController({ steady: stutterOnRateChange }));
   const syncControllerRef = useRef<SyncController>(syncController);
@@ -129,6 +136,10 @@ export function useWatchRoom({
   onMemberJoinedRef.current = onMemberJoined;
   const onJoinRequestRef = useRef(onJoinRequest);
   onJoinRequestRef.current = onJoinRequest;
+  const onVoiceReplacedRef = useRef(onVoiceReplaced);
+  onVoiceReplacedRef.current = onVoiceReplaced;
+  const onVoiceHostMutedRef = useRef(onVoiceHostMuted);
+  onVoiceHostMutedRef.current = onVoiceHostMuted;
   const onVoiceSignalRef = useRef(onVoiceSignal);
   onVoiceSignalRef.current = onVoiceSignal;
 
@@ -329,6 +340,7 @@ export function useWatchRoom({
       handBackChat(pendingChatRef.current.takeAll());
       setSnapshot(next);
       setRoom(next.room);
+      setSelfVoiceResume(next.self_voice_resume ?? null);
       membersRef.current = next.members;
       setMembers(next.members);
       setPendingRequests(next.pending_requests);
@@ -398,6 +410,7 @@ export function useWatchRoom({
           }
           case "room.declined": {
             terminal = true;
+            setSelfVoiceResume(null);
             setStatus("declined");
             setReconnecting(false);
             closeSocket();
@@ -405,6 +418,7 @@ export function useWatchRoom({
           }
           case "room.kicked": {
             terminal = true;
+            setSelfVoiceResume(null);
             setStatus("kicked");
             setReconnecting(false);
             closeSocket();
@@ -412,6 +426,7 @@ export function useWatchRoom({
           }
           case "room.closed": {
             terminal = true;
+            setSelfVoiceResume(null);
             setStatus("closed");
             setReconnecting(false);
             closeSocket();
@@ -516,6 +531,7 @@ export function useWatchRoom({
                 visibility: parsed.visibility,
                 require_approval: parsed.require_approval,
                 allow_guest_control: parsed.allow_guest_control,
+                allow_guest_mic: parsed.allow_guest_mic,
                 host_user_id: parsed.host_user_id,
                 host_name: newHost ? newHost.username : prev.host_name,
               };
@@ -555,6 +571,19 @@ export function useWatchRoom({
               setReactions((prev) => prev.filter((r) => r.id !== rid));
             }, REACTION_TTL_MS);
             reactionTimersRef.current.set(rid, timer);
+            break;
+          }
+          case "voice.replaced": {
+            setSelfVoiceResume(null);
+            onVoiceReplacedRef.current?.();
+            break;
+          }
+          case "voice.host_muted": {
+            onVoiceHostMutedRef.current?.(parsed.muted);
+            break;
+          }
+          case "voice.resume": {
+            setSelfVoiceResume(parsed.voice);
             break;
           }
           case "voice.signal": {
@@ -711,6 +740,7 @@ export function useWatchRoom({
     setStatus("connecting");
     setErrorMessage(null);
     setReconnecting(false);
+    setSelfVoiceResume(null);
     clockEstimatorRef.current.reset();
     syncControllerRef.current.reset(null);
     void connectWithPreflight();
@@ -825,6 +855,65 @@ export function useWatchRoom({
     [sendFrame],
   );
 
+  const clearSelfVoiceResume = useCallback(() => {
+    setSelfVoiceResume(null);
+  }, []);
+
+  const sendVoiceJoin = useCallback(
+    (state: { muted: boolean; deafened: boolean; listen_only: boolean }): boolean => {
+      const sent = sendFrame({
+        v: 1,
+        type: "voice.join",
+        muted: state.muted,
+        deafened: state.deafened,
+        listen_only: state.listen_only,
+      });
+      if (sent) setSelfVoiceResume(null);
+      return sent;
+    },
+    [sendFrame],
+  );
+
+  const sendVoiceLeave = useCallback((): boolean => {
+    const sent = sendFrame({ v: 1, type: "voice.leave" });
+    if (sent) setSelfVoiceResume(null);
+    return sent;
+  }, [sendFrame]);
+
+  const sendVoiceState = useCallback(
+    (state: { muted: boolean; deafened: boolean; listen_only: boolean }): boolean => {
+      return sendFrame({
+        v: 1,
+        type: "voice.state",
+        muted: state.muted,
+        deafened: state.deafened,
+        listen_only: state.listen_only,
+      });
+    },
+    [sendFrame],
+  );
+
+  const sendVoiceHostMute = useCallback(
+    (targetUserId: UserId, muted: boolean): boolean => {
+      return sendFrame({
+        v: 1,
+        type: "voice.host_mute",
+        target_user_id: targetUserId,
+        muted,
+      });
+    },
+    [sendFrame],
+  );
+
+  const updateSettings = useCallback(
+    async (patch: UpdateRoomRequest): Promise<RoomView> => {
+      const updated = await api.updateRoom(roomId, patch);
+      setRoom(updated);
+      return updated;
+    },
+    [roomId],
+  );
+
   const isHost = Boolean(room && currentUserId != null && room.host_user_id === currentUserId);
   // A link guest (negative id, no account) never drives playback, whatever the room allows.
   const isLinkGuest = currentUserId != null && currentUserId < 0;
@@ -854,6 +943,8 @@ export function useWatchRoom({
     hostOnlineWhileWaiting,
     hostPresent,
     unsentChat,
+    selfVoiceResume,
+    clearSelfVoiceResume,
     members,
     pendingRequests,
     messages,
@@ -869,6 +960,7 @@ export function useWatchRoom({
     pushNotice,
     syncController: syncControllerRef.current,
     clockEstimator: clockEstimatorRef.current,
+    updateSettings,
     sendReady,
     sendPlay,
     sendPause,
@@ -879,6 +971,10 @@ export function useWatchRoom({
     sendChangeMedia,
     sendChat,
     sendReaction,
+    sendVoiceJoin,
+    sendVoiceLeave,
+    sendVoiceState,
+    sendVoiceHostMute,
     sendVoiceSignal,
   };
 }

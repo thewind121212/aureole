@@ -47,6 +47,7 @@ import type {
   TranslateJobSnapshot,
   Permissions,
   UserResponse,
+  VoiceTokenResponse,
 } from "./types";
 
 const id = encodeURIComponent;
@@ -236,4 +237,6 @@ export const httpApi: AureoleApi = {
     apiFetch<void>(`/api/rooms/${id(roomId)}/members/${userId}/kick`, { method: "POST" }),
   transferRoomHost: (roomId, userId) =>
     apiFetch<RoomView>(`/api/rooms/${id(roomId)}/host`, { method: "POST", json: { user_id: userId } }),
+  roomVoiceToken: (roomId) =>
+    apiFetch<VoiceTokenResponse>(`/api/rooms/${id(roomId)}/voice/token`, { method: "POST" }),
 };
