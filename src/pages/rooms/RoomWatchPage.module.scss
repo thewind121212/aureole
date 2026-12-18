@@ -59,6 +59,43 @@
   background: color-mix(in srgb, #{color("danger")} 14%, transparent);
 }
 
+.shareAction {
+  @include reset-button;
+  @include focus-ring;
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(149, 101, 248, 0.42);
+  background: color-mix(in srgb, #{color("accent")} 16%, rgba(255, 255, 255, 0.04));
+  color: #f3eeff;
+  font-size: font-size("xs");
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  @include transition(color, background-color, border-color, box-shadow);
+  @include touch-target;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    color: color("glow");
+    flex: none;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, #{color("accent")} 28%, rgba(255, 255, 255, 0.06));
+    border-color: rgba(169, 132, 255, 0.72);
+    color: #fff;
+    box-shadow: 0 0 16px rgba(149, 101, 248, 0.24);
+  }
+}
+
 .roomHeading {
   flex: 1 1 auto;
   display: flex;
@@ -189,6 +226,129 @@
   }
 }
 
+// Twitch-style Fullscreen: video + sidebar stay together inside fullscreen so
+// users can chat, collapse/expand sidebar, and toggle voice without exiting.
+.workspaceExpanded {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: z("overlay");
+  background: #000;
+}
+
+.workspaceFullscreen,
+.workspace:fullscreen {
+  background: #000;
+  overflow-x: clip;
+
+  @include respond("md") {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: minmax(0, 1fr);
+    transition: grid-template-columns $spring-panel-duration $ease-spring;
+    transition: grid-template-columns $spring-panel-duration $spring-panel;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  .stageColumn {
+    height: 100%;
+    min-height: 0;
+    justify-content: center;
+  }
+
+  .playerFrame {
+    @include respond("md") {
+      flex: 1 1 auto;
+      height: 100%;
+      max-height: 100dvh;
+      aspect-ratio: auto;
+      margin-block: 0;
+      border-radius: 0;
+    }
+  }
+
+  .sidebar {
+    @include respond("md") {
+      height: 100dvh;
+      max-height: 100dvh;
+      min-width: 340px;
+      border-top: 0;
+      border-left: 1px solid color("border");
+      background: rgba(11, 12, 18, 0.96);
+      backdrop-filter: blur(20px);
+    }
+  }
+
+  .sidebarClosed {
+    @include respond("md") {
+      display: flex;
+      visibility: hidden;
+      transition: visibility 0s linear $spring-panel-duration;
+    }
+  }
+
+  &.workspaceFull {
+    @include respond("md") {
+      grid-template-columns: minmax(0, 1fr) 0px;
+    }
+  }
+
+  @include respond-below("md") {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+
+    .playerFrame {
+      aspect-ratio: 16 / 9;
+      flex: none;
+      max-height: 55dvh;
+      margin-block: 0;
+    }
+
+    .sidebar {
+      height: auto;
+      min-height: 0;
+    }
+
+    &.workspaceFull {
+      grid-template-rows: minmax(0, 1fr);
+
+      .playerFrame {
+        flex: 1 1 auto;
+        height: 100%;
+        max-height: none;
+        aspect-ratio: auto;
+      }
+    }
+  }
+
+  @include sideways {
+    grid-template-columns: minmax(0, 1fr) clamp(250px, 34vw, 320px);
+    grid-template-rows: minmax(0, 1fr);
+
+    .playerFrame {
+      flex: 1 1 auto;
+      height: 100%;
+      max-height: 100dvh;
+      aspect-ratio: auto;
+      margin-block: 0;
+    }
+
+    .sidebar {
+      height: 100dvh;
+      max-height: 100dvh;
+      border-top: 0;
+      border-left: 1px solid color("border");
+    }
+
+    &.workspaceFull {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
 .stageColumn {
   display: flex;
   flex-direction: column;
@@ -244,80 +404,105 @@
   inset: 0;
   container-type: size;
   display: grid;
-  justify-items: center;
-  align-items: end;
+  place-items: center;
+  padding: space(5);
   overflow: hidden;
-}
-
-.standbyStage > .standbyBg {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-
-  // Leave space below the original rings for the picker on short screens.
-  @container (max-height: 320px) {
-    > svg {
-      max-width: 200cqh;
-      margin-inline: auto;
-      transform: translateY(-6cqh);
-    }
-  }
-
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at 50% 50%, rgba(7, 8, 11, 0.25), rgba(7, 8, 11, 0.72));
-  }
 }
 
 .standbyControls {
   position: relative;
-  margin-bottom: clamp(10px, 7cqh, 64px);
-  max-width: 90cqw;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
   text-align: center;
+  gap: 14px;
+  max-width: min(440px, 100%);
+}
+
+.standbyPill {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  padding: 6px 14px;
+  border-radius: radius("pill");
+  background: rgba(8, 10, 16, 0.56);
+  backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--room-accent, #38e8b0) 42%, rgba(255, 255, 255, 0.12));
+  color: color("text");
+  font-size: font-size("xs");
+  font-weight: 600;
+  max-width: 100%;
+  @include line-clamp(1);
+}
+
+.standbyPillDot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--room-accent, #38e8b0);
+  box-shadow: 0 0 10px var(--room-accent, #38e8b0);
+}
+
+.standbyActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
 }
 
 .waitingForHost {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: space(2);
-  min-height: clamp(44px, 8cqh, 56px);
-  font-size: clamp(0.8125rem, 1.7cqw, 1rem);
-  font-weight: 500;
-  color: color-mix(in srgb, color("text") 80%, color("accent-hover"));
+  gap: 10px;
+  padding: space(3) space(5);
+  border-radius: radius("pill");
+  background: rgba(8, 10, 16, 0.62);
+  backdrop-filter: blur(14px);
+  border: 1px solid color-mix(in srgb, var(--room-accent, #38e8b0) 36%, rgba(255, 255, 255, 0.12));
+  font-size: font-size("sm");
+  font-weight: 600;
+  color: color("text");
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
 }
 
-.waitingDots {
+.ambientDots {
   display: inline-flex;
   gap: space(1);
 
   span {
-    width: 5px;
-    height: 5px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
-    background: color("glow");
+    background: var(--room-accent, #38e8b0);
 
     @media (prefers-reduced-motion: no-preference) {
-      animation: waitingPulse 1.6s ease-in-out infinite;
+      animation: waitingPulse 1.5s ease-in-out infinite;
     }
   }
 
   span:nth-child(2) {
-    background: color-mix(in srgb, color("glow"), color("accent-hover"));
-    animation-delay: 160ms;
+    animation-delay: 180ms;
   }
 
   span:last-child {
-    background: color("accent-hover");
-    animation-delay: 320ms;
+    animation-delay: 360ms;
   }
 }
 
 @keyframes waitingPulse {
-  0%, 60%, 100% { opacity: 0.35; }
-  30% { opacity: 1; }
+  0%,
+  60%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.85);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
 }
 
 .standbyText {
@@ -505,6 +690,54 @@
   @include handle-on-side-seam;
 }
 
+// On phones (portrait or sideways), hide the sidebar toggle pill so chat stays accessible cleanly.
+@media (max-width: 767.98px), (orientation: landscape) and (max-height: 540px) {
+  .panelHandle {
+    display: none;
+  }
+}
+
+// YouTube-style room title & host strip below the player on phone portrait.
+.mobileRoomMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding: space(3) space(4);
+  background: color("bg");
+  border-top: 1px solid color("border");
+  border-bottom: 1px solid color("border");
+}
+
+.mobileRoomCopy {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.mobileRoomTitle {
+  @include heading("md", 700);
+  margin: 0;
+  line-height: 1.25;
+  color: color("text");
+  @include line-clamp(2);
+}
+
+.mobileRoomSub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: font-size("xs");
+  line-height: 1.3;
+  color: color("text-muted");
+}
+
+.mobileRoomShowing {
+  color: color-mix(in srgb, #{color("glow")} 88%, transparent);
+  font-weight: 500;
+}
+
 // ---------------------------------------------------------------- sidebar
 
 .hostAway {
@@ -581,9 +814,9 @@
 }
 
 .tabBar {
+  position: relative;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: auto;
+  grid-template-columns: repeat(var(--tab-count, 3), minmax(0, 1fr));
   border-bottom: 1px solid color("border");
   background: color("surface-raised");
 }
@@ -591,6 +824,8 @@
 .tabBtn {
   @include reset-button;
   @include focus-ring(-2px);
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -599,12 +834,12 @@
   font-size: font-size("xs");
   font-weight: 600;
   color: color("text-muted");
-  border-bottom: 2px solid transparent;
-  @include transition(color, border-color, background-color);
+  @include transition(color, background-color);
 
   svg {
     width: 14px;
     height: 14px;
+    @include transition(transform, color);
   }
 
   &:hover {
@@ -615,8 +850,67 @@
 
 .tabBtnActive {
   color: color("text");
-  border-bottom-color: color("accent");
-  background: color("surface");
+
+  svg {
+    color: color("accent-hover");
+    transform: scale(1.08);
+  }
+}
+
+.tabIndicator {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2.5px;
+  width: calc(100% / var(--tab-count, 3));
+  border-radius: radius("pill") radius("pill") 0 0;
+  background: gradient("accent");
+  box-shadow: 0 0 12px rgba(149, 101, 248, 0.65);
+  transform: translateX(calc(var(--tab-index, 0) * 100%));
+  transition: transform 280ms $ease-spring;
+  pointer-events: none;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+@keyframes tabSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tabSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tabEnterRight {
+  animation: tabSlideFromRight 240ms $ease-out both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.tabEnterLeft {
+  animation: tabSlideFromLeft 240ms $ease-out both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 .panelBody {
@@ -630,10 +924,14 @@
 .chatLog {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: space(4);
+  padding: space(3) space(3) 14px;
   display: flex;
   flex-direction: column;
-  gap: space(3);
+  gap: space(1);
+  background:
+    radial-gradient(circle at 20% 15%, rgba(149, 101, 248, 0.06), transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(85, 230, 255, 0.05), transparent 45%),
+    color("bg");
 }
 
 .chatEmpty {
@@ -645,58 +943,160 @@
   line-height: 1.5;
 }
 
-.chatMsg {
+.chatRow {
+  display: flex;
+  align-items: flex-end;
+  gap: space(2);
+  max-width: 100%;
+}
+
+.chatRowNew {
+  margin-top: space(2);
+}
+
+.chatRowOwn {
+  justify-content: flex-end;
+}
+
+.chatAvatarSlot {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.chatAvatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   display: grid;
-  gap: 3px;
-  padding: space(2) space(3);
-  border-radius: radius("lg");
-  background: color("surface-raised");
-  border: 1px solid color("border");
+  place-items: center;
+  color: color("bg-deep");
+  font-family: font("display");
+  font-size: font-size("xs");
+  font-weight: 800;
+  user-select: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
-.chatMsgOwn {
-  border-color: color("accent");
-  background: color("accent-soft");
-}
-
-// A message that just came in pops in like a Tavarian chat bubble.
-.chatMsgPop {
-  transform-origin: bottom left;
-  animation: chatPop $spring-pop-duration $ease-spring backwards;
-  animation: chatPop $spring-pop-duration $spring-pop backwards;
-
-  &.chatMsgOwn {
-    transform-origin: bottom right;
-  }
+.chatAvatarPop {
+  animation: chatAvatarPop 300ms $ease-spring both;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
 }
 
-@keyframes chatPop {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.9);
+.chatBubble {
+  position: relative;
+  max-width: 82%;
+  padding: space(2) space(3) 7px;
+  border-radius: 16px 16px 16px 5px;
+  background: color("surface-raised");
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: color("text");
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+}
+
+.chatBubbleGrouped {
+  border-top-left-radius: 7px;
+}
+
+.chatBubbleOwn {
+  border-radius: 16px 16px 5px 16px;
+  background: linear-gradient(135deg, #6d46e8, #{color("accent")});
+  border-color: rgba(196, 175, 255, 0.28);
+  color: #fff;
+
+  &.chatBubbleGrouped {
+    border-top-left-radius: 16px;
+    border-top-right-radius: 7px;
   }
 
-  to {
-    opacity: 1;
-    transform: none;
+  .chatTime {
+    color: rgba(255, 255, 255, 0.76);
   }
 }
 
-.chatMeta {
+.chatBubblePopIn {
+  transform-origin: bottom left;
+  animation: chatPopInLeft $spring-pop-duration $ease-spring both;
+  animation-timing-function: $spring-pop;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.chatBubblePopOwn {
+  transform-origin: bottom right;
+  animation: chatPopInRight $spring-pop-duration $ease-spring both;
+  animation-timing-function: $spring-pop;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes chatPopInLeft {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 10px, 0) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes chatPopInRight {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, 12px, 0) scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes chatAvatarPop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tgSendKick {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(0.88) rotate(-10deg);
+  }
+  70% {
+    transform: scale(1.1) rotate(6deg);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.chatSender {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: space(2);
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
 }
 
 .chatAuthor {
   font-size: font-size("xs");
   font-weight: 700;
   color: color("glow");
+  line-height: 1.2;
 }
 
 // Joined from the link without an account: anyone can type any name.
@@ -704,25 +1104,32 @@
   flex: none;
   padding: 0 6px;
   border-radius: radius("pill");
-  border: 1px solid color("border-strong");
-  color: color("text-muted");
-  font-size: font-size("2xs");
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.74);
+  font-size: 10px;
   font-weight: 600;
-  line-height: 1.6;
+  line-height: 1.5;
   text-transform: lowercase;
 }
 
 .chatTime {
-  font-size: font-size("2xs");
-  color: color("text-subtle");
+  float: right;
+  margin: 4px 0 -2px 10px;
+  font-size: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.5);
+  user-select: none;
 }
 
 .chatText {
   margin: 0;
   font-size: font-size("sm");
-  color: color("text");
+  color: inherit;
   word-break: break-word;
-  line-height: 1.4;
+  white-space: pre-wrap;
+  line-height: 1.42;
 }
 
 .reactionBar {
@@ -760,12 +1167,79 @@
   }
 }
 
-.chatForm {
+.tgComposer {
   display: flex;
+  align-items: center;
   gap: space(2);
-  padding: space(3);
+  padding: space(2) 10px;
   border-top: 1px solid color("border");
   background: color("bg");
+}
+
+.tgInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: space(2) 14px;
+  border-radius: radius("pill");
+  border: 1px solid color("border-strong");
+  background: color("surface");
+  color: color("text");
+  font-size: font-size("sm");
+  font-family: font("body");
+  @include focus-ring(0px);
+  @include transition(border-color, background-color);
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  &:focus {
+    border-color: color("accent");
+    background: color("surface-raised");
+  }
+}
+
+.tgSend {
+  @include reset-button;
+  @include focus-ring;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: linear-gradient(135deg, #6d46e8, #{color("accent")});
+  color: #fff;
+  @include transition(transform, opacity);
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  &:hover:not(:disabled) {
+    transform: scale(1.06);
+  }
+
+  &:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  @media (pointer: coarse) {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.tgSendKick {
+  animation: tgSendKick 300ms $ease-spring;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 .chatInput {
@@ -842,12 +1316,124 @@
   min-width: 0;
 }
 
-.onlineDot {
-  width: 8px;
-  height: 8px;
+.roleFrame {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 2px;
   border-radius: 50%;
-  background: color("success");
-  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.roleFrameInner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font-family: font("display");
+  font-size: font-size("sm");
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #6d46e8, #{color("accent")});
+}
+
+.roleFrameHost {
+  border-color: transparent;
+  background: linear-gradient(145deg, #fff2b9, #{color("warning")} 50%, #ffe397);
+  box-shadow: 0 0 12px rgba(245, 180, 83, 0.24);
+
+  .roleFrameInner {
+    border: 1.5px solid color("bg-deep");
+  }
+}
+
+.roleHostPip {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: color("warning");
+  border: 1.5px solid color("bg");
+  color: color("text-inverse");
+  display: inline-grid;
+  place-items: center;
+
+  svg {
+    width: 9px;
+    height: 9px;
+  }
+}
+
+.roleFrameMember {
+  border-color: rgba(149, 101, 248, 0.72);
+  background: color("accent-soft");
+}
+
+.roleFrameSpeaking {
+  box-shadow: 0 0 0 2.5px #38e8b0, 0 0 14px rgba(56, 232, 176, 0.55);
+}
+
+.voicePipLive,
+.voicePipMuted,
+.voicePipListen {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+
+  svg {
+    width: 9px;
+    height: 9px;
+  }
+}
+
+.voicePipLive {
+  background: #0d2620;
+  border: 1.5px solid #38e8b0;
+  color: #38e8b0;
+}
+
+.voicePipMuted {
+  background: #231117;
+  border: 1.5px solid color("danger");
+  color: color("danger");
+}
+
+.voicePipListen {
+  background: #241d0f;
+  border: 1.5px solid color("warning");
+  color: color("warning");
+}
+
+.roleFrameGuest {
+  border-style: dashed;
+  border-color: rgba(85, 230, 255, 0.65);
+  background: rgba(85, 230, 255, 0.08);
+
+  .roleFrameInner {
+    background: color("glow-soft");
+    color: color("glow");
+    font-size: font-size("xs");
+    font-weight: 800;
+  }
+}
+
+.memberCopy {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
 }
 
 .memberName {
@@ -857,63 +1443,539 @@
   @include line-clamp(1);
 }
 
-.voiceSlot {
-  display: inline-flex;
-  align-items: center;
-  color: color("text-subtle");
-  flex-shrink: 0;
-
-  svg {
-    width: 13px;
-    height: 13px;
-  }
+.memberRoleSub {
+  font-size: font-size("2xs");
+  font-weight: 500;
+  color: color("text-muted");
+  line-height: 1.2;
 }
 
-.memberActions > button:not(.miniIconBtn) {
-  padding-inline: space(2);
-  gap: space(1);
+.memberRoleSubHost {
+  color: color-mix(in srgb, #{color("warning")} 88%, #fff);
+}
+
+.memberRoleSubGuest {
+  color: color-mix(in srgb, #{color("glow")} 82%, transparent);
 }
 
 .memberActions {
   display: flex;
   align-items: center;
-  gap: space(1);
+  gap: 6px;
   flex-shrink: 0;
 }
 
-.miniIconBtn {
+.reqIconBtn {
   @include reset-button;
   @include focus-ring;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: radius("pill");
+  border: 1px solid color("border-strong");
+  background: rgba(255, 255, 255, 0.06);
+  color: color("text");
+  @include transition(background-color, border-color, color, transform);
+  @include touch-target;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+}
+
+.reqIconAccept {
+  background: rgba(61, 220, 151, 0.16);
+  border-color: rgba(61, 220, 151, 0.45);
+  color: color("success");
+
+  &:hover:not(:disabled) {
+    background: color("success");
+    border-color: color("success");
+    color: color("text-inverse");
+  }
+}
+
+.reqIconDecline {
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, #{color("danger")} 18%, transparent);
+    border-color: color-mix(in srgb, #{color("danger")} 58%, transparent);
+    color: color("danger");
+  }
+}
+
+.evictBtn {
+  @include reset-button;
+  @include focus-ring;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: radius("lg");
+  border: 1px solid color-mix(in srgb, #{color("danger")} 52%, transparent);
+  background: color-mix(in srgb, #{color("danger")} 14%, transparent);
+  color: color("danger");
+  @include transition(background-color, border-color, color, transform);
+  @include touch-target;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: color("danger");
+    background: color("danger");
+    color: #fff;
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+}
+
+.roomInviteIconBtn {
+  @include reset-button;
+  @include focus-ring;
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: radius("lg");
+  border: 1px solid rgba(149, 101, 248, 0.45);
+  background: color("accent-soft");
+  color: color("accent-hover");
+  display: inline-grid;
+  place-items: center;
+  @include transition(background-color, border-color, color, opacity);
+  @include touch-target;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover:not(:disabled) {
+    background: color("accent");
+    border-color: color("accent-hover");
+    color: #fff;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+}
+
+// Media switch card: generous 16:9 artwork + title/actions footer
+.mediaSwitchCard {
+  display: grid;
+  border-radius: 16px;
+  border: 1px solid color("border");
+  background: color("surface-raised");
+  overflow: hidden;
+  box-shadow: shadow("card");
+}
+
+.mediaSwitchArt {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: color("bg");
+
+  > div {
+    width: 100%;
+    height: 100%;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    background: linear-gradient(180deg, transparent 58%, rgba(12, 13, 20, 0.72) 100%);
+  }
+}
+
+.mediaSwitchFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px space(3);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.mediaSwitchCopy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+
+  strong {
+    font-size: font-size("sm");
+    font-weight: 700;
+    color: color("text");
+    @include line-clamp(1);
+  }
+
+  span {
+    font-size: font-size("2xs");
+    color: color("text-muted");
+    @include line-clamp(1);
+  }
+}
+
+.mediaSwitchActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mediaSpinBtn {
+  @include reset-button;
+  @include focus-ring;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: radius("lg");
+  border: 1px solid rgba(85, 230, 255, 0.4);
+  background: color("glow-soft");
+  color: color("glow");
+  display: inline-grid;
+  place-items: center;
+  @include transition(background-color, border-color, color);
+  @include touch-target;
+
+  svg {
+    width: 16px;
+    height: 16px;
+    transition: transform 380ms $ease-out;
+  }
+
+  &:hover {
+    background: rgba(85, 230, 255, 0.22);
+    border-color: rgba(85, 230, 255, 0.78);
+    color: #fff;
+
+    svg {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+.mediaClearBtn {
+  @include reset-button;
+  @include focus-ring;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: radius("lg");
+  border: 1px solid color("border-strong");
+  background: rgba(255, 255, 255, 0.05);
+  color: color("text-muted");
+  display: inline-grid;
+  place-items: center;
+  @include transition(background-color, border-color, color);
+  @include touch-target;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    border-color: color-mix(in srgb, #{color("danger")} 55%, transparent);
+    background: color-mix(in srgb, #{color("danger")} 16%, transparent);
+    color: color("danger");
+  }
+}
+
+// Room settings View <-> Edit animated card
+.stageHeadRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+}
+
+.stageEditBtn {
+  @include reset-button;
+  @include focus-ring;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(149, 101, 248, 0.45);
+  background: color("accent-soft");
+  color: color("accent-hover");
+  font-size: font-size("2xs");
+  font-weight: 600;
+  @include transition(background-color, border-color, color);
+  @include touch-target;
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  &:hover:not(:disabled) {
+    background: color("accent");
+    border-color: color("accent-hover");
+    color: #fff;
+  }
+}
+
+.stageCard {
+  display: grid;
+  border-radius: 14px;
+  border: 1px solid color("border");
+  background: color("surface-raised");
+  overflow: hidden;
+}
+
+@keyframes stageEditIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes stageViewIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.stageCardView {
+  animation: stageViewIn 260ms $ease-spring both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.stageCardEdit {
+  border-color: rgba(149, 101, 248, 0.55);
+  box-shadow: 0 0 0 1px rgba(149, 101, 248, 0.2), 0 12px 28px rgba(0, 0, 0, 0.36);
+  animation: stageEditIn 300ms $ease-spring both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.stageInfoRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding: 11px 14px;
+
+  & + & {
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+}
+
+.stageInfoKey {
+  font-size: font-size("xs");
+  color: color("text-muted");
+  flex: none;
+}
+
+.stageInfoVal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: font-size("sm");
+  font-weight: 600;
+  color: color("text");
+  text-align: right;
+  min-width: 0;
+  @include line-clamp(1);
+}
+
+.stageInfoPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: radius("pill");
+  font-size: font-size("2xs");
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: color("text");
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.stageInfoPillOn {
+  background: color("accent-soft");
+  border-color: rgba(149, 101, 248, 0.5);
+  color: color("accent-hover");
+}
+
+.stageInfoPillGold {
+  background: rgba(245, 180, 83, 0.12);
+  border-color: rgba(245, 180, 83, 0.4);
+  color: color("warning");
+}
+
+.stageItem {
+  display: grid;
+  gap: space(2);
+  padding: space(3) 14px;
+
+  & + & {
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+}
+
+.stageItemRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(3);
+  padding: space(3) 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.stageItemLabel {
+  font-size: font-size("sm");
+  font-weight: 600;
+  color: color("text");
+}
+
+.stageItemHint {
+  font-size: font-size("2xs");
+  color: color("text-muted");
+  margin-top: 2px;
+}
+
+.stageVisSeg {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: space(1);
+  padding: 3px;
+  border-radius: radius("lg");
+  background: color("bg");
+  border: 1px solid color("border");
+}
+
+.stageVisBtn {
+  @include reset-button;
+  @include focus-ring(-2px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: radius("md");
-  border: 1px solid color("border");
-  background: color("surface");
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
   color: color("text-muted");
-  @include transition(border-color, color, background-color);
+  font-size: font-size("xs");
+  font-weight: 600;
+  @include transition(background-color, color);
 
   svg {
-    width: 13px;
-    height: 13px;
+    width: 14px;
+    height: 14px;
   }
-
-  &:hover:not(:disabled) {
-    border-color: color("accent");
-    color: color("text");
-    background: color("surface-hover");
-  }
-
-  @include touch-target;
 }
 
-.miniDangerBtn {
-  &:hover:not(:disabled) {
-    border-color: color("danger");
-    color: color("danger");
+.stageVisBtnActive {
+  background: rgba(149, 101, 248, 0.24);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(149, 101, 248, 0.55);
+}
+
+.stageSwitch {
+  @include reset-button;
+  @include focus-ring;
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.12);
+  @include transition(background-color, border-color);
+  @include touch-target;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    transition: transform 200ms $ease-out;
   }
+
+  &[aria-checked="true"] {
+    background: linear-gradient(135deg, #6d46e8, #{color("accent")});
+    border-color: color("accent-hover");
+
+    &::after {
+      transform: translateX(20px);
+    }
+  }
+}
+
+.stageSelect {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: radius("md");
+  border: 1px solid color("border-strong");
+  background: color("bg");
+  color: color("text");
+  font-size: font-size("sm");
+  font-family: font("body");
+  @include focus-ring(0px);
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+.stageEditFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: space(2);
+  padding: 10px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(9, 10, 16, 0.55);
 }
 
 .settingCard {
@@ -1031,80 +2093,104 @@
 
 .waitingWrap {
   position: relative;
-  min-height: calc(100dvh - var(--nav-height));
+  min-height: calc(100dvh - var(--nav-bottom, var(--nav-height)));
   display: grid;
   place-items: center;
-  padding: space(6);
+  padding: space(6) space(4);
   overflow: hidden;
   background: color("bg-deep");
 }
 
-.waitingBackdrop {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.24;
-  filter: blur(18px) saturate(120%);
-  transform: scale(1.08);
-}
-
 .waitingCard {
   position: relative;
-  z-index: 1;
-  width: min(480px, 100%);
-  padding: space(8);
-  border-radius: radius("xl");
-  border: 1px solid color("border-strong");
-  background: rgba(20, 21, 28, 0.88);
-  backdrop-filter: blur(16px);
-  box-shadow: shadow("raised");
+  z-index: 2;
+  width: min(420px, 100%);
+  padding: 28px space(6) space(6);
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(12, 15, 22, 0.78);
+  backdrop-filter: blur(22px);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: grid;
   justify-items: center;
   text-align: center;
-  gap: space(4);
+  gap: 14px;
+  overflow: hidden;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 14%;
+    right: 14%;
+    height: 2px;
+    border-radius: radius("pill");
+    background: linear-gradient(90deg, transparent, var(--room-accent, #38e8b0), transparent);
+  }
 }
 
-@keyframes pulseRing {
-  0%,
-  100% {
-    transform: scale(0.95);
-    opacity: 0.7;
-  }
-  50% {
-    transform: scale(1.08);
-    opacity: 1;
-  }
-}
-
-.waitingOrb {
-  width: 64px;
-  height: 64px;
+.waitingHostRing {
+  display: inline-grid;
+  padding: 2.5px;
   border-radius: 50%;
+  background: linear-gradient(145deg, #fff2b9, #{color("warning")} 50%, #ffe397);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--room-accent, #38e8b0) 35%, transparent);
+}
+
+.waitingHostAvatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid color("bg-deep");
+  overflow: hidden;
   display: grid;
   place-items: center;
-  background: color("accent-soft");
-  border: 1px solid color("accent");
-  color: color("glow");
-  box-shadow: shadow("glow");
-  animation: pulseRing 2s ease-in-out infinite;
-
-  svg {
-    width: 28px;
-    height: 28px;
-  }
+  background: gradient("accent-diagonal");
+  color: color("text-inverse");
+  font-family: font("display");
+  font-size: font-size("xl");
+  font-weight: 700;
 }
 
 .waitingTitle {
   @include heading("xl", 700);
   margin: 0;
+  color: #fff;
+  line-height: 1.25;
 }
 
-.waitingText {
-  @include muted("md");
-  margin: 0;
-  line-height: 1.5;
+.waitingHost {
+  margin: -6px 0 0;
+  font-size: font-size("sm");
+  color: rgba(255, 255, 255, 0.68);
+
+  strong {
+    color: #fff;
+    font-weight: 600;
+  }
+}
+
+.waitingStatusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px space(4);
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid color-mix(in srgb, var(--room-accent, #38e8b0) 42%, rgba(255, 255, 255, 0.1));
+  color: color("text");
+  font-size: font-size("sm");
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.waitingFooter {
+  width: 100%;
+  padding-top: 14px;
+  margin-top: space(1);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .noticeWrap {
@@ -1142,8 +2228,8 @@
     padding-block: space(1);
   }
 
-  .chatForm {
-    padding-bottom: calc(#{space(3)} + env(safe-area-inset-bottom));
+  .tgComposer {
+    padding-bottom: calc(#{space(2)} + env(safe-area-inset-bottom));
   }
 }
 
@@ -1205,20 +2291,9 @@
     border-left: 1px solid color("border");
   }
 
-  .chatForm {
+  .tgComposer {
     padding: space(2);
     padding-bottom: calc(#{space(2)} + env(safe-area-inset-bottom));
-  }
-
-  // The side column is narrow: the message box gets the width, Send keeps its icon.
-  .sendBtn {
-    flex: none;
-    width: 44px;
-    padding: 0;
-
-    > span {
-      @include visually-hidden;
-    }
   }
 
   .reactionBar {

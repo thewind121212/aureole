@@ -789,6 +789,7 @@
 .pillBtn {
   @include reset-button;
   @include focus-ring;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -916,15 +917,78 @@
 
 // These follow the player's size, not the window's: inline on a wide screen
 // the player can still be small, and fullscreen on a phone it is the screen.
-@container (max-width: 559.98px) {
+@container (max-width: 980px) {
+  .bar {
+    padding-inline: space(4);
+  }
+
+  .row {
+    gap: space(2);
+  }
+
+  .hideSm {
+    display: none;
+  }
+
+  .pillBtn:has(.hideSm) {
+    padding-inline: 10px;
+  }
+}
+
+@container (max-width: 740px) {
+  .volHorizontal {
+    display: none;
+  }
+}
+
+@container (max-width: 600px) {
   .hideXs,
   .hideCompact {
     display: none;
   }
 }
 
-@container (max-width: 767.98px) {
-  .hideSm {
+@container (max-width: 440px) {
+  .bar {
+    padding-inline: 10px;
+  }
+
+  .left,
+  .right {
+    gap: 2px;
+  }
+
+  .iconBtn,
+  .pillBtn {
+    min-width: 34px;
+    padding-inline: 7px;
+  }
+
+  .time {
+    margin-left: space(1);
+    font-size: font-size("2xs");
+  }
+}
+
+@container (max-height: 360px) {
+  .centerControls {
+    top: 40%;
+  }
+
+  .fab {
+    width: 52px;
+    height: 52px;
+  }
+
+  .fabSm {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+// On phones (portrait or sideways), the panel stays inline without a theater toggle.
+@media (max-width: 767.98px), (orientation: landscape) and (max-height: 540px) {
+  .theaterBtn {
     display: none;
   }
 }
@@ -933,6 +997,7 @@
 
 .menuWrap {
   position: relative;
+  flex: none;
 }
 
 .popover {

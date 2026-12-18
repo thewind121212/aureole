@@ -1,0 +1,1183 @@
+// Watch Room voice dock, floating stage pill, and mixer popup.
+
+.dock {
+  flex: none;
+  position: relative;
+  z-index: 25;
+  border-bottom: 1px solid color("border");
+  background: linear-gradient(180deg, rgba(20, 23, 34, 0.96), rgba(14, 16, 24, 0.96));
+  transition: border-color 280ms $ease-out, box-shadow 300ms $ease-out;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(110% 140% at 0% 0%, rgba(56, 232, 176, 0.16), transparent 62%);
+    opacity: 0;
+    transition: opacity 320ms $ease-out;
+  }
+}
+
+.dockLive {
+  border-bottom-color: rgba(56, 232, 176, 0.24);
+
+  &::before {
+    opacity: 1;
+  }
+}
+
+.dockBar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 50px;
+  padding: space(2) space(3);
+}
+
+.dockLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.collapseSidebarBtn {
+  @include reset-button;
+  @include focus-ring;
+  flex: none;
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid color("border-strong");
+  background: rgba(255, 255, 255, 0.05);
+  color: color("text-muted");
+  display: inline-grid;
+  place-items: center;
+  @include transition(background-color, border-color, color);
+  @include touch-target;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    background: color("surface-hover");
+    border-color: rgba(149, 101, 248, 0.6);
+    color: color("text");
+  }
+}
+
+.avatarStack {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.miniAv {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #131622;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font-family: font("display");
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #6d46e8, #{color("accent")});
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+
+  & + & {
+    margin-left: -8px;
+  }
+}
+
+.miniAvIdle {
+  background: rgba(255, 255, 255, 0.08);
+
+  svg {
+    width: 13px;
+    height: 13px;
+    color: color("text-muted");
+  }
+}
+
+.miniAvSpeaking {
+  border-color: #38e8b0;
+  box-shadow: 0 0 0 2px rgba(56, 232, 176, 0.32), 0 0 12px rgba(56, 232, 176, 0.45);
+  z-index: 2;
+}
+
+.dockCopy {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.dockTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: color("text");
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dockSub {
+  font-size: 11px;
+  color: color("text-muted");
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes voicePopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.popIn {
+  animation: voicePopIn 240ms $ease-spring both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.joinBtn {
+  @include reset-button;
+  @include focus-ring;
+  flex: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(56, 232, 176, 0.5);
+  background: linear-gradient(135deg, rgba(56, 232, 176, 0.24), rgba(16, 185, 129, 0.22));
+  color: #d7fff0;
+  font-size: font-size("xs");
+  font-weight: 700;
+  white-space: nowrap;
+  @include transition(background-color, border-color, color, transform, box-shadow);
+  @include touch-target;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    color: #38e8b0;
+  }
+
+  &:hover:not(:disabled) {
+    background: linear-gradient(135deg, rgba(56, 232, 176, 0.36), rgba(16, 185, 129, 0.34));
+    border-color: rgba(56, 232, 176, 0.85);
+    color: #fff;
+    box-shadow: 0 0 16px rgba(56, 232, 176, 0.28);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  &:disabled {
+    opacity: 0.7;
+    cursor: wait;
+  }
+}
+
+.spinner {
+  animation: voiceSpin 0.9s linear infinite;
+}
+
+@keyframes voiceSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.statusPill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: radius("pill");
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.74);
+  white-space: nowrap;
+}
+
+.statusLive {
+  border-color: rgba(56, 232, 176, 0.42);
+  background: rgba(56, 232, 176, 0.14);
+  color: #5ef0c2;
+}
+
+.statusMuted {
+  border-color: rgba(255, 107, 122, 0.42);
+  background: rgba(255, 107, 122, 0.14);
+  color: #ff8e99;
+}
+
+.statusWarn {
+  border-color: rgba(245, 180, 83, 0.44);
+  background: rgba(245, 180, 83, 0.14);
+  color: color("warning");
+}
+
+// Smooth join / leave animated drawer
+.joinedCollapse {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 300ms $ease-spring,
+    opacity 220ms ease;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.joinedCollapseOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+
+  .joinedBody {
+    transform: none;
+  }
+}
+
+.joinedCollapseInner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.joinedBody {
+  display: grid;
+  gap: space(2);
+  padding: 0 space(3) 10px;
+  transform: translateY(-8px) scale(0.985);
+  transition: transform 300ms $ease-spring;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    transform: none;
+  }
+}
+
+.controlsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+  width: 100%;
+}
+
+.controlsRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.micPill {
+  @include reset-button;
+  @include focus-ring;
+  position: relative;
+  flex: none;
+  height: 32px;
+  padding: 0 space(3);
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: font-size("xs");
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  @include transition(background-color, border-color, color, transform, box-shadow);
+  @include touch-target;
+
+  svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.micLive {
+  border-color: rgba(56, 232, 176, 0.52);
+  background: rgba(56, 232, 176, 0.18);
+  color: #5ef0c2;
+
+  &:hover:not(:disabled) {
+    background: rgba(56, 232, 176, 0.28);
+    color: #fff;
+  }
+}
+
+.micSpeaking {
+  box-shadow: 0 0 0 2.5px rgba(56, 232, 176, 0.24), 0 0 14px rgba(56, 232, 176, 0.36);
+}
+
+.micMuted {
+  border-color: rgba(255, 107, 122, 0.45);
+  background: rgba(255, 107, 122, 0.16);
+  color: #ff8e99;
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 107, 122, 0.26);
+    color: #fff;
+  }
+}
+
+.ctrlBtn {
+  @include reset-button;
+  @include focus-ring;
+  flex: none;
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.86);
+  display: inline-grid;
+  place-items: center;
+  @include transition(background-color, border-color, color, transform);
+  @include touch-target;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #fff;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  &:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+}
+
+.deafenOn {
+  border-color: rgba(245, 180, 83, 0.5);
+  background: rgba(245, 180, 83, 0.16);
+  color: color("warning");
+}
+
+.settingsOpen {
+  border-color: rgba(149, 101, 248, 0.6);
+  background: rgba(149, 101, 248, 0.2);
+  color: #e9dfff;
+}
+
+.leaveVoice {
+  border-color: rgba(255, 107, 122, 0.36);
+  background: rgba(255, 107, 122, 0.12);
+  color: color("danger");
+
+  &:hover:not(:disabled) {
+    border-color: rgba(255, 107, 122, 0.8);
+    background: rgba(255, 107, 122, 0.26);
+    color: #fff;
+  }
+}
+
+// Always-visible master room voice volume bar
+.masterVol {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  padding: space(1) space(2);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.masterMute {
+  @include reset-button;
+  @include focus-ring;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.72);
+  display: inline-grid;
+  place-items: center;
+  @include transition(color, background-color);
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+
+.masterMuteOn {
+  color: #ff7b89;
+}
+
+.masterPct {
+  flex: none;
+  min-width: 34px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.slider {
+  width: 100%;
+  accent-color: #38e8b0;
+  cursor: pointer;
+  height: 4px;
+  transition: filter 140ms ease;
+
+  &:hover {
+    filter: brightness(1.15);
+  }
+}
+
+// Animated speaking equalizer
+.eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  flex: none;
+
+  span {
+    width: 2.5px;
+    border-radius: 2px;
+    background: #38e8b0;
+    animation: eqBounce 0.72s ease-in-out infinite;
+  }
+
+  span:nth-child(1) {
+    height: 5px;
+    animation-delay: 0s;
+  }
+
+  span:nth-child(2) {
+    height: 11px;
+    animation-delay: 0.16s;
+  }
+
+  span:nth-child(3) {
+    height: 7px;
+    animation-delay: 0.32s;
+  }
+}
+
+@keyframes eqBounce {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+// Push-to-talk hold button
+.pttBtn {
+  @include reset-button;
+  @include focus-ring;
+  width: 100%;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px dashed rgba(85, 230, 255, 0.45);
+  background: rgba(85, 230, 255, 0.08);
+  color: #9beeff;
+  font-size: font-size("xs");
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  user-select: none;
+  @include transition(background-color, border-color, color, box-shadow);
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.pttHolding {
+  border-style: solid;
+  border-color: #38e8b0;
+  background: rgba(56, 232, 176, 0.24);
+  color: #fff;
+  box-shadow: 0 0 16px rgba(56, 232, 176, 0.32);
+}
+
+// Floating dark-cinema Mixer & Settings popup anchored flush below Voice Dock
+.popupWrap {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  padding: 6px space(2) 0;
+  z-index: 36;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+  transform-origin: top center;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition:
+    opacity 160ms $ease-out,
+    transform 200ms $ease-spring;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.popupWrapOpen {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+.popupCard {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(15, 17, 26, 0.98);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.popupPanel {
+  padding: space(3);
+  display: grid;
+  gap: space(3);
+  max-height: min(56dvh, 400px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.popupDivider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.settingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.settingLabel {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.settingStack {
+  display: grid;
+  gap: 6px;
+}
+
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: space(1);
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.segBtn {
+  @include reset-button;
+  @include focus-ring(-2px);
+  height: 28px;
+  border-radius: 7px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 11.5px;
+  font-weight: 600;
+  @include transition(background-color, color);
+
+  &:hover:not(.segBtnActive) {
+    background: rgba(255, 255, 255, 0.07);
+    color: rgba(255, 255, 255, 0.9);
+  }
+}
+
+.segBtnActive {
+  background: rgba(149, 101, 248, 0.28);
+  color: #fff;
+}
+
+.micSelect {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(16, 18, 28, 0.92);
+  color: color("text");
+  font-size: font-size("xs");
+  font-family: font("body");
+  cursor: pointer;
+  @include transition(border-color, background-color);
+
+  &:hover {
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(22, 25, 38, 0.96);
+  }
+}
+
+.meterTrack {
+  height: 6px;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.meterFill {
+  height: 100%;
+  border-radius: radius("pill");
+  background: linear-gradient(90deg, #38e8b0, #{color("glow")});
+  transition: width 120ms ease;
+}
+
+.switchBtn {
+  @include reset-button;
+  @include focus-ring;
+  flex: none;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  @include transition(background-color, border-color);
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 200ms $ease-spring;
+  }
+
+  &[aria-checked="true"] {
+    background: color("accent");
+    border-color: color("accent-hover");
+
+    &::after {
+      transform: translateX(18px);
+    }
+  }
+}
+
+// Per-user volume mixer inside popup
+.peerMix {
+  display: grid;
+  gap: space(2);
+}
+
+.peerMixHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+}
+
+.peerMixTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.peerCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.peerReset {
+  @include reset-button;
+  @include focus-ring;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: color("glow");
+  font-size: 11px;
+  font-weight: 600;
+  @include transition(background-color, color);
+
+  &:hover {
+    background: rgba(85, 230, 255, 0.14);
+    color: #fff;
+  }
+}
+
+.peerList {
+  display: grid;
+  gap: 6px;
+  max-height: 184px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
+.peerCard {
+  display: grid;
+  gap: 6px;
+  padding: 7px 9px 8px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.035);
+  @include transition(border-color, background-color, box-shadow);
+
+  &:hover {
+    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.peerCardSpeaking {
+  border-color: rgba(56, 232, 176, 0.42);
+  background: rgba(56, 232, 176, 0.06);
+  box-shadow: 0 0 14px rgba(56, 232, 176, 0.12);
+
+  &:hover {
+    border-color: rgba(56, 232, 176, 0.65);
+    background: rgba(56, 232, 176, 0.1);
+  }
+}
+
+.peerCardMuted {
+  opacity: 0.72;
+}
+
+.peerTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+  min-width: 0;
+}
+
+.peerId {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.peerAv {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  font-family: font("display");
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #6d46e8, #{color("accent")});
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  @include transition(border-color, box-shadow);
+}
+
+.peerAvSpeaking {
+  border-color: #38e8b0;
+  box-shadow: 0 0 0 2px rgba(56, 232, 176, 0.25);
+}
+
+.peerName {
+  font-size: font-size("xs");
+  font-weight: 600;
+  color: color("text");
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.peerMicOff {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  color: #ff7b89;
+}
+
+.peerPct {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.peerPctMuted {
+  color: #ff7b89;
+}
+
+.peerPctBoost {
+  color: color("glow");
+}
+
+.peerSliderRow {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+}
+
+.peerMuteBtn {
+  @include reset-button;
+  @include focus-ring;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.72);
+  display: inline-grid;
+  place-items: center;
+  @include transition(background-color, border-color, color);
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+}
+
+.peerMuteBtnOn {
+  border-color: rgba(255, 107, 122, 0.48);
+  background: rgba(255, 107, 122, 0.16);
+  color: #ff7b89;
+}
+
+.peerEmpty {
+  font-size: 11.5px;
+  color: color("text-muted");
+  padding: space(1) 2px;
+}
+
+// Host server-mute button in People tab
+.hostMuteBtn {
+  @include reset-button;
+  @include focus-ring;
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.74);
+  display: inline-grid;
+  place-items: center;
+  @include transition(background-color, border-color, color);
+  @include touch-target;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+  }
+}
+
+.hostMuteBtnOn {
+  border-color: rgba(255, 107, 122, 0.48);
+  background: rgba(255, 107, 122, 0.16);
+  color: #ff7b89;
+}
+
+// Floating Twitch-style stage cluster (top-right when sidebar is hidden)
+@keyframes floatClusterIn {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.floatCluster {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  opacity: 0.72;
+  transition: opacity 220ms ease, transform 220ms ease;
+  animation: floatClusterIn 260ms $ease-spring both;
+
+  &:hover,
+  &:focus-within {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.floatClusterSpeaking {
+  opacity: 1;
+}
+
+.floatVoiceJoin {
+  @include reset-button;
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(56, 232, 176, 0.45);
+  background: rgba(11, 15, 22, 0.84);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+  color: #d7fff0;
+  font-size: font-size("xs");
+  font-weight: 700;
+  @include transition(background-color, border-color, color);
+
+  svg {
+    width: 15px;
+    height: 15px;
+    color: #38e8b0;
+  }
+
+  &:hover {
+    background: rgba(16, 40, 34, 0.94);
+    border-color: rgba(56, 232, 176, 0.85);
+    color: #fff;
+  }
+}
+
+.floatCountDot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: radius("pill");
+  background: rgba(56, 232, 176, 0.22);
+  color: #5ef0c2;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.floatVoicePill {
+  display: inline-flex;
+  align-items: center;
+  gap: space(2);
+  height: 38px;
+  padding: 0 6px 0 10px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(56, 232, 176, 0.42);
+  background: rgba(11, 13, 21, 0.84);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+  color: color("text");
+  font-size: font-size("xs");
+  font-weight: 600;
+}
+
+.floatSpeakerChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 140px;
+
+  > svg {
+    width: 14px;
+    height: 14px;
+    color: #38e8b0;
+    flex: none;
+  }
+}
+
+.floatSpeakerName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: font-size("xs");
+  font-weight: 600;
+  color: color("text");
+}
+
+.floatPillBtn {
+  @include reset-button;
+  @include focus-ring;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  display: inline-grid;
+  place-items: center;
+  @include transition(background-color, border-color, color);
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.floatPillMicLive {
+  border-color: rgba(56, 232, 176, 0.6);
+  background: rgba(56, 232, 176, 0.24);
+  color: #5ef0c2;
+}
+
+.floatPillMicMuted {
+  border-color: rgba(255, 107, 122, 0.6);
+  background: rgba(255, 107, 122, 0.24);
+  color: #ff7b89;
+}
+
+.floatPillLeave {
+  border-color: rgba(255, 107, 122, 0.36);
+  background: rgba(255, 107, 122, 0.14);
+  color: color("danger");
+
+  &:hover {
+    background: rgba(255, 107, 122, 0.34);
+    color: #fff;
+  }
+}
+
+.expandChatBtn {
+  @include reset-button;
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 space(3);
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(11, 13, 21, 0.84);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+  color: color("text");
+  font-size: font-size("xs");
+  font-weight: 700;
+  @include transition(background-color, border-color, color);
+
+  svg {
+    width: 15px;
+    height: 15px;
+    color: color("accent-hover");
+  }
+
+  &:hover {
+    background: rgba(26, 24, 42, 0.94);
+    border-color: rgba(149, 101, 248, 0.72);
+    color: #fff;
+  }
+}
+
+@include touch {
+  .ctrlBtn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .floatPillBtn {
+    width: 32px;
+    height: 32px;
+  }
+}

@@ -86,9 +86,6 @@ export function InviteDialog({
             <path d={qr.path} />
           </svg>
         </div>
-        <p className={styles.link} title={link}>
-          {link}
-        </p>
         <Button block icon={copied ? Check : Copy} className={copied ? styles.copied : undefined} onClick={onCopy}>
           {copied ? (vi ? "Đã sao chép" : "Copied") : vi ? "Sao chép liên kết" : "Copy link"}
         </Button>

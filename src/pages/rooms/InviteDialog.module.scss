@@ -123,20 +123,6 @@
   fill: #0a0b0f;
 }
 
-.link {
-  margin: 0;
-  padding: space(2) space(3);
-  border-radius: radius("md");
-  background: color("surface");
-  border: 1px solid color("border");
-  color: color("text-muted");
-  font-size: font-size("xs");
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  user-select: all;
-}
-
 .copied {
   background: color("success");
   border-color: color("success");

@@ -1,5 +1,17 @@
 import { createContext, use, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { DoorOpen, LogIn, RotateCw, UserRound } from "lucide-react";
+import {
+  ArrowRight,
+  Film,
+  KeyRound,
+  Lock,
+  LogIn,
+  LogOut,
+  RotateCw,
+  ShieldX,
+  UserRound,
+  UserX,
+  WifiOff,
+} from "lucide-react";
 import { Link, Outlet, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, ApiError, type RoomGuestPreview, type UserId } from "@/api";
 import { useCurrentUser } from "@/app/CurrentUser";
@@ -9,12 +21,13 @@ import { RequireAccount } from "@/app/RequireAccount";
 import { SessionCacheProvider } from "@/app/SessionCache";
 import { Logo } from "@/components/brand/Logo";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
-import { Notice } from "@/components/feedback/Notice";
 import { fullScreenOnlyBrowser, stayedInApp } from "@/components/player/inAppBrowser";
 import { NowPlayingProvider } from "@/components/player/NowPlaying";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { OpenInSafari } from "./OpenInSafari";
+import { RoomAmbientBackdrop, roomThemeFor } from "./RoomAmbientBackdrop";
 import { RoomStandbyArt } from "./RoomStandbyArt";
+import { RoomStatusCard } from "./RoomStatusCard";
 import { roomError } from "./roomHelpers";
 import styles from "./RoomGuest.module.scss";
 
@@ -182,16 +195,18 @@ function GuestRoomEntry() {
   // Unmounting the watch page disconnects the guest. Their room pass stays valid.
   if (guest && leftRoomId === roomId) {
     return (
-      <div className={styles.notice}>
-        <Notice
-          title={vi ? "Bạn đã rời phòng." : "You left the room."}
-          action={
-            <Button icon={DoorOpen} onClick={() => setLeftRoomId(null)}>
-              {vi ? "Vào lại phòng" : "Rejoin room"}
-            </Button>
-          }
-        />
-      </div>
+      <RoomStatusCard
+        tone="cyan"
+        icon={<LogOut aria-hidden />}
+        roomLabel={entry.kind === "ready" ? entry.preview.name : undefined}
+        title={vi ? "Bạn đã rời phòng" : "You left the room"}
+        body={vi ? "Buổi xem vẫn đang diễn ra. Bạn có thể vào lại bất cứ lúc nào." : "The watch party is still going. You can jump right back in anytime."}
+        actions={
+          <Button block icon={RotateCw} onClick={() => setLeftRoomId(null)}>
+            {vi ? "Vào lại phòng" : "Rejoin room"}
+          </Button>
+        }
+      />
     );
   }
 
@@ -203,11 +218,17 @@ function GuestRoomEntry() {
     );
   }
 
+  const signInUrl = paths.signIn(`${location.pathname}${location.search}`);
   const signIn = (
-    <Link className={styles.signIn} to={paths.signIn(`${location.pathname}${location.search}`)}>
+    <Link className={styles.signIn} to={signInUrl}>
       <LogIn aria-hidden />
       {vi ? "Đã có tài khoản? Đăng nhập" : "Have an account? Sign in"}
     </Link>
+  );
+  const signInButton = (
+    <ButtonLink block variant="secondary" icon={LogIn} to={signInUrl}>
+      {vi ? "Đã có tài khoản? Đăng nhập" : "Have an account? Sign in"}
+    </ButtonLink>
   );
 
   if (entry.kind === "loading") return <FullPageLoader label={vi ? "Đang mở phòng xem" : "Opening Watch Room"} />;
@@ -215,70 +236,85 @@ function GuestRoomEntry() {
   if (entry.kind === "failed") {
     const gone = entry.status === 404 || entry.status === 410;
     return (
-      <div className={styles.notice}>
-        <Notice
-          kind={gone ? "empty" : "error"}
-          title={
-            gone
-              ? vi
-                ? "Phòng này đã đóng."
-                : "This watch room has closed."
-              : vi
-                ? "Không mở được phòng."
-                : "Could not open the watch room."
-          }
-          action={
-            gone ? undefined : (
-              <Button variant="secondary" icon={RotateCw} onClick={() => setAttempt((n) => n + 1)}>
-                {vi ? "Thử lại" : "Try again"}
-              </Button>
-            )
-          }
-        >
-          {gone ? (vi ? "Chủ phòng đã kết thúc buổi xem." : "The host ended the session.") : roomError(entry.error, vi)}
-        </Notice>
-      </div>
+      <RoomStatusCard
+        tone={gone ? "muted" : "warning"}
+        icon={gone ? <Film aria-hidden /> : <WifiOff aria-hidden />}
+        title={
+          gone
+            ? vi
+              ? "Phòng này đã đóng"
+              : "This watch room has closed"
+            : vi
+              ? "Không mở được phòng"
+              : "Could not open the watch room"
+        }
+        body={gone ? (vi ? "Chủ phòng đã kết thúc buổi xem." : "The host ended the session.") : roomError(entry.error, vi)}
+        actions={
+          gone ? undefined : (
+            <Button block variant="primary" icon={RotateCw} onClick={() => setAttempt((n) => n + 1)}>
+              {vi ? "Thử lại" : "Try again"}
+            </Button>
+          )
+        }
+      />
     );
   }
 
   const { preview } = entry;
   const state = preview.guest?.access_state;
   if (preview.requires_invite || state === "declined" || state === "kicked") {
-    const copy =
+    const info =
       state === "kicked"
-        ? vi
-          ? { title: "Bạn đã bị mời ra khỏi phòng.", body: "Chủ phòng đã mời bạn ra khỏi buổi xem." }
-          : { title: "You were removed from this room.", body: "The host removed you from the watch party." }
+        ? {
+            tone: "danger" as const,
+            icon: <UserX aria-hidden />,
+            title: vi ? "Bạn đã bị mời ra khỏi phòng" : "Removed from this room",
+            body: vi ? "Chủ phòng đã mời bạn ra khỏi buổi xem chung này." : "The host removed you from this watch party.",
+          }
         : state === "declined"
-          ? vi
-            ? { title: "Yêu cầu vào phòng bị từ chối.", body: "Chủ phòng không duyệt yêu cầu của bạn." }
-            : { title: "Your request to join was declined.", body: "The host did not let you in." }
-          : vi
-            ? { title: "Cần lời mời", body: "Phòng này chỉ dành cho người được mời. Hãy xin chủ phòng liên kết mời." }
-            : { title: "Invite required", body: "This room is invite-only. Ask the host for its invite link." };
+          ? {
+              tone: "warning" as const,
+              icon: <ShieldX aria-hidden />,
+              title: vi ? "Yêu cầu vào phòng bị từ chối" : "Request declined",
+              body: vi ? "Chủ phòng không duyệt yêu cầu tham gia của bạn." : "The host did not let you in.",
+            }
+          : {
+              tone: "accent" as const,
+              icon: <Lock aria-hidden />,
+              title: vi ? "Phòng chỉ dành cho người được mời" : "Invite required",
+              body: vi ? "Hãy xin chủ phòng liên kết mời để tham gia." : "This room is invite-only. Ask the host for its invite link.",
+            };
     return (
-      <div className={styles.notice}>
-        <Notice kind="empty" title={copy.title} action={signIn}>
-          {copy.body}
-        </Notice>
-      </div>
+      <RoomStatusCard
+        tone={info.tone}
+        icon={info.icon}
+        roomLabel={preview.name || undefined}
+        title={info.title}
+        body={info.body}
+        actions={signInButton}
+      />
     );
   }
 
   // A visitor already let in stays; a new one needs an account.
   if (!preview.takes_guests && !preview.guest) {
     return (
-      <div className={styles.notice}>
-        <Notice
-          kind="empty"
-          title={vi ? "Cần tài khoản để vào phòng" : "An account is needed"}
-          action={signIn}
-        >
-          {vi
-            ? "Phòng này chỉ nhận người có tài khoản trên máy chủ. Hãy đăng nhập để vào."
-            : "This room only lets in accounts on this server. Sign in to join."}
-        </Notice>
-      </div>
+      <RoomStatusCard
+        tone="accent"
+        icon={<KeyRound aria-hidden />}
+        roomLabel={preview.name || undefined}
+        title={vi ? "Cần tài khoản để vào phòng" : "An account is needed"}
+        body={
+          vi
+            ? "Phòng này chỉ dành cho thành viên đã đăng nhập trên máy chủ."
+            : "This room is only open to signed-in accounts on this server."
+        }
+        actions={
+          <ButtonLink block icon={LogIn} to={signInUrl}>
+            {vi ? "Đăng nhập để vào phòng" : "Sign in to join"}
+          </ButtonLink>
+        }
+      />
     );
   }
 
@@ -292,6 +328,8 @@ function GuestRoomEntry() {
   }
 
   const trimmed = name.trim().replace(/\s+/g, " ");
+  const hostInitial = preview.host_name ? Array.from(preview.host_name)[0]?.toUpperCase() : null;
+  const roomTheme = roomThemeFor(roomId || preview.name);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!trimmed || sending) return;
@@ -314,45 +352,62 @@ function GuestRoomEntry() {
     <section className={styles.stage}>
       <RoomStandbyArt className={styles.art} />
       <form className={styles.card} onSubmit={(e) => void submit(e)} data-testid="room-guest-join">
-        <span className={styles.eyebrow}>
-          <DoorOpen aria-hidden />
-          {vi ? "Lời mời xem chung" : "You're invited to watch"}
-        </span>
-        <h1 className={styles.title}>{preview.name}</h1>
-        {preview.host_name && (
-          <p className={styles.host}>
-            {vi ? "Chủ phòng" : "Hosted by"} <strong>{preview.host_name}</strong>
-          </p>
-        )}
-        <label className={styles.field}>
-          <span className={styles.label}>{vi ? "Tên của bạn" : "Your name"}</span>
-          <span className={styles.inputWrap}>
-            <UserRound aria-hidden />
-            <input
-              className={styles.input}
-              value={name}
-              maxLength={NAME_MAX_CHARS}
-              autoComplete="nickname"
-              autoFocus
-              placeholder={vi ? "Mọi người sẽ thấy tên này" : "Everyone in the room sees this"}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </span>
-        </label>
-        {joinError && (
-          <p className={styles.error} role="alert">
-            {joinError}
-          </p>
-        )}
-        <Button type="submit" block disabled={!trimmed || sending}>
-          {sending ? (vi ? "Đang gửi…" : "Sending…") : vi ? "Xin vào phòng" : "Request to join"}
-        </Button>
-        <p className={styles.hint}>
-          {vi
-            ? "Chủ phòng sẽ duyệt trước khi bạn vào. Bạn có thể xem và trò chuyện, không cần tài khoản."
-            : "The host lets you in first. You can watch and chat, no account needed."}
-        </p>
-        {signIn}
+        <div className={styles.hero}>
+          <RoomAmbientBackdrop theme={roomTheme} className={styles.heroArt} />
+          <div className={styles.heroTop}>
+            <span className={styles.heroPill}>
+              <span
+                className={styles.liveDot}
+                style={{ background: roomTheme.accent, boxShadow: `0 0 8px ${roomTheme.accent}` }}
+                aria-hidden
+              />
+              {vi ? "Phòng đang mở" : "Room live"}
+            </span>
+          </div>
+          <div className={styles.heroBottom}>
+            <div className={styles.heroCopy}>
+              <h1 className={styles.title}>{preview.name}</h1>
+              {preview.host_name && (
+                <p className={styles.host}>
+                  {vi ? "Chủ phòng" : "Hosted by"} <strong>{preview.host_name}</strong>
+                </p>
+              )}
+            </div>
+            {hostInitial && (
+              <span className={styles.hostRing} title={preview.host_name} aria-hidden>
+                <span className={styles.hostAvatar}>{hostInitial}</span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className={styles.cardBody}>
+          <label className={styles.field}>
+            <span className={styles.label}>{vi ? "Tên hiển thị của bạn" : "Your display name"}</span>
+            <span className={styles.inputWrap}>
+              <UserRound aria-hidden />
+              <input
+                className={styles.input}
+                value={name}
+                maxLength={NAME_MAX_CHARS}
+                autoComplete="nickname"
+                autoFocus
+                placeholder={vi ? "Mọi người sẽ thấy tên này" : "Everyone in the room sees this"}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </span>
+          </label>
+          {joinError && (
+            <p className={styles.error} role="alert">
+              {joinError}
+            </p>
+          )}
+          <Button type="submit" block trailingIcon={ArrowRight} disabled={!trimmed || sending}>
+            {sending ? (vi ? "Đang gửi…" : "Sending…") : vi ? "Xin vào phòng" : "Request to join"}
+          </Button>
+          <div className={styles.divider} />
+          {signIn}
+        </div>
       </form>
     </section>
   );

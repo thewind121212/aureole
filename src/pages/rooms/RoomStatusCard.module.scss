@@ -1,0 +1,195 @@
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: calc(100dvh - var(--nav-bottom, var(--nav-height)));
+  padding: space(6) space(4);
+  overflow: hidden;
+  background: color("bg-deep");
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at 50% 34%, var(--status-aura, rgba(149, 101, 248, 0.18)), transparent 58%);
+  }
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.card {
+  position: relative;
+  z-index: 1;
+  width: min(430px, 100%);
+  padding: space(8) space(6) space(6);
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(16, 18, 27, 0.9);
+  backdrop-filter: blur(22px);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  overflow: hidden;
+  animation: statusCardIn 340ms $ease-spring both;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 14%;
+    right: 14%;
+    height: 2px;
+    border-radius: radius("pill");
+    background: linear-gradient(90deg, transparent, var(--status-accent, #{color("accent")}), transparent);
+    opacity: 0.9;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes statusCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.orbWrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-bottom: space(1);
+}
+
+.orbRing {
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  border: 1px dashed var(--status-border, rgba(149, 101, 248, 0.35));
+  opacity: 0.55;
+  animation: statusOrbit 18s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes statusOrbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.orb {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+  background: var(--status-orb-bg, color("accent-soft"));
+  border: 1px solid var(--status-border, rgba(149, 101, 248, 0.45));
+  color: var(--status-accent, color("accent-hover"));
+  box-shadow: 0 12px 32px var(--status-glow, rgba(149, 101, 248, 0.28));
+
+  svg {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+.roomChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: radius("pill");
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.68);
+  font-size: font-size("2xs");
+  font-weight: 600;
+  max-width: 100%;
+  @include line-clamp(1);
+}
+
+.title {
+  @include heading("xl", 700);
+  margin: 0;
+  line-height: 1.25;
+  color: #fff;
+  max-width: 24ch;
+}
+
+.body {
+  margin: -4px 0 0;
+  font-size: font-size("sm");
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.66);
+  max-width: 34ch;
+}
+
+.actions {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  margin-top: space(2);
+  padding-top: space(4);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.toneDanger {
+  --status-aura: rgba(255, 107, 122, 0.2);
+  --status-accent: #{color("danger")};
+  --status-orb-bg: linear-gradient(145deg, rgba(255, 107, 122, 0.24), rgba(255, 107, 122, 0.08));
+  --status-border: rgba(255, 107, 122, 0.48);
+  --status-glow: rgba(255, 107, 122, 0.3);
+}
+
+.toneWarning {
+  --status-aura: rgba(245, 180, 83, 0.18);
+  --status-accent: #{color("warning")};
+  --status-orb-bg: linear-gradient(145deg, rgba(245, 180, 83, 0.22), rgba(245, 180, 83, 0.07));
+  --status-border: rgba(245, 180, 83, 0.48);
+  --status-glow: rgba(245, 180, 83, 0.26);
+}
+
+.toneMuted {
+  --status-aura: rgba(148, 163, 184, 0.14);
+  --status-accent: #cbd5e1;
+  --status-orb-bg: linear-gradient(145deg, rgba(148, 163, 184, 0.18), rgba(148, 163, 184, 0.06));
+  --status-border: rgba(148, 163, 184, 0.35);
+  --status-glow: rgba(148, 163, 184, 0.18);
+}
+
+.toneAccent {
+  --status-aura: rgba(149, 101, 248, 0.22);
+  --status-accent: #{color("accent-hover")};
+  --status-orb-bg: linear-gradient(145deg, rgba(149, 101, 248, 0.24), rgba(149, 101, 248, 0.08));
+  --status-border: rgba(149, 101, 248, 0.5);
+  --status-glow: rgba(149, 101, 248, 0.3);
+}
+
+.toneCyan {
+  --status-aura: rgba(85, 230, 255, 0.18);
+  --status-accent: #{color("glow")};
+  --status-orb-bg: linear-gradient(145deg, rgba(85, 230, 255, 0.22), rgba(85, 230, 255, 0.07));
+  --status-border: rgba(85, 230, 255, 0.45);
+  --status-glow: rgba(85, 230, 255, 0.26);
+}

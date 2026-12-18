@@ -1,0 +1,88 @@
+.aureole-toast {
+  background: rgba(18, 20, 30, 0.94) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  border: 1px solid rgba(149, 101, 248, 0.36) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04) inset !important;
+  color: #f3f5fa !important;
+  font-family: font("body") !important;
+  gap: 12px !important;
+  align-items: center !important;
+  padding: 12px 14px !important;
+}
+
+.aureole-toast [data-icon] {
+  width: 30px !important;
+  height: 30px !important;
+  margin: 0 !important;
+  flex: none !important;
+  display: inline-grid !important;
+  place-items: center !important;
+}
+
+.aureole-toast [data-content] {
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  gap: 2px !important;
+}
+
+.aureole-toast-title {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.aureole-toast-desc {
+  font-size: 12px !important;
+  color: rgba(255, 255, 255, 0.64) !important;
+}
+
+.aureole-toast-action {
+  background: linear-gradient(135deg, #10b981, #{color("success")}) !important;
+  color: #04130d !important;
+  border-radius: radius("pill") !important;
+  font-weight: 700 !important;
+  font-size: 12px !important;
+  padding: 6px 12px !important;
+}
+
+.aureole-toast-cancel {
+  background: color-mix(in srgb, #{color("danger")} 16%, transparent) !important;
+  border: 1px solid color-mix(in srgb, #{color("danger")} 52%, transparent) !important;
+  color: color("danger") !important;
+  border-radius: radius("pill") !important;
+  font-weight: 700 !important;
+  font-size: 12px !important;
+  padding: 6px 11px !important;
+
+  &:hover {
+    background: color("danger") !important;
+    border-color: color("danger") !important;
+    color: #ffffff !important;
+  }
+}
+
+.aureole-toast-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-grid;
+  place-items: center;
+  font-family: font("display");
+  font-size: 12px;
+  font-weight: 800;
+  flex: none;
+}
+
+.aureole-toast-avatar-member {
+  background: linear-gradient(135deg, #6d46e8, #{color("accent")});
+  border: 1.5px solid rgba(196, 175, 255, 0.65);
+  color: #ffffff;
+}
+
+.aureole-toast-avatar-guest {
+  background: color("glow-soft");
+  border: 1.5px dashed rgba(85, 230, 255, 0.72);
+  color: color("glow");
+}

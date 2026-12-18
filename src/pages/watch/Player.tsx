@@ -1518,7 +1518,7 @@ export function Player({
           break;
         case "t":
         case "T":
-          if (!document.fullscreenElement && !stateRef.current.expanded) {
+          if ((!document.fullscreenElement && !stateRef.current.expanded) || Boolean(roomSyncRef.current)) {
             e.preventDefault();
             onToggleTheater();
           }
@@ -2146,7 +2146,7 @@ export function Player({
             onInteract={bumpHud}
             sheet={sheet}
             theater={theater}
-            showTheater={!immersive}
+            showTheater={!immersive || Boolean(roomSync)}
             onToggleTheater={() => {
               bumpHud();
               onToggleTheater();

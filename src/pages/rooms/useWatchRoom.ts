@@ -52,6 +52,8 @@ export interface WatchRoomOptions {
   roomId: string;
   inviteCode?: string | null;
   currentUserId?: UserId | null;
+  onMemberJoined?: (member: RoomParticipant) => void;
+  onJoinRequest?: (request: PendingJoinRequest) => void;
   onVoiceSignal?: (signal: {
     from_user_id: UserId;
     to_user_id: UserId;
@@ -78,7 +80,14 @@ function buildRoomWsUrl(roomId: string): string {
   return `${protocol}//${window.location.host}/api/rooms/${encodeURIComponent(roomId)}/ws`;
 }
 
-export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal }: WatchRoomOptions) {
+export function useWatchRoom({
+  roomId,
+  inviteCode,
+  currentUserId,
+  onMemberJoined,
+  onJoinRequest,
+  onVoiceSignal,
+}: WatchRoomOptions) {
   const [status, setStatus] = useState<WatchRoomStatus>("connecting");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [waitingRoomName, setWaitingRoomName] = useState<string | null>(null);
@@ -116,6 +125,10 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
   const membersRef = useRef<RoomParticipant[]>([]);
   const currentUserIdRef = useRef(currentUserId);
   currentUserIdRef.current = currentUserId;
+  const onMemberJoinedRef = useRef(onMemberJoined);
+  onMemberJoinedRef.current = onMemberJoined;
+  const onJoinRequestRef = useRef(onJoinRequest);
+  onJoinRequestRef.current = onJoinRequest;
   const onVoiceSignalRef = useRef(onVoiceSignal);
   onVoiceSignalRef.current = onVoiceSignal;
 
@@ -446,9 +459,17 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
           }
           case "presence.update": {
             if (parsed.leader_connection_id !== undefined) setLeaderConnectionId(parsed.leader_connection_id);
+            const prevIds = new Set(membersRef.current.map((m) => m.user_id));
             const hostBefore = membersRef.current.find((m) => m.is_host);
             const hostNow = parsed.members.find((m) => m.is_host);
             if (hostBefore && !hostNow) notify(`${hostBefore.username} disconnected`, `${hostBefore.username} đã mất kết nối`);
+            if (hasAppliedSnapshot && onMemberJoinedRef.current) {
+              for (const member of parsed.members) {
+                if (!prevIds.has(member.user_id) && member.user_id !== currentUserIdRef.current) {
+                  onMemberJoinedRef.current(member);
+                }
+              }
+            }
             membersRef.current = parsed.members;
             setMembers(parsed.members);
             setRoom((prev) => (prev ? { ...prev, viewer_count: parsed.members.length } : prev));
@@ -459,7 +480,11 @@ export function useWatchRoom({ roomId, inviteCode, currentUserId, onVoiceSignal 
               if (prev.some((r) => r.user_id === parsed.request.user_id)) return prev;
               return [...prev, parsed.request];
             });
-            notify(`${parsed.request.username} is knocking to join`, `${parsed.request.username} xin vào phòng`);
+            if (onJoinRequestRef.current) {
+              onJoinRequestRef.current(parsed.request);
+            } else {
+              notify(`${parsed.request.username} is knocking to join`, `${parsed.request.username} xin vào phòng`);
+            }
             break;
           }
           case "request.resolved": {

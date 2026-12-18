@@ -1,7 +1,7 @@
 import { useLabel } from "@/app/Language";
 import { playerRatio } from "@/components/player/landscape";
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
-import { Captions, Check, ListVideo, RectangleHorizontal, Volume2 } from "lucide-react";
+import { AudioLines, Captions, Check, ListVideo, RectangleHorizontal } from "lucide-react";
 import type { AudioTrackResponse, ChapterResponse, TranslateJobSnapshot } from "@/api";
 import { cx } from "@/lib/cx";
 import { formatClock } from "@/lib/format";
@@ -313,13 +313,11 @@ export function PlayerBar({
                 ));
 
   const captions = local("CC");
-  const ccLabel = activeSub
+  const ccTitle = activeSub
     ? subtitles.offsetMs !== 0 || subtitles.dirty
-      ? `${captions} ${formatSubtitleOffset(subtitles.offsetMs)}`
-      : activeSub.language
-        ? `${captions} · ${activeSub.language.slice(0, 2).toUpperCase()}`
-        : captions
-    : captions;
+      ? `${local("Subtitles & appearance (C)")} · ${formatSubtitleOffset(subtitles.offsetMs)}`
+      : `${local("Subtitles & appearance (C)")} · ${activeSub.label}`
+    : local("Subtitles & appearance (C)");
 
   return (
     <div className={cx(styles.bar, Boolean(panel) && styles.barWithPanel)} onClick={(e) => e.stopPropagation()}>
@@ -517,13 +515,13 @@ export function PlayerBar({
             <div className={styles.menuWrap} data-menu-zone>
               <button
                 type="button"
-                className={cx(styles.pillBtn, activeMenu === "audio" && styles.btnActive)}
+                className={cx(styles.iconBtn, activeMenu === "audio" && styles.btnActive)}
                 aria-label={local("Audio tracks")}
                 aria-expanded={activeMenu === "audio"}
+                title={local("Audio tracks")}
                 onClick={() => toggleMenu("audio")}
               >
-                <Volume2 aria-hidden />
-                <span className={styles.hideSm}>{local("Audio")}</span>
+                <AudioLines aria-hidden />
               </button>
               {activeMenu === "audio" &&
                 (sheet ? (
@@ -545,16 +543,15 @@ export function PlayerBar({
             <button
               type="button"
               className={cx(
-                styles.pillBtn,
+                styles.iconBtn,
                 (activeMenu === "subtitles" || subtitles.activeTrackId !== null) && styles.btnActive,
               )}
-              aria-label={local("Subtitles")}
+              aria-label={activeSub ? `${captions} · ${activeSub.label}` : local("Subtitles")}
               aria-expanded={activeMenu === "subtitles"}
-              title={local("Subtitles & appearance (C)")}
+              title={ccTitle}
               onClick={() => toggleMenu("subtitles")}
             >
               <Captions aria-hidden />
-              <span>{ccLabel}</span>
             </button>
             {activeMenu === "subtitles" &&
               (sheet ? (
@@ -668,7 +665,7 @@ export function PlayerBar({
           {showTheater && (
             <button
               type="button"
-              className={cx(styles.iconBtn, styles.hideXs, theater && styles.btnActive)}
+              className={cx(styles.iconBtn, styles.hideXs, styles.theaterBtn, theater && styles.btnActive)}
               aria-label={theater ? local("Default view") : local("Theater mode")}
               aria-pressed={theater}
               title={theater ? local("Default view (T)") : local("Theater mode (T)")}
