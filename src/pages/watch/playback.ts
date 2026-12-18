@@ -8,7 +8,7 @@ import {
   type StartSessionRequest,
   type SubtitleTrackResponse,
 } from "@/api";
-import { detectCapabilities, measureBandwidth } from "./capabilities";
+import { cachedBandwidth, detectCapabilities, measureBandwidth } from "./capabilities";
 import { isRemuxTimeBuffered, startGapNudgeTarget, type TimeRange } from "./bufferBounds";
 import { rememberSubtitleChoice, resolveInitialSubtitleTrack, type QualityPreset } from "./playerPrefs";
 
@@ -80,6 +80,8 @@ const SEEK_SAVE_DELAY_MS = 1_500;
 const REMUX_SEEK_DEBOUNCE_MS = 120;
 /** Playback counts as stalled after waiting this long for data while playing. */
 const STALL_MS = 3_000;
+/** Reopen automatically if a new stream still has no playable data after this long. */
+const START_TIMEOUT_MS = 15_000;
 /** Buffering right after a start or a seek is normal, not a slow connection. */
 const STALL_GRACE_MS = 6_000;
 /** Between two quality drops, so a shaky connection does not restart the stream again and again. */
@@ -164,6 +166,7 @@ export class Playback {
   private internalSeekTarget: number | null = null;
   private attachedAtPos = 0;
   private awaitingFirstBuffer = false;
+  private startTimer: number | undefined;
   private stallTimer: number | undefined;
   /** Bits per second of the stream being played, from the last segment. */
   private streamBps = 0;
@@ -260,6 +263,7 @@ export class Playback {
     window.clearTimeout(this.remuxSeekTimer);
     this.remuxSeekSeq += 1;
     this.setSeekInFlight(false);
+    window.clearTimeout(this.startTimer);
     window.clearTimeout(this.stallTimer);
     window.clearTimeout(this.subSaveTimer);
     window.clearTimeout(this.subNoticeTimer);
@@ -533,9 +537,12 @@ export class Playback {
     }
     window.clearTimeout(this.remuxSeekTimer);
     this.remuxSeekTimer = undefined;
+    window.clearTimeout(this.startTimer);
+    this.startTimer = undefined;
     this.events.onPhase({ kind: "starting" });
     await this.stopSession(false);
-    const bps = await measureBandwidth();
+    // An explicit quality choice does not need a 1 MB speed test before starting.
+    const bps = this.quality === "auto" ? await measureBandwidth() : cachedBandwidth();
     if (generation !== this.generation) return;
 
     const livePos = this.options.getLiveStartSecs ? this.options.getLiveStartSecs() : position;
@@ -592,6 +599,8 @@ export class Playback {
     this.pendingRemux = null;
     window.clearTimeout(this.remuxSeekTimer);
     this.remuxSeekTimer = undefined;
+    window.clearTimeout(this.startTimer);
+    this.startTimer = undefined;
     this.remuxSeekSeq += 1;
     if (this.hls) this.events.onBeforeDetach?.();
     this.destroyHls();
@@ -622,7 +631,14 @@ export class Playback {
       video.addEventListener(
         "error",
         () => {
-          if (this.session === session && this.mayRecover()) void this.open(this.position(), this.pausedAt === null);
+          if (this.session !== session) return;
+          this.clearStartTimer();
+          if (this.mayRecover()) {
+            void this.open(this.position(), this.pausedAt === null);
+          } else {
+            this.setSeekInFlight(false);
+            this.events.onPhase({ kind: "failed", message: "Playback stopped while loading the video." });
+          }
         },
         { signal: this.sourceEvents.signal },
       );
@@ -632,6 +648,7 @@ export class Playback {
           const targetPos = this.options.getLiveStartSecs ? this.options.getLiveStartSecs() : position;
           if (targetPos > 0) this.setVideoTimeInternally(targetPos);
           this.awaitingFirstBuffer = false;
+          if (!shouldAutoPlayNow()) this.clearStartTimer();
           this.applySubtitleChoice();
           this.setSeekInFlight(false);
           this.options.onFirstBufferReady?.();
@@ -639,6 +656,7 @@ export class Playback {
         },
         { once: true, signal: this.sourceEvents.signal },
       );
+      this.armStartTimer(session, shouldAutoPlayNow);
       if (shouldAutoPlayNow()) this.play();
       return;
     }
@@ -688,6 +706,7 @@ export class Playback {
           this.hlsVideoCc = data.frag.cc;
           const firstBuffer = this.awaitingFirstBuffer;
           if (firstBuffer) {
+            if (!shouldAutoPlayNow()) this.clearStartTimer();
             // Re-evaluate live Watch Room position AFTER FFmpeg startup + first segment download,
             // and apply `-lead` so DirectStreamRemux and Transcode viewers land on the exact frame.
             const targetMoviePos = this.options.getLiveStartSecs
@@ -712,6 +731,7 @@ export class Playback {
       hls.on(Events.ERROR, (_event, data) => this.onHlsError(data));
       hls.loadSource(url);
       hls.attachMedia(video);
+      this.armStartTimer(session, shouldAutoPlayNow);
     } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
       // Safari and iPhone play HLS themselves, with their own full-screen controls.
       const active = this.activeSubtitle();
@@ -721,11 +741,26 @@ export class Playback {
       }
       video.src = url;
       video.addEventListener(
+        "error",
+        () => {
+          if (this.session !== session) return;
+          this.clearStartTimer();
+          if (this.mayRecover()) {
+            void this.open(this.position(), shouldAutoPlayNow());
+          } else {
+            this.setSeekInFlight(false);
+            this.events.onPhase({ kind: "failed", message: "Playback stopped while loading the stream." });
+          }
+        },
+        { signal: this.sourceEvents.signal },
+      );
+      video.addEventListener(
         "loadedmetadata",
         () => {
           const targetPos = this.options.getLiveStartSecs ? this.options.getLiveStartSecs() : position;
           if (targetPos > 0) this.setVideoTimeInternally(targetPos);
           this.awaitingFirstBuffer = false;
+          if (!shouldAutoPlayNow()) this.clearStartTimer();
           this.applySubtitleChoice();
           this.setSeekInFlight(false);
           this.options.onFirstBufferReady?.();
@@ -733,6 +768,7 @@ export class Playback {
         },
         { once: true, signal: this.sourceEvents.signal },
       );
+      this.armStartTimer(session, shouldAutoPlayNow);
       if (shouldAutoPlayNow()) this.play();
     } else {
       this.setSeekInFlight(false);
@@ -742,7 +778,39 @@ export class Playback {
 
   private play(): void {
     // A browser that blocks autoplay leaves the native play button to the viewer.
-    this.video.play().catch(() => this.events.onPhase({ kind: "playing" }));
+    this.video.play().catch((err: unknown) => {
+      if (err instanceof DOMException && err.name === "NotAllowedError") {
+        this.clearStartTimer();
+      }
+      this.events.onPhase({ kind: "playing" });
+    });
+  }
+
+  private clearStartTimer(): void {
+    window.clearTimeout(this.startTimer);
+    this.startTimer = undefined;
+  }
+
+  /**
+   * If a newly attached stream never actually starts playing (e.g. a dropped quality-switch
+   * request on Safari, or a buffered fragment that stalls before `playing` fires), reopen a
+   * fresh session automatically instead of spinning forever until the viewer refreshes.
+   */
+  private armStartTimer(session: SessionResponse, shouldAutoPlayNow: () => boolean): void {
+    this.clearStartTimer();
+    const generation = this.generation;
+    this.startTimer = window.setTimeout(() => {
+      this.startTimer = undefined;
+      if (generation !== this.generation || this.session !== session) return;
+      if (!shouldAutoPlayNow() || this.pausedAt !== null) return;
+      if (!this.video.paused && this.video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return;
+      if (this.mayRecover()) {
+        void this.open(this.attachedAtPos, shouldAutoPlayNow());
+      } else {
+        this.setSeekInFlight(false);
+        this.events.onPhase({ kind: "failed", message: "Playback timed out while loading. Try again." });
+      }
+    }, START_TIMEOUT_MS);
   }
 
   private destroyHls(): void {
@@ -773,6 +841,7 @@ export class Playback {
       else void this.open(this.position());
       return;
     }
+    this.clearStartTimer();
     this.setSeekInFlight(false);
     this.events.onPhase({ kind: "failed", message: `Playback stopped (${data.details}).` });
   }
@@ -1298,6 +1367,7 @@ export class Playback {
   // ----------------------------------------------------------- video events
 
   private readonly onPlaying = () => {
+    this.clearStartTimer();
     window.clearTimeout(this.stallTimer);
     this.setSeekInFlight(false);
     this.events.onPhase({ kind: "playing" });

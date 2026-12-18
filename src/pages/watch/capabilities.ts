@@ -19,10 +19,19 @@ export function detectCapabilities(video: HTMLVideoElement, h264Only: boolean): 
 const SAMPLE_BYTES = 1024 * 1024;
 /** A recovery a moment later reuses the last measurement instead of testing again. */
 const REUSE_MS = 2 * 60 * 1000;
-/** Used when the speed test fails; the server steps quality up from there. */
+/** Cap the speed test so a stalled connection never blocks playback start or recovery. */
+const SPEEDTEST_TIMEOUT_MS = 5_000;
+/** Used when the speed test fails for non-timeout reasons; the server steps quality from there. */
 const FALLBACK_BPS = 6_000_000;
+/** Conservative fallback when a speed test times out, so slow links start at a low tier instead of buffering. */
+const TIMEOUT_FALLBACK_BPS = 1_200_000;
 
 let lastMeasurement: { bps: number; at: number } | null = null;
+
+/** Last measured bandwidth, or the fallback when none has been taken yet. */
+export function cachedBandwidth(): number {
+  return lastMeasurement?.bps ?? FALLBACK_BPS;
+}
 
 /**
  * Bits per second, from timing a download that is never cached. `fresh`
@@ -30,19 +39,31 @@ let lastMeasurement: { bps: number; at: number } | null = null;
  */
 export async function measureBandwidth({ fresh = false, bytes = SAMPLE_BYTES } = {}): Promise<number> {
   if (!fresh && lastMeasurement && Date.now() - lastMeasurement.at < REUSE_MS) return lastMeasurement.bps;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, SPEEDTEST_TIMEOUT_MS);
   try {
     const started = performance.now();
     const response = await fetch(`/api/speedtest?bytes=${bytes}&_=${Date.now()}`, {
       credentials: "same-origin",
       cache: "no-store",
+      signal: controller.signal,
     });
-    if (!response.ok) return FALLBACK_BPS;
+    if (!response.ok) return cachedBandwidth();
     const received = (await response.arrayBuffer()).byteLength;
     const elapsedMs = Math.max(1, performance.now() - started);
     const bps = Math.round((received * 8000) / elapsedMs);
     lastMeasurement = { bps, at: Date.now() };
     return bps;
   } catch {
-    return FALLBACK_BPS;
+    if (timedOut) {
+      return lastMeasurement ? Math.min(lastMeasurement.bps, TIMEOUT_FALLBACK_BPS) : TIMEOUT_FALLBACK_BPS;
+    }
+    return cachedBandwidth();
+  } finally {
+    window.clearTimeout(timer);
   }
 }
