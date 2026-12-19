@@ -152,7 +152,7 @@ export interface UserResponse {
   id: UserId;
   name: string;
   role: Role;
-  must_change_password: boolean;
+  email: string | null;
   disabled: boolean;
   audio_language: string | null;
   subtitle_language: string | null;
@@ -160,6 +160,11 @@ export interface UserResponse {
   created_at: number;
   /** What the account may use: everything for the super admin. */
   permissions: Permissions;
+}
+
+export interface RequestCodeResponse {
+  sent: boolean;
+  resend_after_secs: number;
 }
 
 export interface SignInResponse {
@@ -307,11 +312,6 @@ export interface MediaProbe {
   chapters?: ChapterResponse[];
 }
 
-export interface TemporaryPasswordResponse {
-  user: UserResponse;
-  temporary_password: string;
-}
-
 export interface AdminSessionResponse extends SessionResponse {
   encoder: string;
   status: string | { Failed: string };
@@ -448,18 +448,15 @@ export interface ProgressResponse {
 
 export type ErrorCode =
   | "not_signed_in"
-  | "invalid_credentials"
   | "locked"
   | "account_disabled"
-  | "password_change_required"
-  | "two_factor_required"
   | "invalid_code"
   | "forbidden"
   | "missing_permission"
   | "super_admin_protected"
   | "user_not_found"
   | "name_taken"
-  | "password_unchanged"
+  | "email_taken"
   | "invalid_input"
   | "conflict"
   | "internal"

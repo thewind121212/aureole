@@ -41,7 +41,7 @@
   }
 
   @include respond("sm") {
-    grid-template-columns: minmax(0, 340px) max-content;
+    grid-template-columns: repeat(2, minmax(0, 340px)) max-content;
     align-items: start;
 
     > button {
@@ -50,85 +50,23 @@
   }
 }
 
-// -------------------------------------------------------- temporary password
-
-.secretBanner {
-  @include surface("surface-raised", "xl");
-  border-color: color("accent");
-  box-shadow: shadow("glow");
-  display: grid;
-  gap: space(3);
-  padding: space(5) space(6);
-  @include enter(scale-in, "slow", 0ms, $ease-spring);
-}
-
-.secretHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: space(4);
-}
-
-.secretTitle {
-  display: flex;
-  align-items: center;
-  gap: space(2);
-  color: color("text");
-
-  svg {
-    width: 18px;
-    height: 18px;
-    color: color("accent");
-  }
-}
-
-.secretClose {
-  @include reset-button;
-  @include focus-ring;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: radius("md");
-  color: color("text-muted");
-
-  &:hover {
-    color: color("text");
-    background: color("surface-hover");
-  }
-
-  svg {
-    width: 16px;
-    height: 16px;
-  }
-}
-
-.secretHint {
-  @include muted("sm");
-
-  strong {
-    color: color("text");
-  }
-}
-
-.secretRow {
+.emailLine {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: space(3);
+  gap: space(2);
+  overflow-wrap: anywhere;
+
+  > div {
+    min-width: 0;
+    flex: 1 1 200px;
+  }
 }
 
-.secretCode {
-  padding: space(2) space(4);
-  border: 1px solid color("border-strong");
-  border-radius: radius("md");
-  background: color("bg-deep");
-  color: color("glow");
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: font-size("lg");
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  user-select: all;
+.emailError {
+  grid-column: 1 / -1;
+  color: color("danger");
+  font-size: font-size("sm");
 }
 
 .serverNote {
@@ -182,6 +120,7 @@
 }
 
 .userName {
+  overflow-wrap: anywhere;
   font-weight: 600;
   font-size: font-size("md");
   color: color("text");
@@ -212,6 +151,7 @@
 }
 
 .confirmText {
+  overflow-wrap: anywhere;
   font-size: font-size("sm");
   color: color("text");
 }

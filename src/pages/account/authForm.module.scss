@@ -14,7 +14,6 @@
   @include enter(slide-down, "base");
 }
 
-// Six digits, spaced so they read like the authenticator shows them.
 .code input {
   font-size: font-size("2xl");
   font-variant-numeric: tabular-nums;
@@ -25,6 +24,11 @@
 
 .linkButton {
   @include reset-button;
+  min-height: 44px;
+  &:disabled {
+    color: color("text-muted");
+    text-decoration: none;
+  }
   display: inline-flex;
   align-items: center;
   justify-self: center;

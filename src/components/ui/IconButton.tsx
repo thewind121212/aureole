@@ -1,9 +1,9 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentPropsWithRef } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "@/lib/cx";
 import styles from "./IconButton.module.scss";
 
-interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
+interface IconButtonProps extends Omit<ComponentPropsWithRef<"button">, "children"> {
   icon: LucideIcon;
   /** Read by screen readers and shown as the tooltip. */
   label: string;

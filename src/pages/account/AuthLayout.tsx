@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useLanguage } from "@/app/Language";
 import { api, type ShowcaseTitle } from "@/api";
 import { Logo } from "@/components/brand/Logo";
 import { cx } from "@/lib/cx";
@@ -92,7 +93,11 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
       {current ? (
         <div aria-hidden className={styles.backdrops}>
           {previous !== null && previous !== active && titles[previous] && (
-            <div key={previous} className={styles.slide} style={{ backgroundImage: `url(${titles[previous].backdrop_url})` }} />
+            <div
+              key={previous}
+              className={styles.slide}
+              style={{ backgroundImage: `url(${titles[previous].backdrop_url})` }}
+            />
           )}
           <div key={active} className={styles.slide} style={{ backgroundImage: `url(${current.backdrop_url})` }} />
           <div className={styles.scrim} />
@@ -119,6 +124,7 @@ export function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProp
 }
 
 function Feature({ title, position, count }: { title: ShowcaseTitle; position: number; count: number }) {
+  const vi = useLanguage().language === "vi";
   const [logoFailed, setLogoFailed] = useState(false);
   const meta = [
     title.year ? String(title.year) : null,
@@ -127,8 +133,10 @@ function Feature({ title, position, count }: { title: ShowcaseTitle; position: n
   ].filter(Boolean);
 
   return (
-    <aside className={styles.feature} aria-label="From the library">
-      <span className={styles.eyebrow}>{title.kind === "show" ? "Series" : "Movie"} in the library</span>
+    <aside className={styles.feature} aria-label={vi ? "Từ thư viện" : "From the library"}>
+      <span className={styles.eyebrow}>
+        {vi ? (title.kind === "show" ? "Phim bộ" : "Phim lẻ") : title.kind === "show" ? "Series" : "Movie"}
+      </span>
       {title.logo_url && !logoFailed ? (
         <img className={styles.featureLogo} src={title.logo_url} alt={title.name} onError={() => setLogoFailed(true)} />
       ) : (

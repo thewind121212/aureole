@@ -25,7 +25,6 @@ export const paths = {
     return `/people${id ? "/" + encodeURIComponent(id) : ""}?${params}`;
   },
   signIn: (next?: string) => (next && next !== "/" ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"),
-  choosePassword: "/choose-password",
   watch: (movieId: string, options: { startOver?: boolean } = {}) =>
     `/watch/${encodeURIComponent(movieId)}${options.startOver ? "?from=start" : ""}`,
   admin: "/admin",

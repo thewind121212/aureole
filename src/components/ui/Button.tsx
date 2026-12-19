@@ -1,5 +1,5 @@
 import { Local } from "@/app/Language";
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Link, type LinkProps } from "react-router";
 import { cx } from "@/lib/cx";
@@ -28,7 +28,7 @@ function Content({ icon: Icon, trailingIcon: Trailing, children }: ButtonLook & 
   );
 }
 
-type ButtonProps = ButtonLook & ButtonHTMLAttributes<HTMLButtonElement>;
+type ButtonProps = ButtonLook & ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> };
 
 export function Button({ variant, size, block, icon, trailingIcon, className, children, ...rest }: ButtonProps) {
   return (

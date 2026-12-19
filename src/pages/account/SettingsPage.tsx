@@ -17,7 +17,6 @@ import {
   useViewerQuality,
   writePlayerPrefs,
 } from "../watch/playerPrefs";
-import { PasswordForm } from "./PasswordForm";
 import styles from "./SettingsPage.module.scss";
 
 const speeds = PLAYBACK_SPEEDS.map((rate) => ({ value: String(rate), label: rate === 1 ? "Normal" : rate + "×" }));
@@ -83,7 +82,6 @@ function PlaybackSettings() {
 export function SettingsPage() {
   const { language, change, failed } = useLanguage();
   const { user, isSuperAdmin } = useCurrentUser();
-  const [password, setPassword] = useState<"closed" | "open" | "saved">("closed");
   const { logout, signOut } = useSignOut();
   if (!user) return null;
   return (
@@ -145,39 +143,25 @@ export function SettingsPage() {
             <ShieldCheck aria-hidden />
             <Local text="Security" />{" "}
           </h2>
-          <h3>
-            <Local text="Password" />
-          </h3>
-          {password === "open" ? (
-            <PasswordForm onSaved={() => setPassword("saved")} onCancel={() => setPassword("closed")} />
-          ) : (
-            <>
-              {password === "saved" ? (
-                <p role="status">Password changed. Other devices have been signed out.</p>
-              ) : (
-                <p>
-                  <Local text="Changing your password signs you out on all other devices." />
-                </p>
-              )}
-              <Button variant="secondary" disabled={logout === "pending"} onClick={() => setPassword("open")}>
-                Change password
-              </Button>
-            </>
-          )}
-          {password !== "open" && (
-            <div className={styles.session}>
-              <h3>
-                <Local text="Current session" />
-              </h3>
-              <p>
-                <Local text="Sign out of Aureole in this browser." />
-              </p>
-              <Button variant="secondary" icon={LogOut} disabled={logout === "pending"} onClick={signOut}>
-                {logout === "pending" ? "Signing out…" : "Sign out"}
-              </Button>
-              {logout === "failed" && <p role="alert">Couldn’t sign out. Check your connection and try again.</p>}
-            </div>
-          )}
+          <h3>{language === "vi" ? "Email đăng nhập" : "Sign-in email"}</h3>
+          <p className={styles.email}>
+            {user.email ??
+              (language === "vi"
+                ? "Chưa có email. Hãy nhờ chủ máy chủ thêm email để nhận mã đăng nhập."
+                : "No email yet. Ask the server owner to add one so you can receive sign-in codes.")}
+          </p>
+          <div className={styles.session}>
+            <h3>
+              <Local text="Current session" />
+            </h3>
+            <p>
+              <Local text="Sign out of Aureole in this browser." />
+            </p>
+            <Button variant="secondary" icon={LogOut} disabled={logout === "pending"} onClick={signOut}>
+              {logout === "pending" ? "Signing out…" : "Sign out"}
+            </Button>
+            {logout === "failed" && <p role="alert">Couldn’t sign out. Check your connection and try again.</p>}
+          </div>
         </section>
       </div>
     </div>

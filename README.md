@@ -37,7 +37,7 @@ src/
 ├── api/            contract.ts (what the app may call), http.ts (fetch + errors),
 │                   httpApi.ts, types.ts (mirrors dto.rs)
 ├── app/            router, paths (every in-app URL), current user context,
-│                   RequireAccount (sends to sign-in or choose-password)
+│                   RequireAccount (sends to sign-in)
 ├── components/
 │   ├── ui/         Button, IconButton, Badge, ChoiceGroup, SectionHeader, ...
 │   ├── media/      PosterArt, MediaCard, ContinueCard, MediaRail, cardModels
@@ -46,7 +46,7 @@ src/
 ├── hooks/          useAsync, useLibrary, useScrollRail
 ├── lib/            library.ts (HolyArrs details first, else show, episode,
 │                   year and quality from file names), format, art, dom
-├── pages/          account/ (sign-in, choose password), admin/ (accounts,
+├── pages/          account/ (email sign-in, settings), admin/ (accounts,
 │                   active streams, library rescan), home/, browse/ (Movies,
 │                   TV Shows), movie/ (movie details), show/ (one show and its
 │                   episodes), watch/ (the player, loaded only when something plays)

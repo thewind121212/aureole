@@ -47,7 +47,7 @@ import type {
   StatsResponse,
   SubtitleSyncResponse,
   SubtitleTrackResponse,
-  TemporaryPasswordResponse,
+  RequestCodeResponse,
   TitleSummary,
   TrailerResponse,
   TranslateJobSnapshot,
@@ -67,17 +67,12 @@ export interface AureoleApi {
   me(signal?: AbortSignal): Promise<UserResponse>;
   /** GET /api/users/{id}/avatar */
   avatarUrl(userId: UserId): string;
-  /**
-   * POST /api/auth/login. An account with two-step sign-in answers
-   * two_factor_required until `code` holds its authenticator's code.
-   */
-  signIn(name: string, password: string, code?: string): Promise<SignInResponse>;
+  requestCode(login: string): Promise<RequestCodeResponse>;
+  signIn(login: string, code: string): Promise<SignInResponse>;
   /** GET /api/showcase: library titles for behind the sign-in form, no account needed. */
   showcase(signal?: AbortSignal): Promise<ShowcaseTitle[]>;
   /** POST /api/auth/logout */
   signOut(): Promise<void>;
-  /** POST /api/me/password; signs out every other device. */
-  changePassword(currentPassword: string, newPassword: string): Promise<SignInResponse>;
   /** PUT /api/me/preferences */
   setPreferences(prefs: { audio_language: string | null; subtitle_language: string | null }): Promise<UserResponse>;
   /** GET /api/movies */
@@ -170,9 +165,8 @@ export interface AureoleApi {
   /** GET /api/admin/users */
   listUsers(signal?: AbortSignal): Promise<UserResponse[]>;
   /** POST /api/admin/users (201) */
-  createUser(name: string): Promise<TemporaryPasswordResponse>;
-  /** POST /api/admin/users/{id}/reset-password */
-  resetUserPassword(userId: UserId): Promise<TemporaryPasswordResponse>;
+  createUser(name: string, email: string): Promise<UserResponse>;
+  setUserEmail(userId: UserId, email: string): Promise<UserResponse>;
   /** POST /api/admin/users/{id}/disable */
   disableUser(userId: UserId): Promise<UserResponse>;
   /** POST /api/admin/users/{id}/enable */

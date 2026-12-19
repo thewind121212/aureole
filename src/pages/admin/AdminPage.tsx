@@ -4,9 +4,9 @@ import {
   Activity,
   Ban,
   Check,
-  Copy,
+  MailPlus,
+  Pencil,
   HardDrive,
-  KeyRound,
   RefreshCw,
   RotateCw,
   ShieldCheck,
@@ -21,7 +21,6 @@ import {
   type AdminSessionResponse,
   type CatalogStatusResponse,
   type StatsResponse,
-  type TemporaryPasswordResponse,
   type UserId,
   type UserResponse,
 } from "@/api";
@@ -31,6 +30,7 @@ import { paths } from "@/app/paths";
 import { Notice } from "@/components/feedback/Notice";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TextField } from "@/components/ui/TextField";
@@ -43,7 +43,7 @@ const NAME_PATTERN = /^[a-z0-9._-]{3,32}$/;
 
 type PendingConfirm = {
   userId: UserId;
-  action: "reset" | "disable" | "delete";
+  action: "disable" | "delete";
 };
 
 export function AdminPage() {
@@ -65,10 +65,7 @@ export function AdminPage() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const [secret, setSecret] = useState<{ label: string; data: TemporaryPasswordResponse } | null>(null);
-  const [copied, setCopied] = useState(false);
-  const secretCodeRef = useRef<HTMLElement>(null);
-
+  const [newEmail, setNewEmail] = useState("");
   const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
   const [busyUserId, setBusyUserId] = useState<UserId | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -77,27 +74,30 @@ export function AdminPage() {
   const [refreshingCatalog, setRefreshingCatalog] = useState(false);
   const [serverNote, setServerNote] = useState<string | null>(null);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    setError(null);
-    try {
-      const [userList, sessionList, engineStats, catalogState] = await Promise.all([
-        isSuperAdmin ? api.listUsers(signal) : [],
-        seesWatching ? api.listAdminSessions(signal) : [],
-        isSuperAdmin ? api.stats(signal) : null,
-        refreshes ? api.catalogStatus(signal) : null,
-      ]);
-      if (signal?.aborted) return;
-      setUsers(userList);
-      setSessions(sessionList);
-      setStats(engineStats);
-      setCatalog(catalogState);
-    } catch (cause) {
-      if (signal?.aborted) return;
-      setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [isSuperAdmin, seesWatching, refreshes]);
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      setError(null);
+      try {
+        const [userList, sessionList, engineStats, catalogState] = await Promise.all([
+          isSuperAdmin ? api.listUsers(signal) : [],
+          seesWatching ? api.listAdminSessions(signal) : [],
+          isSuperAdmin ? api.stats(signal) : null,
+          refreshes ? api.catalogStatus(signal) : null,
+        ]);
+        if (signal?.aborted) return;
+        setUsers(userList);
+        setSessions(sessionList);
+        setStats(engineStats);
+        setCatalog(catalogState);
+      } catch (cause) {
+        if (signal?.aborted) return;
+        setError(cause instanceof Error ? cause.message : String(cause));
+      } finally {
+        if (!signal?.aborted) setLoading(false);
+      }
+    },
+    [isSuperAdmin, seesWatching, refreshes],
+  );
 
   useEffect(() => {
     if (!opens) return;
@@ -129,61 +129,32 @@ export function AdminPage() {
     event.preventDefault();
     const cleaned = newName.trim().toLowerCase();
     if (!NAME_PATTERN.test(cleaned)) {
-      setCreateError("Use 3 to 32 letters, numbers, dots, hyphens or underscores.");
+      setCreateError(
+        vi ? "Dùng 3–32 ký tự a-z, 0-9, . _ -" : "Use 3 to 32 letters, numbers, dots, hyphens or underscores.",
+      );
       return;
     }
     setCreating(true);
     setCreateError(null);
     setActionError(null);
     try {
-      const created = await api.createUser(cleaned);
+      await api.createUser(cleaned, newEmail.trim());
       setNewName("");
-      setSecret({ label: `Temporary password for ${created.user.name}`, data: created });
-      setCopied(false);
+      setNewEmail("");
       await load();
     } catch (cause) {
-      if (cause instanceof ApiError && cause.code === "name_taken") {
-        setCreateError(`The name “${cleaned}” is already taken.`);
-      } else {
-        setCreateError(cause instanceof Error ? cause.message : String(cause));
-      }
+      setCreateError(accountError(cause, vi));
     } finally {
       setCreating(false);
     }
   };
 
-  const handleCopySecret = async () => {
-    if (!secret) return;
-    const text = secret.data.temporary_password;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        setCopied(true);
-        return;
-      }
-    } catch {
-      // Fall back to selecting the code element on plain HTTP.
-    }
-    const el = secretCodeRef.current;
-    if (el) {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-    }
-  };
-
-  const runUserAction = async (user: UserResponse, action: "reset" | "disable" | "enable" | "delete") => {
+  const runUserAction = async (user: UserResponse, action: "disable" | "enable" | "delete") => {
     setBusyUserId(user.id);
     setActionError(null);
     setConfirm(null);
     try {
-      if (action === "reset") {
-        const result = await api.resetUserPassword(user.id);
-        setSecret({ label: `New temporary password for ${result.user.name}`, data: result });
-        setCopied(false);
-      } else if (action === "disable") {
+      if (action === "disable") {
         await api.disableUser(user.id);
       } else if (action === "enable") {
         await api.enableUser(user.id);
@@ -268,37 +239,6 @@ export function AdminPage() {
         </Notice>
       )}
 
-      {secret && (
-        <section className={styles.secretBanner} aria-live="polite">
-          <div className={styles.secretHead}>
-            <div className={styles.secretTitle}>
-              <KeyRound aria-hidden />
-              <strong>{secret.label}</strong>
-            </div>
-            <button
-              type="button"
-              className={styles.secretClose}
-              aria-label="Dismiss temporary password"
-              onClick={() => setSecret(null)}
-            >
-              <X aria-hidden />
-            </button>
-          </div>
-          <p className={styles.secretHint}>
-            Shown once and cannot be fetched again. Pass it to <strong>{secret.data.user.name}</strong> — they will
-            choose their own password when they sign in.
-          </p>
-          <div className={styles.secretRow}>
-            <code ref={secretCodeRef} className={styles.secretCode}>
-              {secret.data.temporary_password}
-            </code>
-            <Button variant="secondary" size="sm" icon={copied ? Check : Copy} onClick={() => void handleCopySecret()}>
-              {copied ? "Copied" : "Copy"}
-            </Button>
-          </div>
-        </section>
-      )}
-
       {actionError && (
         <Notice kind="error" title="That action did not finish.">
           {actionError}
@@ -319,14 +259,14 @@ export function AdminPage() {
             <section className={styles.panel} aria-labelledby="add-account-title">
               <h2 id="add-account-title" className={styles.panelTitle}>
                 <UserPlus aria-hidden />
-                Add account
+                {vi ? "Thêm tài khoản" : "Add account"}
               </h2>
-              <form className={styles.createForm} onSubmit={(event) => void handleCreate(event)} noValidate>
+              <form className={styles.createForm} onSubmit={(event) => void handleCreate(event)}>
                 <TextField
-                  label="Account name"
+                  required
+                  label={vi ? "Tên đăng nhập" : "Account name"}
                   placeholder="linh"
-                  hint="3 to 32 characters: a-z, 0-9, . _ -"
-                  error={createError}
+                  hint={vi ? "3–32 ký tự a-z, 0-9, . _ -" : "3 to 32 characters a-z, 0-9, . _ -"}
                   value={newName}
                   onChange={(event) => {
                     setNewName(event.target.value);
@@ -335,19 +275,35 @@ export function AdminPage() {
                   autoComplete="off"
                   disabled={creating}
                 />
-                <Button type="submit" icon={UserPlus} disabled={creating || !newName.trim()}>
-                  {creating ? "Creating…" : "Create account"}
+                <TextField
+                  label={vi ? "Email đăng nhập" : "Sign-in email"}
+                  type="email"
+                  required
+                  autoComplete="off"
+                  disabled={creating}
+                  value={newEmail}
+                  onChange={(event) => {
+                    setNewEmail(event.target.value);
+                    setCreateError(null);
+                  }}
+                />
+                <Button type="submit" icon={UserPlus} disabled={creating || !newName.trim() || !newEmail.trim()}>
+                  {creating ? (vi ? "Đang tạo…" : "Creating…") : vi ? "Tạo tài khoản" : "Create account"}
                 </Button>
+                {createError && (
+                  <p className={styles.emailError} role="alert">
+                    {createError}
+                  </p>
+                )}
               </form>
             </section>
-
           )}
 
           {isSuperAdmin && (
             <section className={styles.panel} aria-labelledby="accounts-list-title">
               <h2 id="accounts-list-title" className={styles.panelTitle}>
                 <ShieldCheck aria-hidden />
-                Accounts ({users.length})
+                {vi ? "Tài khoản" : "Accounts"} ({users.length})
               </h2>
               <ul className={styles.userList}>
                 {users.map((user) => {
@@ -363,26 +319,18 @@ export function AdminPage() {
                             <Badge tone="accent">Server owner</Badge>
                           ) : user.disabled ? (
                             <Badge tone="danger">Disabled</Badge>
-                          ) : user.must_change_password ? (
-                            <Badge tone="warning">Waiting for first sign-in</Badge>
                           ) : (
                             <Badge tone="success">Active</Badge>
                           )}
                         </div>
-                        <p className={styles.userMeta}>Added {formatDate(user.created_at)}</p>
+                        <AccountEmail user={user} disabled={busy || !!rowConfirm} onSaved={load} />
+                        <p className={styles.userMeta}>
+                          {vi ? "Đã thêm" : "Added"} {formatDate(user.created_at)}
+                        </p>
                       </div>
 
                       {!isOwner && !rowConfirm && (
                         <div className={styles.userActions}>
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            icon={KeyRound}
-                            disabled={busy}
-                            onClick={() => setConfirm({ userId: user.id, action: "reset" })}
-                          >
-                            Reset password
-                          </Button>
                           {user.disabled ? (
                             <Button
                               variant="secondary"
@@ -419,8 +367,6 @@ export function AdminPage() {
                       {rowConfirm && (
                         <div className={styles.confirmBar} role="alert">
                           <p className={styles.confirmText}>
-                            {rowConfirm.action === "reset" &&
-                              `Reset ${user.name}’s password? Their devices will be signed out and playback stopped.`}
                             {rowConfirm.action === "disable" &&
                               `Disable ${user.name}? They will be signed out and their playback stopped.`}
                             {rowConfirm.action === "delete" &&
@@ -446,7 +392,6 @@ export function AdminPage() {
                 })}
               </ul>
             </section>
-
           )}
 
           {isSuperAdmin && (
@@ -489,7 +434,6 @@ export function AdminPage() {
                   </ul>
                 )}
               </section>
-
             )}
 
             {refreshes && (
@@ -548,7 +492,6 @@ export function AdminPage() {
 }
 
 function confirmButtonLabel(action: PendingConfirm["action"]): string {
-  if (action === "reset") return "Reset password";
   if (action === "disable") return "Disable account";
   return "Delete account";
 }
@@ -575,4 +518,147 @@ function formatDateTime(unixSecs: number): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function accountError(cause: unknown, vi: boolean) {
+  if (cause instanceof ApiError) {
+    if (cause.code === "name_taken") return vi ? "Tên đăng nhập đã được dùng." : "That username is already taken.";
+    if (cause.code === "email_taken" || cause.code === "conflict")
+      return vi ? "Email đã được dùng." : "That email is already in use.";
+    if (cause.code === "invalid_input") return vi ? "Hãy nhập email hợp lệ." : "Enter a valid email address.";
+  }
+  return vi ? "Không thể lưu tài khoản. Hãy thử lại." : "Couldn’t save the account. Try again.";
+}
+
+function AccountEmail({
+  user,
+  disabled,
+  onSaved,
+}: {
+  user: UserResponse;
+  disabled: boolean;
+  onSaved: () => Promise<void>;
+}) {
+  const vi = useLanguage().language === "vi";
+  const { user: current, setUser } = useCurrentUser();
+  const [email, setEmail] = useState<string | null>(null);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setConfirming(false);
+    setEmail(null);
+    setError(undefined);
+    requestAnimationFrame(() => editButton.current?.focus());
+  };
+
+  if (email === null) {
+    return (
+      <div className={styles.emailLine}>
+        <span>{user.email ?? (vi ? "Chưa có email" : "No email")}</span>
+        {user.email ? (
+          <IconButton
+            icon={Pencil}
+            size="lg"
+            ref={editButton}
+            disabled={disabled}
+            label={vi ? `Sửa email của ${user.name}` : `Edit email for ${user.name}`}
+            onClick={() => setEmail(user.email ?? "")}
+          />
+        ) : (
+          <Button
+            variant="secondary"
+            icon={MailPlus}
+            ref={editButton}
+            disabled={disabled}
+            aria-label={vi ? `Thêm email cho ${user.name}` : `Add email for ${user.name}`}
+            onClick={() => setEmail("")}
+          >
+            {vi ? "Thêm email" : "Add email"}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  const address = email.trim();
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.setUserEmail(user.id, address);
+      if (current?.id === user.id) return setUser(null);
+      await onSaved();
+      close();
+    } catch (cause) {
+      setConfirming(false);
+      setError(accountError(cause, vi));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (confirming) {
+    return (
+      <div className={styles.confirmBar}>
+        <p role="alert" className={styles.confirmText}>
+          {user.email
+            ? vi
+              ? `Đổi email của ${user.name} thành ${address}? Tài khoản sẽ đăng xuất trên mọi thiết bị và dừng phát phim.`
+              : `Change ${user.name}’s email to ${address}? This signs them out on all devices and stops playback.`
+            : vi
+              ? `Thêm ${address} cho ${user.name}? Tài khoản sẽ đăng xuất trên mọi thiết bị và dừng phát phim.`
+              : `Add ${address} to ${user.name}? This signs them out on all devices and stops playback.`}
+        </p>
+        <div className={styles.confirmActions}>
+          <Button disabled={busy || disabled} onClick={() => void save()}>
+            {user.email ? (vi ? "Đổi email" : "Change email") : vi ? "Thêm email" : "Add email"}
+          </Button>
+          <Button autoFocus variant="ghost" disabled={busy} onClick={() => setConfirming(false)}>
+            {vi ? "Hủy" : "Cancel"}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form className={styles.emailLine} onSubmit={(event) => {
+      event.preventDefault();
+      setConfirming(true);
+    }}>
+      <TextField
+        type="email"
+        required
+        autoFocus
+        autoComplete="off"
+        value={email}
+        disabled={disabled || busy}
+        label={vi ? `Email của ${user.name}` : `Email for ${user.name}`}
+        onChange={(event) => {
+          setEmail(event.target.value);
+          setError(undefined);
+        }}
+      />
+      <IconButton
+        type="submit"
+        size="lg"
+        icon={Check}
+        label={vi ? "Lưu email" : "Save email"}
+        disabled={busy || disabled || !email.trim() || email.trim().toLowerCase() === user.email}
+      />
+      <IconButton
+        size="lg"
+        icon={X}
+        label={vi ? "Hủy sửa email" : "Cancel email edit"}
+        onClick={close}
+        disabled={busy}
+      />
+      {error && (
+        <p className={styles.emailError} role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
 }

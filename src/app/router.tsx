@@ -5,7 +5,6 @@ import { PlayerError } from "./PlayerError";
 import { createBrowserRouter, Navigate, redirect, useLocation } from "react-router";
 import { FullPageLoader } from "@/components/feedback/FullPageLoader";
 import { AppShell } from "@/components/layout/AppShell";
-import { ChoosePasswordPage } from "@/pages/account/ChoosePasswordPage";
 import { SignInPage } from "@/pages/account/SignInPage";
 import { AdminPage } from "@/pages/admin/AdminPage";
 import { BrowsePage } from "@/pages/browse/BrowsePage";
@@ -61,7 +60,6 @@ function CatalogRoute() {
 
 export const router = createBrowserRouter([
   { path: "sign-in", element: <SignInPage /> },
-  { path: "choose-password", element: <ChoosePasswordPage /> },
   {
     // A room's link also opens signed out: the visitor joins as a guest under a name.
     path: "rooms/:roomId",

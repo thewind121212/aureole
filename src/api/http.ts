@@ -17,21 +17,12 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Codes that change who is signed in or what they may do: the first two send
- * the whole app back to a sign-in step, missing_permission means the super
- * admin took something away since the app last asked.
- */
-export type AuthInterruption = Extract<ErrorCode, "not_signed_in" | "password_change_required" | "missing_permission">;
+/** Session revocation or a change in account permissions. */
+export type AuthInterruption = Extract<ErrorCode, "not_signed_in" | "missing_permission">;
 
 type AuthListener = (code: AuthInterruption) => void;
 const authListeners = new Set<AuthListener>();
 
-/**
- * Any call can be answered with not_signed_in (token revoked elsewhere) or
- * password_change_required, so the app reacts in one place instead of in
- * every caller.
- */
 export function onAuthInterrupted(listener: AuthListener): () => void {
   authListeners.add(listener);
   return () => authListeners.delete(listener);
@@ -93,11 +84,7 @@ function toApiError(response: Response, body: unknown): ApiError {
     parsed?.error ?? `${response.status} ${response.statusText}`,
     parsed?.code,
   );
-  if (
-    error.code === "not_signed_in" ||
-    error.code === "password_change_required" ||
-    error.code === "missing_permission"
-  ) {
+  if (error.code === "not_signed_in" || error.code === "missing_permission") {
     const code = error.code;
     authListeners.forEach((listener) => listener(code));
   }

@@ -14,7 +14,7 @@ import { useCurrentUser } from "./CurrentUser";
 import { paths } from "./paths";
 
 /**
- * Lets its routes open only for an account that has chosen its own password.
+ * Lets its routes open only for an account that has signed in.
  * Renders `children` when given (a watch room puts its own shell here), else the route's outlet.
  */
 export function RequireAccount({ children }: { children?: ReactNode }) {
@@ -41,9 +41,6 @@ export function RequireAccount({ children }: { children?: ReactNode }) {
     );
   }
   if (status === "signed_out" || !user) return <Navigate to={paths.signIn(here)} replace />;
-  if (user.must_change_password) {
-    return <Navigate to={paths.choosePassword} replace state={{ next: here }} />;
-  }
   return (
     <SessionCacheProvider key={user.id}>
       <ActivityProvider>

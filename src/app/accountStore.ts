@@ -25,7 +25,7 @@ export interface AccountStore {
   store: StoreApi<AccountState>;
   /** Ask GET /api/me and follow auth interruptions until the returned function is called. */
   start(): () => void;
-  /** After signing in, choosing a password or signing out. */
+  /** After signing in or signing out. */
   setUser(user: UserResponse | null): void;
   /** Ask the server again, after it was unreachable. Does nothing once stopped. */
   reload(): void;
@@ -39,8 +39,8 @@ export interface AccountStore {
 
 /**
  * Who is signed in, from GET /api/me. Any later call answered with
- * not_signed_in or password_change_required updates it too, so the route
- * guard sends the viewer to the right screen from wherever they are.
+ * not_signed_in updates it too, so the route guard sends the viewer
+ * to the right screen from wherever they are.
  */
 export function createAccountStore(deps: AccountDeps): AccountStore {
   const store = createStore<AccountState>()(() => loading);
@@ -92,9 +92,6 @@ export function createAccountStore(deps: AccountDeps): AccountStore {
   function interrupted(code: AuthInterruption) {
     if (code === "missing_permission") return refresh();
     if (code === "not_signed_in") return store.setState(signedOut, true);
-    const current = store.getState();
-    if (current.status !== "signed_in" || current.user.must_change_password) return;
-    store.setState({ ...current, user: { ...current.user, must_change_password: true } }, true);
   }
 
   function start() {

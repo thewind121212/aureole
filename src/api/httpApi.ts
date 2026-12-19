@@ -1,5 +1,5 @@
 import type { AureoleApi } from "./contract";
-import { apiFetch } from "./http";
+import { apiFetch } from "./http.ts";
 import type {
   ActivityResponse,
   FilmSearch,
@@ -41,7 +41,7 @@ import type {
   StatsResponse,
   SubtitleSyncResponse,
   SubtitleTrackResponse,
-  TemporaryPasswordResponse,
+  RequestCodeResponse,
   TitleSummary,
   TrailerResponse,
   TranslateJobSnapshot,
@@ -55,15 +55,10 @@ const id = encodeURIComponent;
 export const httpApi: AureoleApi = {
   me: (signal) => apiFetch<UserResponse>("/api/me", { signal }),
   avatarUrl: (userId) => `/api/users/${userId}/avatar`,
-  signIn: (name, password, code) =>
-    apiFetch<SignInResponse>("/api/auth/login", { method: "POST", json: { name, password, code } }),
+  requestCode: (login) => apiFetch<RequestCodeResponse>("/api/auth/code", { method: "POST", json: { login } }),
+  signIn: (login, code) => apiFetch<SignInResponse>("/api/auth/login", { method: "POST", json: { login, code } }),
   showcase: (signal) => apiFetch<ShowcaseTitle[]>("/api/showcase", { signal }),
   signOut: () => apiFetch<void>("/api/auth/logout", { method: "POST" }),
-  changePassword: (currentPassword, newPassword) =>
-    apiFetch<SignInResponse>("/api/me/password", {
-      method: "POST",
-      json: { current_password: currentPassword, new_password: newPassword },
-    }),
   setPreferences: (prefs) => apiFetch<UserResponse>("/api/me/preferences", { method: "PUT", json: prefs }),
   listMovies: (signal) => apiFetch<MovieSummary[]>("/api/movies", { signal }),
   listTitles: (signal) => apiFetch<TitleSummary[]>("/api/titles", { signal }),
@@ -175,9 +170,9 @@ export const httpApi: AureoleApi = {
   exploreCancelDownload: (jobId) =>
     apiFetch<void>(`/api/explore/download/${id(jobId)}`, { method: "DELETE" }),
   listUsers: (signal) => apiFetch<UserResponse[]>("/api/admin/users", { signal }),
-  createUser: (name) => apiFetch<TemporaryPasswordResponse>("/api/admin/users", { method: "POST", json: { name } }),
-  resetUserPassword: (userId) =>
-    apiFetch<TemporaryPasswordResponse>(`/api/admin/users/${userId}/reset-password`, { method: "POST" }),
+  createUser: (name, email) => apiFetch<UserResponse>("/api/admin/users", { method: "POST", json: { name, email } }),
+  setUserEmail: (userId, email) =>
+    apiFetch<UserResponse>(`/api/admin/users/${userId}/email`, { method: "PUT", json: { email } }),
   disableUser: (userId) => apiFetch<UserResponse>(`/api/admin/users/${userId}/disable`, { method: "POST" }),
   enableUser: (userId) => apiFetch<UserResponse>(`/api/admin/users/${userId}/enable`, { method: "POST" }),
   setUserPermissions: (userId, permissions) =>

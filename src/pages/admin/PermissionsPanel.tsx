@@ -167,12 +167,15 @@ export function PermissionsPanel({ users, onUserChanged }: PermissionsPanelProps
 
           {notice && <p className={styles.notice}>{notice}</p>}
           <p
-            className={cx(styles.status, status?.ok && styles.statusOk, status && !status.ok && styles.statusError)}
+            className={status ? cx(styles.status, status.ok ? styles.statusOk : styles.statusError) : "visually-hidden"}
             role="status"
           >
-            <Check aria-hidden />
-            {status?.text ??
-              (vi ? "Mỗi thay đổi được lưu ngay khi bấm." : "Each change is saved as you click.")}
+            {status && (
+              <>
+                <Check aria-hidden />
+                {status.text}
+              </>
+            )}
           </p>
 
           {PERMISSION_GROUPS.map((group) => {

@@ -42,7 +42,7 @@ function harness() {
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 function user(extra: Partial<UserResponse> = {}): UserResponse {
-  return { id: 7, name: "anna", role: "user", must_change_password: false, ...extra } as UserResponse;
+  return { id: 7, name: "anna", role: "user", email: null, ...extra } as UserResponse;
 }
 
 async function signedIn(extra: Partial<UserResponse> = {}) {
@@ -145,23 +145,6 @@ describe("account: interruptions from any call", () => {
     assert.equal(loading.now().status, "signed_out");
   });
 
-  it("password_change_required marks the signed-in user, once", async () => {
-    const h = await signedIn();
-    h.interrupt("password_change_required");
-    assert.equal(h.now().user?.must_change_password, true);
-    const marked = h.now();
-    h.interrupt("password_change_required");
-    assert.equal(h.now(), marked);
-  });
-
-  it("password_change_required changes nothing while not signed in", () => {
-    const h = harness();
-    h.start();
-    const before = h.now();
-    h.interrupt("password_change_required");
-    assert.equal(h.now(), before);
-  });
-
   it("a late /api/me answer after not_signed_in still signs in, as before", async () => {
     const h = harness();
     h.start();
@@ -257,9 +240,9 @@ describe("account: what the server says the account may use", () => {
 describe("account: setUser", () => {
   it("signs in with the given user and signs out with null", async () => {
     const h = await signedIn();
-    h.setUser(user({ name: "ben", must_change_password: true }));
+    h.setUser(user({ name: "ben", email: "ben@example.org" }));
     assert.equal(h.now().user?.name, "ben");
-    assert.equal(h.now().user?.must_change_password, true);
+    assert.equal(h.now().user?.email, "ben@example.org");
     h.setUser(null);
     assert.deepEqual(h.now(), { status: "signed_out", user: null, error: null });
   });

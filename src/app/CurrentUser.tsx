@@ -16,7 +16,7 @@ interface CurrentUser {
   maxQuality: MaxQuality;
   /** Why the server could not be asked, when status is "unreachable". */
   error: Error | null;
-  /** After signing in, choosing a password or signing out. */
+  /** After signing in or signing out. */
   setUser: (user: UserResponse | null) => void;
   /** Asks the server again, after it was unreachable. */
   reload: () => void;
