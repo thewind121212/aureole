@@ -5,7 +5,10 @@ import {
   AUTO_DUCK_RELEASE_MS,
   computeDuckedVolume,
   initialAutoDuckState,
+  SILENT_VOICE,
   stepAutoDuck,
+  stepVoiceActivity,
+  VOICE_POLL_MS,
 } from "./voiceAudioGraph.ts";
 
 describe("voiceAudioGraph auto-duck state machine", () => {
@@ -82,5 +85,47 @@ describe("voiceAudioGraph auto-duck state machine", () => {
     assert.equal(computeDuckedVolume(0.8), 0.28);
     assert.equal(computeDuckedVolume(0), 0);
     assert.equal(computeDuckedVolume(2.0), AUTO_DUCK_FACTOR);
+  });
+});
+
+describe("who is talking, from the incoming voice", () => {
+  const hear = (levels: number[], from = SILENT_VOICE) => {
+    const seen: boolean[] = [];
+    let state = from;
+    for (const level of levels) {
+      state = stepVoiceActivity(state, level);
+      seen.push(state.speaking);
+    }
+    return { state, seen };
+  };
+  const times = (count: number, level: number) => Array.from({ length: count }, () => level);
+
+  it("notices a quiet voice within 150 ms", () => {
+    const { seen } = hear([...times(60, -100), ...times(3, -40)]);
+    assert.equal(seen.slice(0, 60).includes(true), false);
+    const readings = seen.slice(60).indexOf(true) + 1;
+    assert.ok(readings > 0 && readings * VOICE_POLL_MS <= 150);
+  });
+
+  it("bridges short gaps between words, then stops", () => {
+    const talking = hear([...times(60, -100), ...times(5, -30)]).state;
+    assert.equal(hear(times(5, -100), talking).state.speaking, true);
+    assert.equal(hear(times(8, -100), talking).state.speaking, false);
+  });
+
+  it("ignores a single click and faint background sound", () => {
+    assert.equal(hear([...times(60, -100), -15, ...times(10, -100)]).seen.includes(true), false);
+    assert.equal(hear(times(100, -50)).seen.includes(true), false);
+  });
+
+  it("stops treating a steady hum as a voice, but still hears speech over it", () => {
+    const hum = hear(times(80, -40)).state;
+    assert.equal(hum.speaking, false);
+    assert.equal(hear(times(3, -25), hum).state.speaking, true);
+  });
+
+  it("keeps hearing someone who talks without a break", () => {
+    const speech = Array.from({ length: 400 }, (_, i) => -30 + 8 * Math.sin(i / 2));
+    assert.equal(hear(speech).seen.slice(2).includes(false), false);
   });
 });

@@ -173,7 +173,14 @@ export function useRoomVoice({
   const [micDeviceId, setMicDeviceId] = useState(initialPrefs.micDeviceId || DEFAULT_MIC_ID);
   const [availableMics, setAvailableMics] = useState<VoiceDeviceOption[]>([]);
   const [peerPrefs, setPeerPrefs] = useState<Record<number, PeerVoicePref>>({});
-  const [remoteSpeakers, setRemoteSpeakers] = useState<Set<UserId>>(() => new Set());
+  // The voice server's list is late and leaves out quiet microphones, so it only
+  // backs up what this device hears in the incoming voices.
+  const [serverSpeakers, setServerSpeakers] = useState<Set<UserId>>(() => new Set());
+  const [heardSpeakers, setHeardSpeakers] = useState<Set<UserId>>(() => new Set());
+  const remoteSpeakers = useMemo(
+    () => new Set([...serverSpeakers, ...heardSpeakers]),
+    [serverSpeakers, heardSpeakers],
+  );
   const [lkCanPublish, setLkCanPublish] = useState(true);
   const [lkCanPlayback, setLkCanPlayback] = useState(true);
   const [ctxRunning, setCtxRunning] = useState(true);
@@ -354,7 +361,11 @@ export function useRoomVoice({
     graph.setPlaybackStateListener((running) => {
       setCtxRunning(running);
     });
-    return () => graph.setPlaybackStateListener(null);
+    graph.setSpeakersListener(setHeardSpeakers);
+    return () => {
+      graph.setPlaybackStateListener(null);
+      graph.setSpeakersListener(null);
+    };
   }, []);
 
   const refreshDevices = useCallback(async () => {
@@ -415,7 +426,7 @@ export function useRoomVoice({
     audioGraphRef.current?.destroy();
     micLevelRef.current = 0;
     setSelfSpeaking(false);
-    setRemoteSpeakers(new Set());
+    setServerSpeakers(new Set());
     setLkCanPublish(true);
     setLkCanPlayback(true);
     setCtxRunning(true);
@@ -498,7 +509,7 @@ export function useRoomVoice({
           },
           onActiveSpeakersChanged: (ids) => {
             if (epoch !== sessionEpochRef.current) return;
-            setRemoteSpeakers(ids);
+            setServerSpeakers(ids);
           },
           onAudioPlaybackChanged: (playing) => {
             if (epoch !== sessionEpochRef.current) return;
@@ -525,7 +536,7 @@ export function useRoomVoice({
             graph.destroy();
             micLevelRef.current = 0;
             setSelfSpeaking(false);
-            setRemoteSpeakers(new Set());
+            setServerSpeakers(new Set());
             setSettingsOpen(false);
             setPttHoldingSync(false);
 

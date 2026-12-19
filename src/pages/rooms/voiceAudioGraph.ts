@@ -73,6 +73,40 @@ export function computeDuckedVolume(originalVolume: number): number {
   return Math.min(1, Math.max(0, Math.round(safe * AUTO_DUCK_FACTOR * 10_000) / 10_000));
 }
 
+/** How often each friend's incoming voice is measured. */
+export const VOICE_POLL_MS = 60;
+/** Quieter than this is never speech: browsers suppress noise well below it. */
+const SPEECH_MIN_DB = -46;
+/** Speech rises and falls; a fan or hum stays this close to its quietest moment. */
+const SPEECH_ABOVE_NOISE_DB = 6;
+/** Two readings in a row, so one click or key press does not count. */
+const SPEECH_START_READINGS = 2;
+/** Bridges the gaps between words. */
+const SPEECH_HOLD_READINGS = 7;
+const NOISE_WINDOW_READINGS = 50;
+
+export interface VoiceActivity {
+  speaking: boolean;
+  loud: number;
+  quiet: number;
+  /** Recent levels in dB, newest last. */
+  recent: readonly number[];
+}
+
+export const SILENT_VOICE: VoiceActivity = { speaking: false, loud: 0, quiet: 0, recent: [] };
+
+/** Decides from one more level reading whether a friend is talking. */
+export function stepVoiceActivity(prev: VoiceActivity, levelDb: number): VoiceActivity {
+  const recent = [...prev.recent, levelDb].slice(-NOISE_WINDOW_READINGS);
+  // With little history a voice cannot be told from noise yet, so trust the level.
+  const noise = recent.length === NOISE_WINDOW_READINGS ? Math.min(...recent) : -Infinity;
+  const isLoud = levelDb > SPEECH_MIN_DB && levelDb > noise + SPEECH_ABOVE_NOISE_DB;
+  const loud = isLoud ? prev.loud + 1 : 0;
+  const quiet = isLoud ? 0 : prev.quiet + 1;
+  const speaking = prev.speaking ? quiet < SPEECH_HOLD_READINGS : loud >= SPEECH_START_READINGS;
+  return { speaking, loud, quiet, recent };
+}
+
 export function detectIOSDevice(): boolean {
   if (typeof navigator === "undefined") return false;
   const ua = navigator.userAgent ?? "";
@@ -93,6 +127,8 @@ interface RemoteTrackEntry {
   audioEl: HTMLAudioElement;
   sourceNode: MediaStreamAudioSourceNode | null;
   stream: MediaStream;
+  analyser: AnalyserNode | null;
+  activity: VoiceActivity;
 }
 
 interface PeerBus {
@@ -118,12 +154,49 @@ export class VoiceAudioGraph {
   private localRafId: number | null = null;
   private localTrackId: string | null = null;
   private playbackListener: ((running: boolean) => void) | null = null;
+  private speakersListener: ((userIds: Set<number>) => void) | null = null;
+  private speakers = new Set<number>();
+  private speakersTimer: number | null = null;
   private onContextStateChange = (): void => {
     this.playbackListener?.(this.isPlaybackRunning());
   };
 
   setPlaybackStateListener(listener: ((running: boolean) => void) | null): void {
     this.playbackListener = listener;
+  }
+
+  /** Reports who is talking, measured from the voices as they arrive. */
+  setSpeakersListener(listener: ((userIds: Set<number>) => void) | null): void {
+    this.speakersListener = listener;
+  }
+
+  private pollSpeakers = (): void => {
+    const next = new Set<number>();
+    for (const entry of this.tracks.values()) {
+      if (!entry.analyser) continue;
+      const samples = new Float32Array(entry.analyser.fftSize);
+      entry.analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) sum += sample * sample;
+      const levelDb = 10 * Math.log10(Math.max(sum / samples.length, 1e-10));
+      entry.activity = stepVoiceActivity(entry.activity, levelDb);
+      if (entry.activity.speaking) next.add(entry.userId);
+    }
+    if (next.size === this.speakers.size && [...next].every((id) => this.speakers.has(id))) return;
+    this.speakers = next;
+    this.speakersListener?.(next);
+  };
+
+  /** Polls only while there is someone to hear. */
+  private updateSpeakersTimer(): void {
+    const needed = [...this.tracks.values()].some((entry) => entry.analyser !== null);
+    if (needed && this.speakersTimer === null) {
+      this.speakersTimer = window.setInterval(this.pollSpeakers, VOICE_POLL_MS);
+    } else if (!needed && this.speakersTimer !== null) {
+      window.clearInterval(this.speakersTimer);
+      this.speakersTimer = null;
+      this.pollSpeakers();
+    }
   }
 
   isPlaybackRunning(): boolean {
@@ -263,6 +336,12 @@ export class VoiceAudioGraph {
       const source = ctx.createMediaStreamSource(entry.stream);
       source.connect(bus.gainNode);
       entry.sourceNode = source;
+      // Before the gain, so a friend turned down still counts as talking.
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      source.connect(analyser);
+      entry.analyser = analyser;
+      this.updateSpeakersTimer();
     } catch {
       // Ignore tracks without active audio tracks yet.
     }
@@ -289,6 +368,8 @@ export class VoiceAudioGraph {
       audioEl,
       sourceNode: null,
       stream,
+      analyser: null,
+      activity: SILENT_VOICE,
     };
     this.tracks.set(trackKey, entry);
 
@@ -310,6 +391,9 @@ export class VoiceAudioGraph {
       }
       entry.sourceNode = null;
     }
+    entry.analyser?.disconnect();
+    entry.analyser = null;
+    this.updateSpeakersTimer();
     try {
       entry.audioEl.pause();
       entry.audioEl.srcObject = null;
