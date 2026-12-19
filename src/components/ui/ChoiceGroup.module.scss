@@ -41,6 +41,8 @@
   border-bottom: 1px solid color("border");
 
   .choice {
+    // Keep each tab as wide as its name, so a long row scrolls instead of overlapping.
+    flex: none;
     position: relative;
     padding-block: space(3);
 
