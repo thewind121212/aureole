@@ -1167,6 +1167,11 @@
   gap: 6px;
   max-width: 140px;
 
+  // Only the name gives way when space is short.
+  > :not(.floatSpeakerName) {
+    flex: none;
+  }
+
   > svg {
     width: 14px;
     height: 14px;
@@ -1259,6 +1264,21 @@
     background: rgba(26, 24, 42, 0.94);
     border-color: rgba(149, 101, 248, 0.72);
     color: #fff;
+  }
+}
+
+// A phone's player keeps room for the quality picker on the left.
+@include respond-below("sm") {
+  .floatSpeakerChip {
+    max-width: 64px;
+  }
+
+  .expandChatBtn {
+    padding: 0 11px;
+
+    span {
+      display: none;
+    }
   }
 }
 

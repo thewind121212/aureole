@@ -140,9 +140,13 @@ export function PlayerOverlays({
 
         <div className={styles.topRight}>
           {savedAtSecs > 5 && (
-            <span className={cx(styles.badge, styles.savedBadge)}>
-              <Check aria-hidden />
-              {local("Saved")} {formatClock(savedAtSecs)}
+            <span className={styles.savedBadge}>
+              {/* A new key per save replays the tick. */}
+              <span key={savedAtSecs} className={styles.savedTick} aria-hidden>
+                <Check />
+              </span>
+              <span>{local("Saved")}</span>
+              <span className={styles.savedTime}>{formatClock(savedAtSecs)}</span>
             </span>
           )}
 

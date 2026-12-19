@@ -1839,6 +1839,8 @@ export function Player({
           styles.player,
           !showHud && !mini && styles.idle,
           immersive ? styles.fullscreen : styles.inline,
+          // With its panel away, a room floats its voice and chat buttons top right.
+          roomSync && theater && styles.cornerTaken,
           sidePanelOpen && styles.sidePanelOpen,
           menuLeaving && styles.menuLeaving,
           (episodesRowOpen || asking) && styles.centerCovered,

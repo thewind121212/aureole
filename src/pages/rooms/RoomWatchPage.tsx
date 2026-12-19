@@ -778,6 +778,7 @@ export function RoomWatchPage() {
   const syncChip = pingMs !== null && (
     <span
       className={styles.syncChip}
+      title={vi ? "Độ trễ tới máy chủ" : "Delay to the server"}
       data-sync-status={watch.reconnecting ? "reconnecting" : watch.syncStatus}
       aria-live="polite"
     >

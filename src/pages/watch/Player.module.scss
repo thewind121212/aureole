@@ -222,12 +222,98 @@
   background: linear-gradient(135deg, rgba(149, 101, 248, 0.7), rgba(85, 230, 255, 0.35));
 }
 
+// Where watching will pick up again. Same height and glass as the quality button
+// beside it; only the tick carries colour.
 .savedBadge {
-  border-color: rgba(61, 220, 151, 0.45);
-  background: rgba(18, 128, 74, 0.52);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  height: 32px;
+  padding: 0 12px 0 7px;
+  border-radius: radius("pill");
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 15, 22, 0.6);
+  backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: font-size("xs");
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 
   @include respond-below("sm") {
     display: none;
+  }
+}
+
+.savedTick {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #{color("success")} 20%, transparent);
+  color: color("success");
+  animation: saved-pop 620ms $ease-spring;
+
+  svg {
+    width: 11px;
+    height: 11px;
+    stroke-width: 3;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.savedTime {
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes saved-pop {
+  from {
+    transform: scale(0.4);
+    box-shadow: 0 0 0 0 color-mix(in srgb, #{color("success")} 60%, transparent);
+  }
+
+  to {
+    transform: none;
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+
+// The room's voice and chat buttons hold the top right corner, so the badges and
+// the quality picker move to the left.
+.cornerTaken {
+  .topHud {
+    justify-content: flex-start;
+    padding-right: 340px;
+  }
+
+  .topRight {
+    flex: none;
+    margin-left: 0;
+  }
+
+  .qualityPopover {
+    right: auto;
+    left: 0;
+    transform-origin: top left;
+  }
+
+  @container (max-width: 740px) {
+    .heading,
+    .savedBadge,
+    .qualityIcon {
+      display: none;
+    }
+
+    .topHud {
+      padding-right: space(2);
+    }
   }
 }
 
