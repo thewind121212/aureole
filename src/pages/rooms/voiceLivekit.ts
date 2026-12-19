@@ -320,7 +320,9 @@ export class VoiceLivekitSession {
       dynacast: false,
       stopLocalTrackOnUnpublish: true,
       webAudioMix: opts.audioContext ? { audioContext: opts.audioContext } : false,
-      disconnectOnPageLeave: true,
+      // Disconnecting on unload can send `voice.leave` during a refresh, which cancels auto-rejoin.
+      // The server removes anyone who does not come back within its reconnect window.
+      disconnectOnPageLeave: false,
       audioCaptureDefaults: buildCaptureOptions(this.currentDeviceId),
       publishDefaults: PUBLISH_OPTIONS,
     });
