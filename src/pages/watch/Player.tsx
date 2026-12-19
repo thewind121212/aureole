@@ -27,7 +27,7 @@ import { useActivity, useRefreshActivity } from "@/app/Activity";
 import { useCurrentUser } from "@/app/CurrentUser";
 import { qualityWithin } from "@/app/permissions";
 import { useMiniWindow } from "@/components/player/NowPlaying";
-import { watchPath } from "@/app/paths";
+import { forgetStartOver, watchPath } from "@/app/paths";
 import { cx } from "@/lib/cx";
 import { headline, type LibraryItem, type ShowGroup } from "@/lib/library";
 import { consumeTranslation, findTranslateJob, rememberTranslation } from "@/pages/queue/chapterScan";
@@ -1020,7 +1020,10 @@ export function Player({
         onBeforeDetach: showFreezeFrame,
         onSubtitles: setSubtitles,
         onActiveCues: setActiveCues,
-        onProgressSaved: setSavedAtSecs,
+        onProgressSaved: (secs) => {
+          setSavedAtSecs(secs);
+          forgetStartOver();
+        },
         onNotice: (message) => showRoomToast(message, 4_000),
       },
     );
