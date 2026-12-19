@@ -1,14 +1,58 @@
 # Aureole
 
-The web app for the Vanguard streaming server. It is built in the `aureole/`
-folder of the Vanguard repository and published on its own at
+A web app for watching your own movies, shows and live TV, alone or together.
+
+<img src="docs/screenshots/watch-room.webp" alt="A watch room: three people in voice chat and text chat beside the film">
+
+## What it does
+
+- **Library**: movies and shows with posters, trailers, every episode, and a "Continue watching" row for each account.
+- **Player**: resumes 5 seconds before you stopped, switches audio and subtitle tracks, and steps quality down when the connection slows. Subtitle timing can be nudged while watching, and the fix is saved for everyone.
+- **Watch rooms**: the whole room plays, pauses and seeks together, with text chat, reactions and voice. The film gets quieter while someone talks. Invite by link or QR code; guests join with just a name, and the host can require approval.
+- **Live TV**: channels with a programme guide.
+- **Discover**: browse a wider catalog, tune your taste, or describe what you feel like watching.
+- **Accounts**: sign in with a six-digit code sent by email, with no passwords. The super admin chooses what each account may use and its highest picture quality.
+- **Phones and languages**: phone layouts, installable on the home screen, in Vietnamese and English.
+
+Discovery, live TV, voice, subtitle translation and downloads appear only when
+the server has them set up and the account is allowed to use them.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/home.webp" alt="Home: a featured title, Continue watching and streaming services"><br><sub><b>Home</b>: pick up where you stopped</sub></td>
+    <td width="50%"><img src="docs/screenshots/movie.webp" alt="Movie page with Resume, Start over, Watch together and file details"><br><sub><b>Movie page</b>: resume, start over or watch together</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/player.webp" alt="Player with the saved time and the quality menu"><br><sub><b>Player</b>: quality follows the connection</sub></td>
+    <td><img src="docs/screenshots/live-tv.webp" alt="Live TV channels with what is on now and next"><br><sub><b>Live TV</b>: what is on now and next</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/phone-home.webp" width="30%" alt="Home on a phone">
+  <img src="docs/screenshots/phone-movie.webp" width="30%" alt="Movie page on a phone">
+  <img src="docs/screenshots/phone-room.webp" width="30%" alt="Watch room with voice and chat on a phone">
+</p>
+
+<sub>Taken from the running app with sample accounts. The film in the player and
+the room is <a href="https://durian.blender.org/">Sintel</a>, © Blender Foundation, CC BY 3.0.
+Other posters, artwork and logos belong to their owners.</sub>
+
+## About the code
+
+Aureole is the web app for the Vanguard streaming server. It is built in the
+`aureole/` folder of the Vanguard repository and published on its own at
 [github.com/thewind121212/aureole](https://github.com/thewind121212/aureole).
 Inside Vanguard, read `docs/frontend-integration.md` before adding anything
 that talks to the server.
 
-React 19, TypeScript, Vite and SCSS modules. Icons from `lucide-react`, fonts
-(Outfit and Inter) bundled with `@fontsource`, so the app makes no outside
-requests.
+React 19, TypeScript, Vite and SCSS modules, with zustand for shared state,
+hls.js for playback and LiveKit for voice. Icons come from `lucide-react` and
+fonts (Outfit, Inter and Oswald) are bundled with `@fontsource`. Some trailers
+play from YouTube, and voice connects to the server's LiveKit address;
+everything else goes through the Vanguard server.
 
 ## Run it
 
@@ -17,6 +61,7 @@ npm install
 npm run build      # writes dist/, which the backend serves at /
 npm run dev        # http://localhost:5173/ against a running backend
 npm run typecheck
+npm test           # unit tests
 ```
 
 The backend serves `dist/` at `http://<host>:8080/` (`AUREOLE_DIR`, default
@@ -47,9 +92,11 @@ src/
 ├── lib/            library.ts (HolyArrs details first, else show, episode,
 │                   year and quality from file names), format, art, dom
 ├── pages/          account/ (email sign-in, settings), admin/ (accounts,
-│                   active streams, library rescan), home/, browse/ (Movies,
-│                   TV Shows), movie/ (movie details), show/ (one show and its
-│                   episodes), watch/ (the player, loaded only when something plays)
+│                   permissions, active streams), home/, browse/ (Movies,
+│                   TV Shows), explore/ (wider catalog, streaming services),
+│                   search/, movie/, show/, person/, live/ (Live TV),
+│                   queue/ (status), rooms/ (watch rooms, chat, voice, friends),
+│                   watch/ (the player, loaded only when something plays)
 └── styles/         abstracts/ (tokens, functions, mixins) and base.scss
 ```
 
