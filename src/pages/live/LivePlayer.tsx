@@ -24,8 +24,8 @@ import styles from "./LivePlayer.module.scss";
 
 /**
  * Live HLS: start about three seconds behind the edge and never drift far
- * from it. Set in seconds, not segments: a segment is one second and the
- * playlist keeps sixteen.
+ * from it. Set in seconds, not segments: a segment is half a second and the
+ * playlist keeps sixteen seconds.
  */
 const HLS_CONFIG = {
   liveSyncDuration: 3,
