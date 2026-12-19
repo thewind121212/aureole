@@ -25,6 +25,9 @@ interface SelectMenuProps<T extends string> {
   className?: string;
   /** Long lists get a filter automatically. */
   searchable?: boolean;
+  /** Render the panel in document.body so clipped popovers don't cut it off. */
+  portal?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function SelectMenu<T extends string>({
@@ -38,7 +41,10 @@ export function SelectMenu<T extends string>({
   align = "right",
   className,
   searchable = options.length >= 7,
+  portal = false,
+  onOpenChange,
 }: SelectMenuProps<T>) {
+  const floating = Boolean(triggerLabel) || portal;
   const { language } = useLanguage();
   const searchLabel = `${localLabel("Search", language)} ${localLabel(label, language).toLowerCase()}`;
   const [open, setOpen] = useState(false);
@@ -85,6 +91,12 @@ export function SelectMenu<T extends string>({
     if (option.value !== value) onChange(option.value);
   }
 
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  useEffect(() => {
+    onOpenChangeRef.current?.(open);
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
@@ -117,8 +129,8 @@ export function SelectMenu<T extends string>({
       const preferred = align === "left" ? rect.left : rect.right - panel.offsetWidth;
       const rightLimit = document.documentElement.clientWidth - margin - panel.offsetWidth;
       const left = Math.max(margin, Math.min(preferred, rightLimit));
-      panel.style.left = (triggerLabel ? left : left - rect.left) + "px";
-      if (triggerLabel) {
+      panel.style.left = (floating ? left : left - rect.left) + "px";
+      if (floating) {
         panel.style.top = (up ? rect.top - panel.offsetHeight - 8 : rect.bottom + 8) + "px";
         panel.style.bottom = "auto";
       }
@@ -135,7 +147,7 @@ export function SelectMenu<T extends string>({
       viewport?.removeEventListener("resize", position);
       viewport?.removeEventListener("scroll", position);
     };
-  }, [open, align, options.length, showSearch, triggerLabel]);
+  }, [open, align, options.length, showSearch, floating]);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -176,7 +188,7 @@ export function SelectMenu<T extends string>({
   const panel = open && (
     <div
       ref={menuRef}
-      className={cx(styles.menu, triggerLabel && styles.floating, styles[align], showSearch && styles.searchable)}
+      className={cx(styles.menu, floating && styles.floating, styles[align], showSearch && styles.searchable)}
       onKeyDown={handleKey}
     >
       {showSearch && (
@@ -292,7 +304,7 @@ export function SelectMenu<T extends string>({
         <span className={styles.value}>{triggerLabel ?? localLabel(selected?.label ?? "", language)}</span>
         <ChevronDown className={cx(styles.chevron, open && styles.chevronOpen)} aria-hidden />
       </button>
-      {open && (triggerLabel ? createPortal(panel, document.body) : panel)}
+      {open && (floating ? createPortal(panel, document.body) : panel)}
     </div>
   );
 }

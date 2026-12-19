@@ -49,6 +49,7 @@ export function CreateRoomModal({
   const name = customName ?? suggestedRoomName(selected, vi);
   const [visibility, setVisibility] = useState<RoomVisibility>("public");
   const [allowGuestControl, setAllowGuestControl] = useState(false);
+  const [allowGuestMic, setAllowGuestMic] = useState(true);
   const friends = useFriends().overview?.friends ?? [];
   const [invitedIds, setInvitedIds] = useState<UserId[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -152,6 +153,7 @@ export function CreateRoomModal({
         // Host approval ("Duyệt người vào phòng") is always enabled and hidden in UI.
         require_approval: true,
         allow_guest_control: allowGuestControl,
+        allow_guest_mic: allowGuestMic,
         invite_user_ids: invitedIds.length > 0 ? invitedIds : undefined,
       });
       onClose();
@@ -289,6 +291,21 @@ export function CreateRoomModal({
                   className={styles.checkbox}
                   checked={allowGuestControl}
                   onChange={(e) => setAllowGuestControl(e.target.checked)}
+                  disabled={submitting}
+                />
+              </label>
+              <label className={styles.toggleRow}>
+                <span className={styles.toggleText}>
+                  <span className={styles.toggleTitle}>{vi ? "Cho phép khách qua link bật mic" : "Allow link guests to talk"}</span>
+                  <span className={styles.toggleHint}>
+                    {vi ? "Tắt đi để khách qua link chỉ nghe thoại." : "Turn off to keep link guests listen-only."}
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  className={styles.checkbox}
+                  checked={allowGuestMic}
+                  onChange={(e) => setAllowGuestMic(e.target.checked)}
                   disabled={submitting}
                 />
               </label>

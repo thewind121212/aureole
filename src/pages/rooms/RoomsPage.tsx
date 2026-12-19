@@ -184,13 +184,6 @@ export function RoomsPage() {
             <Notice
               className={styles.notice}
               title={vi ? "Chưa có phòng nào đang mở." : "No active watch rooms right now."}
-              action={
-                can("create_rooms") && (
-                  <Button variant="primary" icon={Plus} onClick={() => setCreateOpen(true)}>
-                    Create Room
-                  </Button>
-                )
-              }
             >
               {!can("create_rooms")
                 ? vi

@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { RoomParticipant, UserId } from "@/api";
+import { SelectMenu } from "@/components/ui/SelectMenu";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { cx } from "@/lib/cx";
 import type { RoomVoiceController, VoicePeerState } from "./useRoomVoice";
@@ -98,6 +99,8 @@ export function RoomVoiceDock({
   useEffect(() => {
     if (!voice.settingsOpen) return;
     const onOutsidePointerDown = (e: PointerEvent) => {
+      // The mic menu is portaled outside the dock; let it close itself first.
+      if (selectFocusedRef.current) return;
       if (dockRef.current && !dockRef.current.contains(e.target as Node)) {
         clearHoverTimers();
         voice.onSetSettingsOpen(false);
@@ -573,27 +576,20 @@ export function RoomVoiceDock({
               <div className={styles.settingStack}>
                 <span className={styles.settingLabel}>{vi ? "Micro đầu vào" : "Microphone"}</span>
                 {voice.availableMics.length > 0 && (
-                  <select
+                  <SelectMenu
                     className={styles.micSelect}
+                    label={vi ? "Chọn micro" : "Select microphone"}
+                    icon={Mic}
+                    align="left"
+                    portal
+                    searchable={false}
+                    options={voice.availableMics.map((dev) => ({ value: dev.deviceId, label: dev.label }))}
                     value={voice.micDeviceId}
-                    onFocus={() => {
-                      selectFocusedRef.current = true;
+                    onOpenChange={(open) => {
+                      selectFocusedRef.current = open;
                     }}
-                    onBlur={() => {
-                      selectFocusedRef.current = false;
-                    }}
-                    onChange={(e) => {
-                      selectFocusedRef.current = false;
-                      voice.onChangeMicDevice(e.target.value);
-                    }}
-                    aria-label={vi ? "Chọn micro" : "Select microphone"}
-                  >
-                    {voice.availableMics.map((dev) => (
-                      <option key={dev.deviceId} value={dev.deviceId}>
-                        {dev.label}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(deviceId) => voice.onChangeMicDevice(deviceId)}
+                  />
                 )}
                 <MicLevelMeter
                   active={
